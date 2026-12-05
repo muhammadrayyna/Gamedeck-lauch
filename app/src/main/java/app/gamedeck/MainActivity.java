@@ -720,7 +720,10 @@ public class MainActivity extends Activity {
     private void sectionMenu() {
         new AlertDialog.Builder(this)
                 .setTitle("Menu")
-                .setItems(new String[]{"Rak", "Statistik", "Mode Fokus", "Kustom"}, (d, w) -> showTab(w))
+                .setItems(new String[]{"Tambah game ke rak", "Statistik", "Mode Fokus", "Kustom"}, (d, w) -> {
+                    if (w == 0) pickGamesDialog();
+                    else showTab(w);
+                })
                 .show();
     }
 
@@ -902,7 +905,7 @@ public class MainActivity extends Activity {
             psCurrent = null;
             psTitle.setText(data.games.isEmpty() ? "RAK MASIH KOSONG" : "TIDAK ADA GAME DI SINI");
             psSub.setText(data.games.isEmpty()
-                    ? "Ketuk MENU lalu Rak, atau tombol + Tambah, untuk memilih game."
+                    ? "Ketuk MENU lalu Tambah game ke rak untuk memilih game."
                     : "Coba pilih kategori lain.");
             return;
         }
