@@ -247,4 +247,12 @@ public class Store {
     // hindari area kamera: bingkai LED berhenti di batas aman
     public boolean ledSafe() { return p.getBoolean("ledSafe", false); }
     public void setLedSafe(boolean v) { p.edit().putBoolean("ledSafe", v).apply(); }
+
+    // model jam: 0 digital, 1 digital + tanggal, 2 analog, 3 besar + detik, 4 minimal, 5 sembunyi
+    public int clockStyle() { return p.getInt("clockStyle", 1); }
+    public void setClockStyle(int v) { p.edit().putInt("clockStyle", v).apply(); }
+
+    // model tombol: 0 pil, 1 kaca, 2 garis, 3 solid, 4 ikon saja, 5 kotak
+    public int btnStyle() { return p.getInt("btnStyle", 0); }
+    public void setBtnStyle(int v) { p.edit().putInt("btnStyle", v).apply(); }
 }
