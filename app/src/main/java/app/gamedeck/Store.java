@@ -210,4 +210,7 @@ public class Store {
     // 0 kecil, 1 normal, 2 besar
     public int textScale() { return p.getInt("tscale", 1); }
     public void setTextScale(int v) { p.edit().putInt("tscale", v).apply(); }
+
+    public boolean cssfx() { return p.getBoolean("cssfx", true); }
+    public void setCssfx(boolean v) { p.edit().putBoolean("cssfx", v).apply(); }
 }

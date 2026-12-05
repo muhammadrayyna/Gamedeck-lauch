@@ -29,7 +29,14 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.os.Build;
+import android.view.DisplayCutout;
 import android.view.KeyEvent;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.view.MotionEvent;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
@@ -82,6 +89,11 @@ public class MainActivity extends Activity {
     private Sfx sfx;
     private FrameLayout outer, launchLayer;
     private BackdropView backdrop;
+    private NeonFrame frameView;
+    private WebView fxWeb;
+    private boolean fxReady;
+    private final StringBuilder fxPending = new StringBuilder();
+    private final Map<String, Typeface> faces = new HashMap<>();
     private boolean launching;
     private String pendingBannerPkg;
     private final Map<String, Bitmap> bannerCache = new HashMap<>();
@@ -124,6 +136,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams wl = getWindow().getAttributes();
+            wl.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(wl);
+        }
         store = new Store(this);
         sfx = new Sfx(this, store);
         density = getResources().getDisplayMetrics().density;
@@ -135,12 +152,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         sfx.release();
+        if (fxWeb != null) {
+            fxWeb.destroy();
+            fxWeb = null;
+        }
         super.onDestroy();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (fxWeb != null) fxWeb.onResume();
         launching = false;
         clearLaunchLayer();
         endFocus();
@@ -276,13 +298,56 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    private static final String[] FONT_NAMES = {
+            "Gamer", "Bersih", "Retro", "Elegan", "Tebal",
+            "Pixel", "Silkscreen", "Tektur", "Jura", "Big Shoulders",
+            "Anton", "Archivo Black", "Erica One", "Outfit", "JetBrains Mono"
+    };
+    // berkas biasa, berkas tebal, penyesuaian ukuran (indeks font 5 dan seterusnya)
+    private static final String[][] FONT_FILES = {
+            {"PixelifySans-Medium", "PixelifySans-Medium", "1.0"},
+            {"Silkscreen-Regular", "Silkscreen-Regular", "0.8"},
+            {"Tektur-Regular", "Tektur-Medium", "0.95"},
+            {"Jura-Light", "Jura-Medium", "1.0"},
+            {"BigShoulders-Regular", "BigShoulders-Bold", "1.12"},
+            {"Anton-Regular", "Anton-Regular", "0.95"},
+            {"ArchivoBlack-Regular", "ArchivoBlack-Regular", "0.88"},
+            {"EricaOne-Regular", "EricaOne-Regular", "0.85"},
+            {"Outfit-Regular", "Outfit-Bold", "1.0"},
+            {"JetBrainsMono-Regular", "JetBrainsMono-Bold", "0.95"}
+    };
+
     private float scale() {
-        return new float[]{0.9f, 1f, 1.15f}[store.textScale()];
+        float base = new float[]{0.9f, 1f, 1.15f}[store.textScale()];
+        int f = store.font();
+        if (f >= 5 && f - 5 < FONT_FILES.length) base *= Float.parseFloat(FONT_FILES[f - 5][2]);
+        return base;
     }
 
-    private Typeface fBody(boolean bold) {
+    private Typeface asset(String name) {
+        Typeface t = faces.get(name);
+        if (t != null) return t;
+        try {
+            t = Typeface.createFromAsset(getAssets(), "fonts/" + name + ".ttf");
+        } catch (Exception e) {
+            t = Typeface.DEFAULT_BOLD;
+        }
+        faces.put(name, t);
+        return t;
+    }
+
+    /** role: 0 teks biasa, 1 teks tebal, 2 label, 3 judul */
+    private Typeface faceFor(int idx, int role) {
+        if (idx >= 5 && idx - 5 < FONT_FILES.length) {
+            String[] f = FONT_FILES[idx - 5];
+            return asset(role == 0 ? f[0] : f[1]);
+        }
+        boolean bold = role != 0;
         int st = bold ? Typeface.BOLD : Typeface.NORMAL;
-        switch (store.font()) {
+        switch (idx) {
+            case 1:
+                return role >= 2 ? Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        : Typeface.create("sans-serif", st);
             case 2:
                 return Typeface.create(Typeface.MONOSPACE, st);
             case 3:
@@ -291,36 +356,61 @@ public class MainActivity extends Activity {
                 return bold ? Typeface.create("sans-serif-black", Typeface.NORMAL)
                         : Typeface.create("sans-serif", Typeface.NORMAL);
             default:
+                if (role == 2) return Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
+                if (role == 3) return Typeface.create("sans-serif-condensed", Typeface.BOLD);
                 return Typeface.create("sans-serif", st);
         }
     }
 
+    private Typeface fBody(boolean bold) {
+        return faceFor(store.font(), bold ? 1 : 0);
+    }
+
     private Typeface fLabel() {
-        switch (store.font()) {
-            case 1:
-                return Typeface.create("sans-serif-medium", Typeface.BOLD);
-            case 3:
-                return Typeface.create(Typeface.SERIF, Typeface.BOLD);
-            case 4:
-                return Typeface.create("sans-serif-black", Typeface.NORMAL);
-            default:
-                return Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
-        }
+        return faceFor(store.font(), 2);
     }
 
     private Typeface fTitle() {
-        switch (store.font()) {
-            case 1:
-                return Typeface.create("sans-serif-medium", Typeface.BOLD);
-            case 2:
-                return Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
-            case 3:
-                return Typeface.create(Typeface.SERIF, Typeface.BOLD);
-            case 4:
-                return Typeface.create("sans-serif-black", Typeface.NORMAL);
-            default:
-                return Typeface.create("sans-serif-condensed", Typeface.BOLD);
-        }
+        return faceFor(store.font(), 3);
+    }
+
+    private String hex(int c) {
+        return String.format("#%06X", c & 0xFFFFFF);
+    }
+
+    private int accent2() {
+        float[] hsv = new float[3];
+        Color.colorToHSV(accent, hsv);
+        hsv[0] = (hsv[0] + 55f) % 360f;
+        return Color.HSVToColor(hsv);
+    }
+
+    private void fxCall(String js) {
+        if (fxWeb == null) return;
+        if (fxReady) fxWeb.evaluateJavascript(js, null);
+        else fxPending.append(js);
+    }
+
+    private void goImmersive() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) goImmersive();
+    }
+
+    @Override
+    protected void onPause() {
+        if (fxWeb != null) fxWeb.onPause();
+        super.onPause();
     }
 
     private <T extends View> T press(T v) {
@@ -472,12 +562,43 @@ public class MainActivity extends Activity {
             ((LinearLayout.LayoutParams) t.getLayoutParams()).weight = 1f;
         }
         root.addView(navBar, lp(MP, WC));
+        if (fxWeb != null) {
+            fxWeb.destroy();
+            fxWeb = null;
+        }
+        fxReady = false;
+        fxPending.setLength(0);
         outer = new FrameLayout(this);
         backdrop = null;
+        frameView = null;
         if (store.ui() == 1) {
             backdrop = new BackdropView(this);
             backdrop.setAlpha(0f);
             outer.addView(backdrop, new FrameLayout.LayoutParams(MP, MP));
+        }
+        if (store.cssfx()) {
+            fxWeb = new WebView(this);
+            fxWeb.setBackgroundColor(Color.TRANSPARENT);
+            WebSettings ws = fxWeb.getSettings();
+            ws.setJavaScriptEnabled(true);
+            fxWeb.setVerticalScrollBarEnabled(false);
+            fxWeb.setHorizontalScrollBarEnabled(false);
+            fxWeb.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            fxWeb.setOnTouchListener((v, e) -> true);
+            fxWeb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            fxWeb.setWebViewClient(new WebViewClient() {
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    fxReady = true;
+                    if (fxPending.length() > 0) {
+                        view.evaluateJavascript(fxPending.toString(), null);
+                        fxPending.setLength(0);
+                    }
+                }
+            });
+            fxCall("setColors('" + hex(accent) + "','" + hex(accent2()) + "');");
+            fxWeb.loadUrl("file:///android_asset/fx/fx.html");
+            outer.addView(fxWeb, new FrameLayout.LayoutParams(MP, MP));
         }
         if (store.particles()) {
             ParticleView pv = new ParticleView(this);
@@ -493,14 +614,69 @@ public class MainActivity extends Activity {
         outer.addView(root, new FrameLayout.LayoutParams(MP, MP));
         if (store.ui() == 1 && store.frame()) {
             NeonFrame nf = new NeonFrame(this);
-            float[] hsv = new float[3];
-            Color.colorToHSV(accent, hsv);
-            hsv[0] = (hsv[0] + 55f) % 360f;
-            nf.setColors(accent, Color.HSVToColor(hsv));
+            nf.setColors(accent, accent2());
             outer.addView(nf, new FrameLayout.LayoutParams(MP, MP));
+            frameView = nf;
         }
+        outer.setOnApplyWindowInsetsListener((v, ins) -> {
+            int l = ins.getSystemWindowInsetLeft();
+            int t = ins.getSystemWindowInsetTop();
+            int r = ins.getSystemWindowInsetRight();
+            int b = ins.getSystemWindowInsetBottom();
+            if (Build.VERSION.SDK_INT >= 28) {
+                DisplayCutout dc = ins.getDisplayCutout();
+                if (dc != null) {
+                    l = Math.max(l, dc.getSafeInsetLeft());
+                    t = Math.max(t, dc.getSafeInsetTop());
+                    r = Math.max(r, dc.getSafeInsetRight());
+                    b = Math.max(b, dc.getSafeInsetBottom());
+                }
+            }
+            root.setPadding(l, t, r, b);
+            if (frameView != null) frameView.setInsets(l, t, r, b);
+            return ins;
+        });
         setContentView(outer);
+        goImmersive();
+        outer.requestApplyInsets();
         showTab(tab);
+    }
+
+    private View fontPicker() {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = hbox();
+        for (int idx = 0; idx < FONT_NAMES.length; idx++) {
+            final int k = idx;
+            boolean on = store.font() == k;
+            LinearLayout tile = vbox();
+            tile.setGravity(Gravity.CENTER_HORIZONTAL);
+            tile.setPadding(dp(10), dp(10), dp(10), dp(10));
+            GradientDrawable g = rr(on ? (accent & 0x00FFFFFF) | 0x33000000 : panel, 14);
+            g.setStroke(dp(on ? 2 : 1), on ? accent : 0x22FFFFFF);
+            tile.setBackground(g);
+            TextView aa = new TextView(this);
+            aa.setText("Aa");
+            aa.setTextSize(26);
+            aa.setTextColor(on ? accent : text);
+            aa.setTypeface(faceFor(k, 3));
+            TextView nm = new TextView(this);
+            nm.setText(FONT_NAMES[k]);
+            nm.setTextSize(10);
+            nm.setTextColor(muted);
+            nm.setTypeface(faceFor(k, 0));
+            nm.setSingleLine(true);
+            tile.addView(aa);
+            tile.addView(nm);
+            tile.setOnClickListener(v -> {
+                store.setFont(k);
+                sfx.play("tick");
+                rebuildTheme();
+            });
+            row.addView(press(tile), lpm(dp(92), WC, 0, 0, 8, 0));
+        }
+        hs.addView(row);
+        return hs;
     }
 
     private void showTab(int t) {
@@ -533,8 +709,20 @@ public class MainActivity extends Activity {
     }
 
     private void rebuildTheme() {
+        int sy = 0;
+        if (content != null && content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView) {
+            sy = ((ScrollView) content.getChildAt(0)).getScrollY();
+        }
+        final int keep = sy;
         applyTheme();
         buildUi();
+        if (keep > 0) {
+            content.post(() -> {
+                if (content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView) {
+                    ((ScrollView) content.getChildAt(0)).scrollTo(0, keep);
+                }
+            });
+        }
     }
 
     // ------------------------------------------------------------ tab Rak
@@ -790,9 +978,22 @@ public class MainActivity extends Activity {
         psTitle.setMaxLines(1);
         psTitle.setEllipsize(TextUtils.TruncateAt.END);
         psTitle.setShadowLayer(8f, 0f, 2f, 0xAA000000);
-        col.addView(psTitle, lpm(MP, WC, 4, 12, 0, 0));
         psSub = tv("", 12, muted, false);
-        col.addView(psSub, lpm(MP, WC, 4, 1, 0, 0));
+        LinearLayout titleRow = hbox();
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titleCol = vbox();
+        titleCol.addView(psTitle, lp(MP, WC));
+        titleCol.addView(psSub, lpm(MP, WC, 0, 1, 0, 0));
+        titleRow.addView(titleCol, lp(0, WC, 1f));
+        TextClock clock = new TextClock(this);
+        clock.setFormat24Hour("HH:mm");
+        clock.setFormat12Hour("HH:mm");
+        clock.setTextSize(22 * scale());
+        clock.setTextColor(text);
+        clock.setTypeface(fLabel());
+        clock.setShadowLayer(8f, 0f, 2f, 0xAA000000);
+        titleRow.addView(clock);
+        col.addView(titleRow, lpm(MP, WC, 4, 12, 4, 0));
 
         // deretan poster
         psScroll = new HorizontalScrollView(this);
@@ -1028,6 +1229,7 @@ public class MainActivity extends Activity {
             domCache.put(psCurrent.pkg, tint);
         }
         backdrop.show(banner(psCurrent.pkg), tint, animate);
+        fxCall("setTint('" + hex(tint) + "');");
     }
 
     private void scrollToSel(final boolean smooth) {
@@ -1909,10 +2111,7 @@ public class MainActivity extends Activity {
         }
 
         col.addView(label("Gaya teks"), lpm(WC, WC, 0, 20, 0, 8));
-        col.addView(segmented(new String[]{"Gamer", "Bersih", "Retro", "Elegan", "Tebal"}, store.font(), i -> {
-            store.setFont(i);
-            rebuildTheme();
-        }));
+        col.addView(fontPicker());
         col.addView(label("Ukuran teks"), lpm(WC, WC, 0, 20, 0, 8));
         col.addView(segmented(new String[]{"Kecil", "Normal", "Besar"}, store.textScale(), i -> {
             store.setTextScale(i);
@@ -1928,6 +2127,10 @@ public class MainActivity extends Activity {
             store.setParticles(i == 0);
             rebuildTheme();
         }));
+        col.addView(segmented(new String[]{"Latar animasi CSS hidup", "Latar animasi CSS mati"}, store.cssfx() ? 0 : 1, i -> {
+            store.setCssfx(i == 0);
+            rebuildTheme();
+        }), lpm(MP, WC, 0, 10, 0, 0));
         col.addView(segmented(new String[]{"Bingkai neon hidup", "Bingkai neon mati"}, store.frame() ? 0 : 1, i -> {
             store.setFrame(i == 0);
             rebuildTheme();

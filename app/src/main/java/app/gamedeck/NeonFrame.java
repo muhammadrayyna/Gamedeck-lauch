@@ -16,6 +16,7 @@ public class NeonFrame extends View {
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private ValueAnimator anim;
+    private int il, it, ir, ib;
 
     public NeonFrame(Context c) {
         super(c);
@@ -23,6 +24,14 @@ public class NeonFrame extends View {
         glow.setStyle(Paint.Style.STROKE);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    public void setInsets(int l, int t, int r, int b) {
+        il = l;
+        it = t;
+        ir = r;
+        ib = b;
+        invalidate();
     }
 
     public void setColors(int a, int b) {
@@ -54,9 +63,9 @@ public class NeonFrame extends View {
         int h = getHeight();
         float d = getResources().getDisplayMetrics().density;
         float inset = 3 * d;
-        RectF r = new RectF(inset, inset, w - inset, h - inset);
+        RectF r = new RectF(il + inset, it + inset, w - ir - inset, h - ib - inset);
         float rad = 30 * d;
-        Shader sh = new LinearGradient(0, 0, w, 0, c1, c2, Shader.TileMode.CLAMP);
+        Shader sh = new LinearGradient(r.left, 0, r.right, 0, c1, c2, Shader.TileMode.CLAMP);
         glow.setShader(sh);
         glow.setStrokeWidth(9 * d);
         glow.setAlpha(110);
@@ -64,8 +73,12 @@ public class NeonFrame extends View {
         line.setShader(sh);
         line.setStrokeWidth(4 * d);
         float arm = Math.min(w, h) * 0.24f;
+        float e = 6 * d;
         float[][] clips = {
-                {0, 0, arm, arm}, {w - arm, 0, w, arm}, {0, h - arm, arm, h}, {w - arm, h - arm, w, h}
+                {r.left - e, r.top - e, r.left + arm, r.top + arm},
+                {r.right - arm, r.top - e, r.right + e, r.top + arm},
+                {r.left - e, r.bottom - arm, r.left + arm, r.bottom + e},
+                {r.right - arm, r.bottom - arm, r.right + e, r.bottom + e}
         };
         for (float[] k : clips) {
             c.save();
