@@ -1,0 +1,1039 @@
+package app.gamedeck;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.AppOpsManager;
+import android.app.NotificationManager;
+import android.app.usage.UsageStats;
+import android.app.usage.UsageStatsManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Process;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.GridView;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.IntConsumer;
+
+/**
+ * Gamedeck: launcher game. Satu Activity, seluruh tampilan dibuat lewat kode
+ * supaya proyek tetap kecil dan tanpa dependensi tambahan.
+ */
+public class MainActivity extends Activity {
+    private static final int REQ_COVER = 2001;
+    private static final int MP = ViewGroup.LayoutParams.MATCH_PARENT;
+    private static final int WC = ViewGroup.LayoutParams.WRAP_CONTENT;
+    private static final int[] ACCENTS = {
+            0xFFFF8A3D, 0xFFFF5C8A, 0xFF2EC4B6, 0xFF9B7BFF, 0xFF4CC3FF, 0xFFF2C14E, 0xFF7BE05A
+    };
+
+    private Store store;
+    private float density;
+    private int accent, bg, panel, text, muted;
+
+    private LinearLayout root, navBar;
+    private FrameLayout content;
+    private int tab = 0;
+
+    private GameRepo.Result data = new GameRepo.Result();
+    private String filter = "all";
+    private String query = "";
+    private final Map<String, Drawable> covers = new HashMap<>();
+    private String pendingCoverPkg;
+
+    // tab Rak
+    private EditText searchBox;
+    private LinearLayout chipsRow, recentWrap;
+    private GridView grid;
+    private TextView emptyText;
+    private BaseAdapter adapter;
+    private List<GameInfo> shown = new ArrayList<>();
+    private Set<String> favCache = new HashSet<>();
+
+    // tab Statistik
+    private LinearLayout statsCol;
+
+    // ------------------------------------------------------------ siklus hidup
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        store = new Store(this);
+        density = getResources().getDisplayMetrics().density;
+        applyTheme();
+        buildUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        endFocus();
+        loadData();
+    }
+
+    private void loadData() {
+        new Thread(() -> {
+            final GameRepo.Result r = GameRepo.load(MainActivity.this, store);
+            runOnUiThread(() -> {
+                data = r;
+                if (tab == 0) refreshShelf();
+                else if (tab == 1 || tab == 2) showTab(tab);
+            });
+        }).start();
+    }
+
+    // ------------------------------------------------------------ tema dan helper UI
+
+    private void applyTheme() {
+        accent = store.accent();
+        boolean am = store.amoled();
+        bg = am ? 0xFF000000 : 0xFF14100D;
+        panel = am ? 0xFF121212 : 0xFF1F1914;
+        text = 0xFFF3E9DC;
+        muted = 0xFFA39484;
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(panel);
+    }
+
+    private int dp(int v) {
+        return Math.round(v * density);
+    }
+
+    private GradientDrawable rr(int color, int radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    private TextView tv(String s, int sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private LinearLayout vbox() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout hbox() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h) {
+        return new LinearLayout.LayoutParams(w, h);
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h, float weight) {
+        return new LinearLayout.LayoutParams(w, h, weight);
+    }
+
+    /** margin dalam dp */
+    private LinearLayout.LayoutParams lpm(int w, int h, int l, int t, int r, int b) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        p.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return p;
+    }
+
+    private LinearLayout.LayoutParams lpw(float weight, int leftDp) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, WC, weight);
+        p.setMargins(dp(leftDp), 0, 0, 0);
+        return p;
+    }
+
+    private TextView pill(String s, boolean selected) {
+        TextView t = tv(s, 13, selected ? 0xFF1A0F06 : text, true);
+        t.setPadding(dp(14), dp(8), dp(14), dp(8));
+        t.setBackground(rr(selected ? accent : panel, 20));
+        return t;
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = vbox();
+        c.setPadding(dp(16), dp(16), dp(16), dp(16));
+        c.setBackground(rr(panel, 16));
+        return c;
+    }
+
+    private TextView label(String s) {
+        TextView t = tv(s.toUpperCase(), 11, muted, true);
+        t.setLetterSpacing(0.08f);
+        return t;
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    private View segmented(String[] labels, int sel, IntConsumer cb) {
+        LinearLayout row = hbox();
+        row.setBackground(rr(panel, 12));
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView t = tv(labels[i], 13, i == sel ? 0xFF1A0F06 : text, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(10), 0, dp(10));
+            if (i == sel) t.setBackground(rr(accent, 9));
+            t.setOnClickListener(v -> cb.accept(idx));
+            row.addView(t, lp(0, WC, 1f));
+        }
+        return row;
+    }
+
+    private void shape(View v) {
+        final int shp = store.shape();
+        v.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline o) {
+                int w = view.getWidth();
+                int h = view.getHeight();
+                if (shp == 0) o.setOval(0, 0, w, h);
+                else if (shp == 1) o.setRoundRect(0, 0, w, h, w * 0.24f);
+                else o.setRoundRect(0, 0, w, h, w * 0.06f);
+            }
+        });
+        v.setClipToOutline(true);
+    }
+
+    private ImageView iconView(GameInfo g, int sizePx) {
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setImageDrawable(cover(g));
+        iv.setLayoutParams(new ViewGroup.LayoutParams(sizePx, sizePx));
+        shape(iv);
+        return iv;
+    }
+
+    // ------------------------------------------------------------ kerangka dan navigasi
+
+    private void buildUi() {
+        root = vbox();
+        root.setBackgroundColor(bg);
+        content = new FrameLayout(this);
+        root.addView(content, lp(MP, 0, 1f));
+
+        navBar = hbox();
+        navBar.setBackgroundColor(panel);
+        String[] names = {"Rak", "Statistik", "Fokus", "Kustom"};
+        for (int i = 0; i < names.length; i++) {
+            final int idx = i;
+            TextView t = tv(names[i], 13, muted, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(14), 0, dp(14));
+            t.setOnClickListener(v -> showTab(idx));
+            navBar.addView(t, lp(0, WC, 1f));
+        }
+        root.addView(navBar, lp(MP, WC));
+        setContentView(root);
+        showTab(tab);
+    }
+
+    private void showTab(int t) {
+        tab = t;
+        content.removeAllViews();
+        View v;
+        if (t == 0) v = buildShelf();
+        else if (t == 1) v = buildStats();
+        else if (t == 2) v = buildFocus();
+        else v = buildCustom();
+        content.addView(v, new FrameLayout.LayoutParams(MP, MP));
+        for (int i = 0; i < navBar.getChildCount(); i++) {
+            ((TextView) navBar.getChildAt(i)).setTextColor(i == t ? accent : muted);
+        }
+    }
+
+    private void rebuildTheme() {
+        applyTheme();
+        buildUi();
+    }
+
+    // ------------------------------------------------------------ tab Rak
+
+    private View buildShelf() {
+        LinearLayout col = vbox();
+        col.setPadding(dp(16), dp(14), dp(16), 0);
+
+        LinearLayout head = hbox();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(tv("Rak Game", 24, text, true), lp(0, WC, 1f));
+        TextView add = pill("+ Tambah", true);
+        add.setOnClickListener(v -> pickGamesDialog());
+        head.addView(add);
+        col.addView(head, lp(MP, WC));
+
+        searchBox = new EditText(this);
+        searchBox.setHint("Cari game");
+        searchBox.setHintTextColor(muted);
+        searchBox.setTextColor(text);
+        searchBox.setTextSize(15);
+        searchBox.setSingleLine(true);
+        searchBox.setPadding(dp(16), 0, dp(16), 0);
+        searchBox.setBackground(rr(panel, 14));
+        searchBox.setText(query);
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable e) {
+                query = e.toString();
+                refreshShelf();
+            }
+        });
+        col.addView(searchBox, lpm(MP, dp(46), 0, 12, 0, 0));
+
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        chipsRow = hbox();
+        hs.addView(chipsRow);
+        col.addView(hs, lpm(MP, WC, 0, 10, 0, 0));
+
+        recentWrap = vbox();
+        col.addView(recentWrap, lp(MP, WC));
+
+        grid = new GridView(this);
+        grid.setNumColumns(store.cols());
+        grid.setVerticalSpacing(dp(14));
+        grid.setHorizontalSpacing(dp(8));
+        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
+        grid.setPadding(0, dp(14), 0, dp(16));
+        grid.setClipToPadding(false);
+        adapter = new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return shown.size();
+            }
+
+            @Override
+            public Object getItem(int i) {
+                return shown.get(i);
+            }
+
+            @Override
+            public long getItemId(int i) {
+                return i;
+            }
+
+            @Override
+            public View getView(int pos, View convertView, ViewGroup parent) {
+                GameInfo g = shown.get(pos);
+                int cols = store.cols();
+                int avail = getResources().getDisplayMetrics().widthPixels - dp(32) - dp(8) * (cols - 1);
+                int cell = avail / cols;
+                int icon = (int) (cell * 0.80f);
+
+                LinearLayout c = vbox();
+                c.setGravity(Gravity.CENTER_HORIZONTAL);
+                FrameLayout fl = new FrameLayout(MainActivity.this);
+                fl.addView(iconView(g, icon), new FrameLayout.LayoutParams(icon, icon));
+                if (favCache.contains(g.pkg)) {
+                    TextView star = tv("★", 14, accent, true);
+                    FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(WC, WC, Gravity.TOP | Gravity.END);
+                    sp.setMargins(0, dp(2), dp(4), 0);
+                    star.setShadowLayer(4f, 0f, 0f, 0xFF000000);
+                    fl.addView(star, sp);
+                }
+                c.addView(fl, lp(icon, icon));
+                TextView l = tv(g.label, 11, text, false);
+                l.setGravity(Gravity.CENTER);
+                l.setMaxLines(2);
+                l.setEllipsize(TextUtils.TruncateAt.END);
+                l.setPadding(dp(2), dp(6), dp(2), 0);
+                c.addView(l, lp(cell, WC));
+                return c;
+            }
+        };
+        grid.setAdapter(adapter);
+        grid.setOnItemClickListener((p, v, pos, id) -> launch(shown.get(pos)));
+        grid.setOnItemLongClickListener((p, v, pos, id) -> {
+            gameMenu(shown.get(pos));
+            return true;
+        });
+        col.addView(grid, lp(MP, 0, 1f));
+
+        emptyText = tv("", 14, muted, false);
+        emptyText.setGravity(Gravity.CENTER);
+        emptyText.setPadding(dp(24), dp(48), dp(24), dp(24));
+        col.addView(emptyText, lp(MP, WC));
+
+        refreshShelf();
+        return col;
+    }
+
+    private List<GameInfo> visible() {
+        List<GameInfo> out = new ArrayList<>();
+        String q = query.trim().toLowerCase();
+        for (GameInfo g : data.games) {
+            if (filter.equals("fav") && !favCache.contains(g.pkg)) continue;
+            if (filter.startsWith("cat:") && !store.inCategory(filter.substring(4), g.pkg)) continue;
+            if (!q.isEmpty() && !g.label.toLowerCase().contains(q)) continue;
+            out.add(g);
+        }
+        if (filter.equals("all")) {
+            Collections.sort(out, (a, b) -> {
+                boolean fa = favCache.contains(a.pkg);
+                boolean fb = favCache.contains(b.pkg);
+                if (fa != fb) return fa ? -1 : 1;
+                return a.label.compareToIgnoreCase(b.label);
+            });
+        }
+        return out;
+    }
+
+    private void addChip(String label, final String key) {
+        TextView c = pill(label, filter.equals(key));
+        c.setOnClickListener(v -> {
+            filter = key;
+            refreshShelf();
+        });
+        if (key.startsWith("cat:")) {
+            final String name = key.substring(4);
+            c.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this)
+                        .setTitle("Hapus kategori \"" + name + "\"?")
+                        .setMessage("Game di dalamnya tidak ikut terhapus.")
+                        .setPositiveButton("Hapus", (d, w) -> {
+                            store.deleteCategory(name);
+                            if (filter.equals(key)) filter = "all";
+                            refreshShelf();
+                        })
+                        .setNegativeButton("Batal", null)
+                        .show();
+                return true;
+            });
+        }
+        chipsRow.addView(c, lpm(WC, WC, 0, 0, 8, 0));
+    }
+
+    private void refreshShelf() {
+        if (grid == null || tab != 0) return;
+        favCache = store.getSet("favs");
+        if (filter.startsWith("cat:") && !store.categories().contains(filter.substring(4))) filter = "all";
+        shown = visible();
+
+        chipsRow.removeAllViews();
+        addChip("Semua", "all");
+        addChip("Favorit", "fav");
+        for (String c : store.categories()) addChip(c, "cat:" + c);
+        TextView plus = pill("+ Kategori", false);
+        plus.setOnClickListener(v -> newCategoryDialog());
+        chipsRow.addView(plus, lpm(WC, WC, 0, 0, 8, 0));
+
+        recentWrap.removeAllViews();
+        if (filter.equals("all") && query.trim().isEmpty()) {
+            List<GameInfo> rec = new ArrayList<>();
+            for (GameInfo g : data.games) if (store.lastPlayed(g.pkg) > 0) rec.add(g);
+            Collections.sort(rec, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+            if (!rec.isEmpty()) {
+                recentWrap.addView(label("Lanjutkan bermain"), lpm(WC, WC, 0, 14, 0, 8));
+                HorizontalScrollView hs = new HorizontalScrollView(this);
+                hs.setHorizontalScrollBarEnabled(false);
+                LinearLayout row = hbox();
+                for (int i = 0; i < Math.min(6, rec.size()); i++) {
+                    final GameInfo g = rec.get(i);
+                    ImageView iv = iconView(g, dp(56));
+                    iv.setOnClickListener(v -> launch(g));
+                    row.addView(iv, lpm(dp(56), dp(56), 0, 0, 12, 0));
+                }
+                hs.addView(row);
+                recentWrap.addView(hs, lp(MP, WC));
+            }
+        }
+
+        adapter.notifyDataSetChanged();
+        boolean empty = shown.isEmpty();
+        grid.setVisibility(empty ? View.GONE : View.VISIBLE);
+        emptyText.setVisibility(empty ? View.VISIBLE : View.GONE);
+        emptyText.setText(data.games.isEmpty()
+                ? "Belum ada game terdeteksi. Ketuk + Tambah untuk memilih game dari aplikasi yang terpasang."
+                : "Tidak ada game di sini.");
+    }
+
+    // ------------------------------------------------------------ meluncurkan game dan mode fokus
+
+    private void launch(GameInfo g) {
+        Intent i = getPackageManager().getLaunchIntentForPackage(g.pkg);
+        if (i == null) {
+            toast("Tidak bisa membuka " + g.label);
+            return;
+        }
+        startFocusIfNeeded();
+        store.recordLaunch(g.pkg);
+        startActivity(i);
+    }
+
+    private NotificationManager nm() {
+        return (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+    }
+
+    private boolean policyOk() {
+        return nm().isNotificationPolicyAccessGranted();
+    }
+
+    private void startFocusIfNeeded() {
+        if (!store.focusOn()) return;
+        if (!policyOk()) {
+            toast("Mode Fokus butuh izin Jangan Ganggu. Buka tab Fokus.");
+            return;
+        }
+        NotificationManager n = nm();
+        if (!store.focusActive()) store.setPrevFilter(n.getCurrentInterruptionFilter());
+        n.setInterruptionFilter(store.focusLevel() == 1
+                ? NotificationManager.INTERRUPTION_FILTER_NONE
+                : NotificationManager.INTERRUPTION_FILTER_PRIORITY);
+        store.setFocusActive(true);
+    }
+
+    private void endFocus() {
+        if (!store.focusActive()) return;
+        if (policyOk()) {
+            int prev = store.prevFilter();
+            if (prev <= 0) prev = NotificationManager.INTERRUPTION_FILTER_ALL;
+            nm().setInterruptionFilter(prev);
+        }
+        store.setFocusActive(false);
+    }
+
+    // ------------------------------------------------------------ menu dan dialog game
+
+    private File coverFile(String pkg) {
+        return new File(new File(getFilesDir(), "covers"), pkg + ".jpg");
+    }
+
+    private Drawable cover(GameInfo g) {
+        Drawable d = covers.get(g.pkg);
+        if (d != null) return d;
+        File f = coverFile(g.pkg);
+        if (f.exists()) {
+            Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
+            if (b != null) {
+                d = new BitmapDrawable(getResources(), b);
+                covers.put(g.pkg, d);
+                return d;
+            }
+        }
+        return g.icon;
+    }
+
+    private void gameMenu(final GameInfo g) {
+        final boolean fav = favCache.contains(g.pkg);
+        final boolean hasCover = coverFile(g.pkg).exists();
+        final List<String> items = new ArrayList<>();
+        items.add(fav ? "Hapus dari favorit" : "Tambah ke favorit");
+        items.add("Ganti nama");
+        items.add("Ganti sampul");
+        if (hasCover) items.add("Hapus sampul");
+        items.add("Atur kategori");
+        items.add("Keluarkan dari rak");
+        items.add("Info aplikasi");
+        new AlertDialog.Builder(this)
+                .setTitle(g.label)
+                .setItems(items.toArray(new String[0]), (d, w) -> {
+                    String s = items.get(w);
+                    if (s.startsWith("Tambah ke favorit") || s.startsWith("Hapus dari favorit")) {
+                        store.toggle("favs", g.pkg);
+                        refreshShelf();
+                    } else if (s.equals("Ganti nama")) {
+                        renameDialog(g);
+                    } else if (s.equals("Ganti sampul")) {
+                        pendingCoverPkg = g.pkg;
+                        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("image/*");
+                        startActivityForResult(i, REQ_COVER);
+                    } else if (s.equals("Hapus sampul")) {
+                        coverFile(g.pkg).delete();
+                        covers.remove(g.pkg);
+                        refreshShelf();
+                    } else if (s.equals("Atur kategori")) {
+                        categoryDialog(g);
+                    } else if (s.equals("Keluarkan dari rak")) {
+                        Set<String> inc = store.getSet("include");
+                        Set<String> exc = store.getSet("exclude");
+                        inc.remove(g.pkg);
+                        exc.add(g.pkg);
+                        store.putSet("include", inc);
+                        store.putSet("exclude", exc);
+                        loadData();
+                    } else if (s.equals("Info aplikasi")) {
+                        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:" + g.pkg));
+                        startActivity(i);
+                    }
+                })
+                .show();
+    }
+
+    private EditText input(String hint, String value) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(value);
+        e.setSingleLine(true);
+        e.setSelection(e.getText().length());
+        return e;
+    }
+
+    private void renameDialog(final GameInfo g) {
+        final EditText e = input(g.defaultLabel, g.label.equals(g.defaultLabel) ? "" : g.label);
+        new AlertDialog.Builder(this)
+                .setTitle("Ganti nama")
+                .setMessage("Kosongkan untuk memakai nama asli.")
+                .setView(e)
+                .setPositiveButton("Simpan", (d, w) -> {
+                    store.setName(g.pkg, e.getText().toString());
+                    loadData();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void newCategoryDialog() {
+        final EditText e = input("Misalnya Balapan", "");
+        new AlertDialog.Builder(this)
+                .setTitle("Kategori baru")
+                .setView(e)
+                .setPositiveButton("Buat", (d, w) -> {
+                    String n = e.getText().toString().trim();
+                    if (n.isEmpty()) return;
+                    store.addCategory(n);
+                    filter = "cat:" + n;
+                    refreshShelf();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void categoryDialog(final GameInfo g) {
+        final List<String> cats = store.categories();
+        if (cats.isEmpty()) {
+            toast("Buat kategori dulu lewat tombol + Kategori.");
+            return;
+        }
+        final boolean[] on = new boolean[cats.size()];
+        for (int i = 0; i < on.length; i++) on[i] = store.inCategory(cats.get(i), g.pkg);
+        new AlertDialog.Builder(this)
+                .setTitle("Kategori untuk " + g.label)
+                .setMultiChoiceItems(cats.toArray(new String[0]), on, (d, w, checked) -> on[w] = checked)
+                .setPositiveButton("Simpan", (d, w) -> {
+                    for (int i = 0; i < on.length; i++) store.setInCategory(cats.get(i), g.pkg, on[i]);
+                    refreshShelf();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void pickGamesDialog() {
+        final List<GameInfo> others = data.others;
+        if (others.isEmpty()) {
+            toast("Tidak ada aplikasi lain untuk ditambahkan.");
+            return;
+        }
+        String[] names = new String[others.size()];
+        for (int i = 0; i < names.length; i++) names[i] = others.get(i).label;
+        final boolean[] on = new boolean[names.length];
+        new AlertDialog.Builder(this)
+                .setTitle("Tambah ke rak game")
+                .setMultiChoiceItems(names, on, (d, w, checked) -> on[w] = checked)
+                .setPositiveButton("Tambah", (d, w) -> {
+                    Set<String> inc = store.getSet("include");
+                    Set<String> exc = store.getSet("exclude");
+                    for (int i = 0; i < on.length; i++) {
+                        if (on[i]) {
+                            inc.add(others.get(i).pkg);
+                            exc.remove(others.get(i).pkg);
+                        }
+                    }
+                    store.putSet("include", inc);
+                    store.putSet("exclude", exc);
+                    loadData();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent d) {
+        super.onActivityResult(requestCode, resultCode, d);
+        if (requestCode == REQ_COVER && resultCode == RESULT_OK && d != null
+                && d.getData() != null && pendingCoverPkg != null) {
+            saveCover(pendingCoverPkg, d.getData());
+        }
+    }
+
+    private void saveCover(String pkg, Uri uri) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            InputStream in = getContentResolver().openInputStream(uri);
+            BitmapFactory.decodeStream(in, null, o);
+            if (in != null) in.close();
+            int s = 1;
+            while (o.outWidth / s > 1024 || o.outHeight / s > 1024) s *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = s;
+            in = getContentResolver().openInputStream(uri);
+            Bitmap b = BitmapFactory.decodeStream(in, null, o2);
+            if (in != null) in.close();
+            if (b == null) throw new IOException("decode");
+            int side = Math.min(b.getWidth(), b.getHeight());
+            Bitmap sq = Bitmap.createBitmap(b, (b.getWidth() - side) / 2, (b.getHeight() - side) / 2, side, side);
+            Bitmap fin = Bitmap.createScaledBitmap(sq, 384, 384, true);
+            File dir = new File(getFilesDir(), "covers");
+            dir.mkdirs();
+            FileOutputStream out = new FileOutputStream(new File(dir, pkg + ".jpg"));
+            fin.compress(Bitmap.CompressFormat.JPEG, 88, out);
+            out.close();
+            covers.remove(pkg);
+            refreshShelf();
+            toast("Sampul disimpan.");
+        } catch (Exception e) {
+            toast("Gambar tidak bisa dibaca.");
+        }
+    }
+
+    // ------------------------------------------------------------ tab Statistik
+
+    private boolean hasUsageAccess() {
+        AppOpsManager ops = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
+        int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getPackageName());
+        return mode == AppOpsManager.MODE_ALLOWED;
+    }
+
+    private View buildStats() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = vbox();
+        col.setPadding(dp(16), dp(14), dp(16), dp(24));
+        sv.addView(col);
+        col.addView(tv("Statistik", 24, text, true));
+
+        if (!hasUsageAccess()) {
+            LinearLayout c = card();
+            c.addView(tv("Butuh izin akses penggunaan", 16, text, true));
+            TextView d = tv("Android menyimpan lama pemakaian tiap aplikasi. Beri izin supaya Gamedeck bisa menghitung lama kamu bermain. Datanya hanya dibaca di HP ini.", 13, muted, false);
+            d.setPadding(0, dp(6), 0, dp(14));
+            c.addView(d);
+            TextView b = pill("Beri izin", true);
+            b.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+            c.addView(b, lp(WC, WC));
+            col.addView(c, lpm(MP, WC, 0, 16, 0, 0));
+            statsCol = null;
+            return sv;
+        }
+
+        statsCol = col;
+        col.addView(tv("Memuat data...", 14, muted, false), lpm(WC, WC, 0, 16, 0, 0));
+        loadStats(col);
+        return sv;
+    }
+
+    private void loadStats(final LinearLayout col) {
+        new Thread(() -> {
+            try {
+                UsageStatsManager um = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+                Set<String> pk = new HashSet<>();
+                for (GameInfo g : data.games) pk.add(g.pkg);
+                final long day = 86400000L;
+                Calendar c = Calendar.getInstance();
+                c.set(Calendar.HOUR_OF_DAY, 0);
+                c.set(Calendar.MINUTE, 0);
+                c.set(Calendar.SECOND, 0);
+                c.set(Calendar.MILLISECOND, 0);
+                long t0 = c.getTimeInMillis();
+                long now = System.currentTimeMillis();
+                int dow = c.get(Calendar.DAY_OF_WEEK) - 1;
+                String[] nm = {"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"};
+                final long[] days = new long[7];
+                final String[] lab = new String[7];
+                for (int i = 0; i < 7; i++) {
+                    long b = t0 - (6 - i) * day;
+                    long e = i == 6 ? now : b + day;
+                    lab[i] = nm[(((dow - (6 - i)) % 7) + 7) % 7];
+                    Map<String, UsageStats> m = um.queryAndAggregateUsageStats(b, e);
+                    for (Map.Entry<String, UsageStats> en : m.entrySet()) {
+                        if (pk.contains(en.getKey())) days[i] += en.getValue().getTotalTimeInForeground();
+                    }
+                }
+                final Map<String, Long> week = new HashMap<>();
+                Map<String, UsageStats> wm = um.queryAndAggregateUsageStats(t0 - 6 * day, now);
+                for (Map.Entry<String, UsageStats> en : wm.entrySet()) {
+                    if (pk.contains(en.getKey())) week.put(en.getKey(), en.getValue().getTotalTimeInForeground());
+                }
+                runOnUiThread(() -> renderStats(col, days, lab, week));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Gagal membaca statistik."));
+            }
+        }).start();
+    }
+
+    private View statCard(String title, String value) {
+        LinearLayout c = card();
+        c.setPadding(dp(14), dp(14), dp(14), dp(14));
+        c.addView(label(title));
+        TextView v = tv(value, 18, text, true);
+        v.setPadding(0, dp(6), 0, 0);
+        c.addView(v);
+        return c;
+    }
+
+    private void renderStats(LinearLayout col, long[] days, String[] lab, final Map<String, Long> week) {
+        if (tab != 1 || statsCol != col) return;
+        col.removeAllViews();
+        col.addView(tv("Statistik", 24, text, true));
+
+        long sum = 0;
+        for (long d : days) sum += d;
+        LinearLayout row = hbox();
+        row.addView(statCard("Hari ini", Fmt.dur(days[6])), lpw(1f, 0));
+        row.addView(statCard("7 hari", Fmt.dur(sum)), lpw(1f, 10));
+        row.addView(statCard("Rata-rata", Fmt.dur(sum / 7)), lpw(1f, 10));
+        col.addView(row, lpm(MP, WC, 0, 16, 0, 0));
+
+        LinearLayout chart = card();
+        chart.addView(label("7 hari terakhir"));
+        BarChartView bc = new BarChartView(this);
+        bc.setData(days, lab, accent, muted);
+        chart.addView(bc, lpm(MP, dp(170), 0, 10, 0, 0));
+        col.addView(chart, lpm(MP, WC, 0, 12, 0, 0));
+
+        List<GameInfo> list = new ArrayList<>();
+        for (GameInfo g : data.games) {
+            long w = week.containsKey(g.pkg) ? week.get(g.pkg) : 0;
+            if (w > 0 || store.launchCount(g.pkg) > 0) list.add(g);
+        }
+        Collections.sort(list, (a, b) -> {
+            long wa = week.containsKey(a.pkg) ? week.get(a.pkg) : 0;
+            long wb = week.containsKey(b.pkg) ? week.get(b.pkg) : 0;
+            return Long.compare(wb, wa);
+        });
+
+        LinearLayout rank = card();
+        rank.addView(label("Peringkat 7 hari"));
+        if (list.isEmpty()) {
+            TextView e = tv("Belum ada data. Mainkan game dari Rak, lalu kembali ke sini.", 13, muted, false);
+            e.setPadding(0, dp(10), 0, 0);
+            rank.addView(e);
+        } else {
+            long top = 1;
+            for (GameInfo g : list) top = Math.max(top, week.containsKey(g.pkg) ? week.get(g.pkg) : 0);
+            for (int i = 0; i < Math.min(15, list.size()); i++) {
+                GameInfo g = list.get(i);
+                long w = week.containsKey(g.pkg) ? week.get(g.pkg) : 0;
+                LinearLayout r = hbox();
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.addView(iconView(g, dp(42)), lpm(dp(42), dp(42), 0, 0, 12, 0));
+                LinearLayout mid = vbox();
+                mid.addView(tv(g.label, 14, text, true));
+                mid.addView(tv(Fmt.dur(w) + " · " + store.launchCount(g.pkg) + "x dibuka · " + Fmt.ago(store.lastPlayed(g.pkg)), 11, muted, false));
+                float p = (float) w / (float) top;
+                LinearLayout bar = hbox();
+                View fill = new View(this);
+                fill.setBackground(rr(accent, 3));
+                View rest = new View(this);
+                bar.addView(fill, lp(0, dp(4), p));
+                bar.addView(rest, lp(0, dp(4), 1f - p));
+                mid.addView(bar, lpm(MP, dp(4), 0, 6, 0, 0));
+                r.addView(mid, lp(0, WC, 1f));
+                rank.addView(r, lpm(MP, WC, 0, 14, 0, 0));
+            }
+        }
+        col.addView(rank, lpm(MP, WC, 0, 12, 0, 0));
+
+        TextView note = tv("Waktu dihitung oleh Android dari lamanya aplikasi tampil di layar. Angka harian bisa meleset beberapa menit.", 11, muted, false);
+        note.setPadding(0, dp(12), 0, 0);
+        col.addView(note);
+    }
+
+    // ------------------------------------------------------------ tab Fokus
+
+    private View buildFocus() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = vbox();
+        col.setPadding(dp(16), dp(14), dp(16), dp(24));
+        sv.addView(col);
+        col.addView(tv("Mode Fokus", 24, text, true));
+        TextView d = tv("Saat aktif, Gamedeck menyalakan mode Jangan Ganggu ketika kamu membuka game dari sini, lalu mengembalikannya begitu kamu kembali ke Gamedeck. Notifikasi tidak muncul di tengah permainan.", 13, muted, false);
+        d.setPadding(0, dp(8), 0, 0);
+        col.addView(d);
+
+        LinearLayout c1 = card();
+        LinearLayout r1 = hbox();
+        r1.setGravity(Gravity.CENTER_VERTICAL);
+        r1.addView(tv("Aktifkan saat membuka game", 15, text, true), lp(0, WC, 1f));
+        Switch sw = new Switch(this);
+        sw.setChecked(store.focusOn());
+        sw.setOnCheckedChangeListener((b, on) -> {
+            store.setFocusOn(on);
+            if (on && !policyOk()) askPolicy();
+        });
+        r1.addView(sw);
+        c1.addView(r1);
+        col.addView(c1, lpm(MP, WC, 0, 16, 0, 0));
+
+        LinearLayout c2 = card();
+        c2.addView(label("Izin Jangan Ganggu"));
+        boolean ok = policyOk();
+        TextView st = tv(ok ? "Sudah diberikan" : "Belum diberikan", 15, ok ? accent : text, true);
+        st.setPadding(0, dp(6), 0, dp(ok ? 0 : 12));
+        c2.addView(st);
+        if (!ok) {
+            TextView b = pill("Beri izin", true);
+            b.setOnClickListener(v -> askPolicy());
+            c2.addView(b, lp(WC, WC));
+        }
+        col.addView(c2, lpm(MP, WC, 0, 12, 0, 0));
+
+        col.addView(label("Tingkat gangguan"), lpm(WC, WC, 0, 18, 0, 8));
+        col.addView(segmented(new String[]{"Hanya prioritas", "Hening total"}, store.focusLevel(), i -> {
+            store.setFocusLevel(i);
+            showTab(2);
+        }));
+        TextView hint = tv(store.focusLevel() == 0
+                ? "Panggilan dan alarm dari kontak prioritas tetap masuk."
+                : "Semua suara dan getar dimatikan, termasuk alarm dan panggilan.", 12, muted, false);
+        hint.setPadding(0, dp(8), 0, 0);
+        col.addView(hint);
+
+        TextView off = pill("Matikan fokus sekarang", false);
+        off.setGravity(Gravity.CENTER);
+        off.setOnClickListener(v -> {
+            if (store.focusActive()) {
+                endFocus();
+                toast("Mode Fokus dimatikan.");
+            } else {
+                toast("Fokus sedang tidak berjalan.");
+            }
+        });
+        col.addView(off, lpm(MP, WC, 0, 20, 0, 0));
+        return sv;
+    }
+
+    private void askPolicy() {
+        new AlertDialog.Builder(this)
+                .setTitle("Izin Jangan Ganggu dibutuhkan")
+                .setMessage("Android meminta kamu memberi izin ini secara manual. Cari Gamedeck di daftar lalu aktifkan.")
+                .setPositiveButton("Buka pengaturan", (d, w) ->
+                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)))
+                .setNegativeButton("Nanti", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------ tab Kustom
+
+    private View buildCustom() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = vbox();
+        col.setPadding(dp(16), dp(14), dp(16), dp(24));
+        sv.addView(col);
+        col.addView(tv("Kustom", 24, text, true));
+
+        col.addView(label("Warna aksen"), lpm(WC, WC, 0, 18, 0, 10));
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout sw = hbox();
+        for (final int c : ACCENTS) {
+            View v = new View(this);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(c);
+            if (c == accent) g.setStroke(dp(3), text);
+            v.setBackground(g);
+            v.setOnClickListener(x -> {
+                store.setAccent(c);
+                rebuildTheme();
+            });
+            sw.addView(v, lpm(dp(40), dp(40), 0, 0, 12, 0));
+        }
+        hs.addView(sw);
+        col.addView(hs);
+
+        col.addView(label("Kolom di rak"), lpm(WC, WC, 0, 20, 0, 8));
+        col.addView(segmented(new String[]{"3", "4", "5"}, store.cols() - 3, i -> {
+            store.setCols(i + 3);
+            showTab(3);
+        }));
+
+        col.addView(label("Bentuk ikon"), lpm(WC, WC, 0, 20, 0, 8));
+        col.addView(segmented(new String[]{"Bulat", "Membulat", "Kotak"}, store.shape(), i -> {
+            store.setShape(i);
+            showTab(3);
+        }));
+
+        col.addView(label("Latar"), lpm(WC, WC, 0, 20, 0, 8));
+        col.addView(segmented(new String[]{"Gelap", "AMOLED hitam"}, store.amoled() ? 1 : 0, i -> {
+            store.setAmoled(i == 1);
+            rebuildTheme();
+        }));
+
+        col.addView(label("Pratinjau"), lpm(WC, WC, 0, 22, 0, 10));
+        LinearLayout prev = hbox();
+        int n = Math.min(store.cols(), Math.max(1, data.games.size()));
+        for (int i = 0; i < n && i < data.games.size(); i++) {
+            prev.addView(iconView(data.games.get(i), dp(56)), lpm(dp(56), dp(56), 0, 0, 12, 0));
+        }
+        if (data.games.isEmpty()) {
+            prev.addView(tv("Tambahkan game ke rak untuk melihat pratinjau.", 12, muted, false));
+        }
+        HorizontalScrollView ph = new HorizontalScrollView(this);
+        ph.setHorizontalScrollBarEnabled(false);
+        ph.addView(prev);
+        col.addView(ph);
+
+        TextView tip = tv("Ganti nama dan sampul tiap game dengan menekan lama ikonnya di Rak.", 12, muted, false);
+        tip.setPadding(0, dp(22), 0, 0);
+        col.addView(tip);
+        return sv;
+    }
+}
