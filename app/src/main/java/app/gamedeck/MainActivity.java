@@ -30,7 +30,9 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.os.Build;
+import android.content.res.ColorStateList;
 import android.view.DisplayCutout;
+import android.view.GestureDetector;
 import android.view.KeyEvent;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -51,6 +53,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextClock;
 import android.widget.TextView;
@@ -127,6 +130,30 @@ public class MainActivity extends Activity {
     private final Map<String, Integer> domCache = new HashMap<>();
     private GameInfo psCurrent;
     private LinearLayout psRow2;
+    private LinearLayout gamesWrap;
+    private ScrollView accScroll;
+    private HorizontalScrollView chipsHs;
+    private GestureDetector swipe;
+    private boolean psDragging;
+    private int psLastX = -1;
+    private int slideX, slideY;
+    private String prevTabKey = "all";
+    private int insL, insT, insR, insB;
+    private final Runnable snapper = new Runnable() {
+        @Override
+        public void run() {
+            if (psScroll == null) return;
+            int x = psScroll.getScrollX();
+            if (x == psLastX) {
+                psLastX = -1;
+                psDragging = false;
+                scrollToSel(true);
+            } else {
+                psLastX = x;
+                psScroll.postDelayed(this, 70);
+            }
+        }
+    };
     private FrameLayout featured;
     private final Map<String, Bitmap> thumbs = new HashMap<>();
 
@@ -614,12 +641,7 @@ public class MainActivity extends Activity {
             outer.addView(pv, new FrameLayout.LayoutParams(MP, MP));
         }
         outer.addView(root, new FrameLayout.LayoutParams(MP, MP));
-        if (store.ui() != 0 && store.frame()) {
-            NeonFrame nf = new NeonFrame(this);
-            nf.setColors(accent, accent2());
-            outer.addView(nf, new FrameLayout.LayoutParams(MP, MP));
-            frameView = nf;
-        }
+        applyLed();
         outer.setOnApplyWindowInsetsListener((v, ins) -> {
             int l = ins.getSystemWindowInsetLeft();
             int t = ins.getSystemWindowInsetTop();
@@ -634,6 +656,10 @@ public class MainActivity extends Activity {
                     b = Math.max(b, dc.getSafeInsetBottom());
                 }
             }
+            insL = l;
+            insT = t;
+            insR = r;
+            insB = b;
             root.setPadding(l, t, r, b);
             if (frameView != null) frameView.setInsets(l, t, r, b);
             return ins;
@@ -642,6 +668,221 @@ public class MainActivity extends Activity {
         goImmersive();
         outer.requestApplyInsets();
         showTab(tab);
+    }
+
+    private NeonFrame.Cfg ledCfg() {
+        NeonFrame.Cfg c = new NeonFrame.Cfg();
+        c.mode = store.ledMode();
+        c.c1 = store.ledC1() != 0 ? store.ledC1() : accent;
+        c.c2 = store.ledC2() != 0 ? store.ledC2() : accent2();
+        c.thick = store.ledThick();
+        c.glow = store.ledGlow();
+        c.radius = store.ledRadius();
+        c.inset = store.ledInset();
+        c.arm = store.ledArm();
+        c.speed = store.ledSpeed();
+        c.sides = store.ledSides();
+        return c;
+    }
+
+    private void applyLed() {
+        if (outer == null) return;
+        if (store.ledMode() == 6) {
+            if (frameView != null) {
+                outer.removeView(frameView);
+                frameView = null;
+            }
+            return;
+        }
+        if (frameView == null) {
+            frameView = new NeonFrame(this);
+            frameView.setInsets(insL, insT, insR, insB);
+            outer.addView(frameView, new FrameLayout.LayoutParams(MP, MP));
+        }
+        frameView.setConfig(ledCfg());
+    }
+
+    private void refreshCustom() {
+        int sy = 0;
+        if (content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView) {
+            sy = ((ScrollView) content.getChildAt(0)).getScrollY();
+        }
+        final int keep = sy;
+        showTab(3);
+        content.post(() -> {
+            if (content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView) {
+                ((ScrollView) content.getChildAt(0)).scrollTo(0, keep);
+            }
+        });
+    }
+
+    private View seek(String title, int min, int max, int val, final IntConsumer onChange, final String unit) {
+        LinearLayout box = vbox();
+        LinearLayout head = hbox();
+        TextView t = tv(title, 12, muted, false);
+        final TextView v = tv(val + unit, 12, text, true);
+        head.addView(t, lp(0, WC, 1f));
+        head.addView(v);
+        box.addView(head);
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(max - min);
+        sb.setProgress(Math.max(0, Math.min(max - min, val - min)));
+        sb.setProgressTintList(ColorStateList.valueOf(accent));
+        sb.setThumbTintList(ColorStateList.valueOf(accent));
+        final int mn = min;
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar b, int pr, boolean fromUser) {
+                v.setText((mn + pr) + unit);
+                if (fromUser) onChange.accept(mn + pr);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar b) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar b) {
+            }
+        });
+        box.addView(sb, lpm(MP, WC, 0, 2, 0, 0));
+        box.setPadding(0, dp(8), 0, 0);
+        return box;
+    }
+
+    private View pillRow(String[] names, int sel, final IntConsumer cb) {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = hbox();
+        for (int i = 0; i < names.length; i++) {
+            final int idx = i;
+            TextView p = pill(names[i], i == sel);
+            p.setOnClickListener(v -> cb.accept(idx));
+            row.addView(p, lpm(WC, WC, 0, 0, 8, 0));
+        }
+        hs.addView(row);
+        return hs;
+    }
+
+    private static final int[] LED_SWATCHES = {
+            0, 0xFFFF3B3B, 0xFFFF8A3D, 0xFFF2C14E, 0xFF7BE05A, 0xFF2EC4B6,
+            0xFF4CC3FF, 0xFF4D6BFF, 0xFF9B7BFF, 0xFFFF5CF0, 0xFFFFFFFF
+    };
+
+    private View swatchRow(String title, final int cur, final IntConsumer setter) {
+        LinearLayout box = vbox();
+        box.addView(tv(title, 12, muted, false), lpm(WC, WC, 0, 12, 0, 6));
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = hbox();
+        for (final int c : LED_SWATCHES) {
+            TextView sw = new TextView(this);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            if (c == 0) {
+                g.setColors(new int[]{accent, accent2()});
+                sw.setText("A");
+                sw.setTextColor(0xFF0A1020);
+                sw.setTextSize(12);
+                sw.setTypeface(Typeface.DEFAULT_BOLD);
+                sw.setGravity(Gravity.CENTER);
+            } else {
+                g.setColor(c);
+            }
+            if (c == cur) g.setStroke(dp(3), text);
+            else g.setStroke(dp(1), 0x44FFFFFF);
+            sw.setBackground(g);
+            sw.setOnClickListener(x -> {
+                setter.accept(c);
+                applyLed();
+                refreshCustom();
+            });
+            row.addView(press(sw), lpm(dp(34), dp(34), 0, 0, 10, 0));
+        }
+        hs.addView(row);
+        box.addView(hs);
+        return box;
+    }
+
+    private float hueOf(int c) {
+        if (c == 0) c = accent;
+        float[] hsv = new float[3];
+        Color.colorToHSV(c, hsv);
+        return hsv[0];
+    }
+
+    private View ledSection() {
+        LinearLayout box = vbox();
+        box.addView(label("LED / RGB tepi layar"), lpm(WC, WC, 0, 22, 0, 8));
+        String[] modes = {"Sudut", "Penuh", "Garis", "Pelangi", "Napas", "Kejar", "Mati"};
+        box.addView(pillRow(modes, store.ledMode(), i -> {
+            store.setLedMode(i);
+            applyLed();
+            refreshCustom();
+        }));
+        int m = store.ledMode();
+        if (m == 6) return box;
+        if (m != 3) {
+            box.addView(swatchRow("Warna 1", store.ledC1(), c -> store.setLedC1(c)));
+            box.addView(seek("Rona warna 1 (geser untuk warna bebas)", 0, 359, (int) hueOf(store.ledC1()), h -> {
+                store.setLedC1(Color.HSVToColor(new float[]{h, 0.85f, 1f}));
+                applyLed();
+            }, "\u00B0"));
+            box.addView(swatchRow("Warna 2", store.ledC2(), c -> store.setLedC2(c)));
+            box.addView(seek("Rona warna 2 (geser untuk warna bebas)", 0, 359, (int) hueOf(store.ledC2() != 0 ? store.ledC2() : accent2()), h -> {
+                store.setLedC2(Color.HSVToColor(new float[]{h, 0.85f, 1f}));
+                applyLed();
+            }, "\u00B0"));
+        }
+        box.addView(seek("Ketebalan", 1, 12, store.ledThick(), v -> {
+            store.setLedThick(v);
+            applyLed();
+        }, " dp"));
+        box.addView(seek("Cahaya (glow)", 0, 100, store.ledGlow(), v -> {
+            store.setLedGlow(v);
+            applyLed();
+        }, "%"));
+        if (m != 2) {
+            box.addView(seek("Lengkung sudut", 0, 60, store.ledRadius(), v -> {
+                store.setLedRadius(v);
+                applyLed();
+            }, " dp"));
+        }
+        box.addView(seek("Jarak dari tepi", 0, 30, store.ledInset(), v -> {
+            store.setLedInset(v);
+            applyLed();
+        }, " dp"));
+        if (m == 0) {
+            box.addView(seek("Panjang lengan sudut", 10, 45, store.ledArm(), v -> {
+                store.setLedArm(v);
+                applyLed();
+            }, "%"));
+        }
+        if (m == 3 || m == 4 || m == 5) {
+            box.addView(label("Kecepatan"), lpm(WC, WC, 0, 14, 0, 6));
+            box.addView(segmented(new String[]{"Lambat", "Sedang", "Cepat"}, store.ledSpeed(), i -> {
+                store.setLedSpeed(i);
+                applyLed();
+                refreshCustom();
+            }));
+        }
+        box.addView(label("Sisi yang menyala"), lpm(WC, WC, 0, 14, 0, 6));
+        LinearLayout sides = hbox();
+        String[] sn = {"Atas", "Bawah", "Kiri", "Kanan"};
+        for (int i = 0; i < 4; i++) {
+            final int bit = 1 << i;
+            TextView p = pill(sn[i], (store.ledSides() & bit) != 0);
+            p.setOnClickListener(v -> {
+                int cur = store.ledSides() ^ bit;
+                if (cur == 0) cur = bit;
+                store.setLedSides(cur);
+                applyLed();
+                refreshCustom();
+            });
+            sides.addView(p, lpm(WC, WC, 0, 0, 8, 0));
+        }
+        box.addView(sides);
+        return box;
     }
 
     private View fontPicker() {
@@ -811,7 +1052,8 @@ public class MainActivity extends Activity {
                 int gw = grid != null && grid.getWidth() > 0 ? grid.getWidth() : screenW() - dp(32);
                 int avail = gw - dp(8) * (cols - 1);
                 int cell = avail / cols;
-                int icon = Math.min((int) (cell * 0.80f), dp(84));
+                float isc0 = store.iconScale() / 100f;
+                int icon = Math.min(Math.min((int) (cell * 0.80f * isc0), (int) (dp(84) * Math.max(1f, isc0))), cell);
 
                 LinearLayout c = vbox();
                 c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -880,38 +1122,130 @@ public class MainActivity extends Activity {
         return press(t);
     }
 
-    private void addChip(String label, final String key) {
-        TextView c = store.ui() != 0 ? psPill(label, filter.equals(key)) : pill(label, filter.equals(key));
-        c.setOnClickListener(v -> {
-            filter = key;
-            store.setSelected(0);
-            refreshShelf();
-        });
+    private List<String[]> tabs() {
+        List<String[]> t = new ArrayList<>();
+        t.add(new String[]{"all", "Semua"});
+        t.add(new String[]{"fav", "Favorit"});
+        for (String c : store.categories()) t.add(new String[]{"cat:" + c, c});
+        if (store.ui() != 0) t.add(new String[]{"acc", "Aksesori"});
+        return t;
+    }
+
+    private List<String> tabKeys() {
+        List<String> k = new ArrayList<>();
+        for (String[] t : tabs()) k.add(t[0]);
+        return k;
+    }
+
+    private void setFilter(String key, int dx, int dy) {
+        if (key.equals(filter)) return;
+        if (!filter.equals("acc")) prevTabKey = filter;
+        filter = key;
+        slideX = dx;
+        slideY = dy;
+        store.setSelected(0);
+        sfx.play("tick");
+        refreshShelf();
+    }
+
+    private void tabClick(String key) {
+        List<String> ks = tabKeys();
+        setFilter(key, Integer.signum(ks.indexOf(key) - ks.indexOf(filter)), 0);
+    }
+
+    private void tabLong(final String key) {
+        if (!key.startsWith("cat:")) return;
+        final String name = key.substring(4);
+        new AlertDialog.Builder(this)
+                .setTitle("Hapus kategori \"" + name + "\"?")
+                .setMessage("Game di dalamnya tidak ikut terhapus.")
+                .setPositiveButton("Hapus", (d, w) -> {
+                    store.deleteCategory(name);
+                    if (filter.equals(key)) filter = "all";
+                    refreshShelf();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private View makeTab(String label, final String key, int style) {
+        boolean sel = filter.equals(key);
+        View out;
+        if (style == -1) {
+            out = pill(label, sel);
+        } else if (style == 0) {
+            out = psPill(label, sel);
+        } else {
+            LinearLayout box = vbox();
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            box.setPadding(dp(6), dp(2), dp(6), dp(2));
+            TextView t = tv(label.toUpperCase(), sel ? 13 : 12, sel ? 0xFFFFFFFF : muted, sel);
+            t.setTypeface(fLabel());
+            t.setLetterSpacing(0.14f);
+            if (style == 1) {
+                View bar = new View(this);
+                bar.setBackground(rr(sel ? 0xFFFFFFFF : Color.TRANSPARENT, 2));
+                box.addView(bar, lpm(dp(24), dp(3), 0, 0, 0, 5));
+                box.addView(t);
+            } else {
+                box.addView(t);
+                View bar = new View(this);
+                bar.setBackground(rr(sel ? accent : Color.TRANSPARENT, 2));
+                box.addView(bar, lpm(MP, dp(3), 0, 5, 0, 0));
+            }
+            out = press(box);
+        }
+        out.setOnClickListener(v -> tabClick(key));
         if (key.startsWith("cat:")) {
-            final String name = key.substring(4);
-            c.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(this)
-                        .setTitle("Hapus kategori \"" + name + "\"?")
-                        .setMessage("Game di dalamnya tidak ikut terhapus.")
-                        .setPositiveButton("Hapus", (d, w) -> {
-                            store.deleteCategory(name);
-                            if (filter.equals(key)) filter = "all";
-                            refreshShelf();
-                        })
-                        .setNegativeButton("Batal", null)
-                        .show();
+            out.setOnLongClickListener(v -> {
+                tabLong(key);
                 return true;
             });
         }
-        chipsRow.addView(c, lpm(WC, WC, 0, 0, 8, 0));
+        return out;
     }
 
     private void fillChips() {
         chipsRow.removeAllViews();
-        addChip("Semua", "all");
-        addChip("Favorit", "fav");
-        for (String c : store.categories()) addChip(c, "cat:" + c);
-        TextView plus = store.ui() != 0 ? psPill("+", false) : pill("+ Kategori", false);
+        int style = store.ui() == 0 ? -1 : store.topbar();
+        if (chipsHs != null) chipsHs.setBackground(style == 0 ? rr(0x55000000, 26) : null);
+        chipsRow.setGravity(Gravity.CENTER_VERTICAL);
+        List<String[]> ts = tabs();
+        if (style == 3) {
+            chipsRow.setGravity(Gravity.CENTER);
+            String cur = "";
+            for (String[] t : ts) if (t[0].equals(filter)) cur = t[1];
+            LinearLayout box = vbox();
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView nm = tv(cur.toUpperCase(), 13, 0xFFFFFFFF, true);
+            nm.setTypeface(fLabel());
+            nm.setLetterSpacing(0.2f);
+            box.addView(nm);
+            LinearLayout dots = hbox();
+            for (String[] t : ts) {
+                View dot = new View(this);
+                GradientDrawable g = new GradientDrawable();
+                g.setShape(GradientDrawable.OVAL);
+                g.setColor(t[0].equals(filter) ? accent : 0x55FFFFFF);
+                dot.setBackground(g);
+                dots.addView(dot, lpm(dp(6), dp(6), 3, 0, 3, 0));
+            }
+            box.addView(dots, lpm(WC, WC, 0, 6, 0, 0));
+            box.setOnClickListener(v -> cycleCat(1));
+            chipsRow.addView(box);
+            return;
+        }
+        for (String[] t : ts) {
+            chipsRow.addView(makeTab(t[1], t[0], style), lpm(WC, WC, 0, 0, style <= 0 ? 8 : 12, 0));
+        }
+        View plus;
+        if (style == -1) plus = pill("+ Kategori", false);
+        else if (style == 0) plus = psPill("+", false);
+        else {
+            TextView pt = tv("+", 15, muted, true);
+            pt.setPadding(dp(8), dp(2), dp(8), dp(2));
+            plus = press(pt);
+        }
         plus.setOnClickListener(v -> newCategoryDialog());
         chipsRow.addView(plus, lpm(WC, WC, 0, 0, 8, 0));
     }
@@ -968,13 +1302,16 @@ public class MainActivity extends Activity {
         chipsRow.setGravity(Gravity.CENTER_VERTICAL);
         chipsRow.setPadding(dp(4), dp(4), dp(4), dp(4));
         hs.addView(chipsRow);
-        hs.setBackground(rr(0x55000000, 26));
+        hs.setFillViewport(true);
+        chipsHs = hs;
         top.addView(hs, lpm(0, WC, 10, 0, 10, 0));
         ((LinearLayout.LayoutParams) hs.getLayoutParams()).weight = 1f;
         top.addView(keyChip("R1", v -> cycleCat(1)));
+        if (store.topbar() == 4) top.setVisibility(View.GONE);
         col.addView(top, lp(MP, WC));
 
         final int ui = store.ui();
+        gamesWrap = vbox();
         psTitle = tv("", 24, text, true);
         psTitle.setTypeface(fTitle());
         psTitle.setMaxLines(1);
@@ -1027,7 +1364,7 @@ public class MainActivity extends Activity {
             ((LinearLayout.LayoutParams) psScroll.getLayoutParams()).weight = 1.5f;
             LinearLayout.LayoutParams bp = lpm(MP, 0, 0, 12, 0, 0);
             bp.weight = 1f;
-            col.addView(body, bp);
+            gamesWrap.addView(body, bp);
         } else {
             LinearLayout titleRow = hbox();
             titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1047,11 +1384,74 @@ public class MainActivity extends Activity {
             clock.setTypeface(fLabel());
             clock.setShadowLayer(8f, 0f, 2f, 0xAA000000);
             titleRow.addView(clock);
-            col.addView(titleRow, lpm(MP, WC, 4, 12, 4, 0));
+            gamesWrap.addView(titleRow, lpm(MP, WC, 4, 12, 4, 0));
             psRow.setPadding(dp(14), dp(6), dp(14), dp(6));
             psRow.setGravity(ui == 3 ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
             psScroll.addView(psRow, new FrameLayout.LayoutParams(WC, MP));
-            col.addView(psScroll, lp(MP, 0, 1f));
+            gamesWrap.addView(psScroll, lp(MP, 0, 1f));
+        }
+        col.addView(gamesWrap, lp(MP, 0, 1f));
+        accScroll = new ScrollView(this);
+        accScroll.setVisibility(View.GONE);
+        accScroll.setVerticalScrollBarEnabled(false);
+        col.addView(accScroll, lp(MP, 0, 1f));
+
+        swipe = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(MotionEvent e) {
+                return true;
+            }
+
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (e1 == null) return false;
+                float dx = e2.getX() - e1.getX();
+                float dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > dp(60) && Math.abs(vx) > 400) {
+                    cycleCat(dx < 0 ? 1 : -1);
+                    return true;
+                }
+                if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > dp(50) && Math.abs(vy) > 400) {
+                    if (dy < 0 && !filter.equals("acc")) goAcc(true);
+                    else if (dy > 0 && filter.equals("acc")) goAcc(false);
+                    return true;
+                }
+                return false;
+            }
+        });
+        col.setOnTouchListener((v, e) -> swipe.onTouchEvent(e));
+        accScroll.setOnTouchListener((v, e) -> {
+            swipe.onTouchEvent(e);
+            return false;
+        });
+        if (ui != 2) {
+            psScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+                if (!psDragging || psCards.isEmpty()) return;
+                int cx = x + psScroll.getWidth() / 2;
+                int best = 0;
+                int bd = Integer.MAX_VALUE;
+                for (int i = 0; i < psCards.size(); i++) {
+                    View c = psCards.get(i);
+                    int d = Math.abs(c.getLeft() + c.getWidth() / 2 - cx);
+                    if (d < bd) {
+                        bd = d;
+                        best = i;
+                    }
+                }
+                psSelectQuiet(best);
+            });
+            psScroll.setOnTouchListener((v, e) -> {
+                int a = e.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) {
+                    psDragging = true;
+                    psScroll.removeCallbacks(snapper);
+                } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                    psLastX = -1;
+                    psScroll.removeCallbacks(snapper);
+                    psScroll.postDelayed(snapper, 80);
+                }
+                return false;
+            });
         }
 
         // bar bawah: logo kiri, tombol bantuan kanan
@@ -1087,16 +1487,146 @@ public class MainActivity extends Activity {
     }
 
     private void cycleCat(int dir) {
-        List<String> keys = new ArrayList<>();
-        keys.add("all");
-        keys.add("fav");
-        for (String c : store.categories()) keys.add("cat:" + c);
+        List<String> keys = tabKeys();
         int i = Math.max(0, keys.indexOf(filter));
         i = (i + dir + keys.size()) % keys.size();
-        filter = keys.get(i);
-        store.setSelected(0);
+        setFilter(keys.get(i), dir, 0);
+    }
+
+    private void goAcc(boolean up) {
+        if (up) {
+            setFilter("acc", 0, 1);
+        } else {
+            String k = prevTabKey != null && tabKeys().contains(prevTabKey) ? prevTabKey : "all";
+            setFilter(k, 0, -1);
+        }
+    }
+
+    private void psSelectQuiet(int i) {
+        if (shown.isEmpty()) return;
+        i = Math.max(0, Math.min(i, shown.size() - 1));
+        if (i == curSel()) return;
+        store.setSelected(i);
         sfx.play("tick");
-        refreshShelf();
+        styleCards(true);
+        updatePsHeader(true);
+    }
+
+    private void playSlide(View v) {
+        if (slideX == 0 && slideY == 0) return;
+        v.setAlpha(0f);
+        v.setTranslationX(slideX * dp(70));
+        v.setTranslationY(slideY * dp(50));
+        v.animate().alpha(1f).translationX(0f).translationY(0f).setDuration(240)
+                .setInterpolator(new DecelerateInterpolator()).start();
+        slideX = 0;
+        slideY = 0;
+    }
+
+    private View accTile(String glyph, String label, int color, View.OnClickListener cl) {
+        LinearLayout t = vbox();
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(dp(8), dp(8), dp(8), dp(8));
+        GradientDrawable bgd = rr(0x33000000, 16);
+        bgd.setStroke(dp(1), 0x22FFFFFF);
+        t.setBackground(bgd);
+        TextView g = tv(glyph, 24, 0xFFFFFFFF, true);
+        g.setGravity(Gravity.CENTER);
+        g.setBackground(rr(color, 16));
+        t.addView(g, lp(dp(60), dp(60)));
+        TextView l = tv(label, 11, text, true);
+        l.setGravity(Gravity.CENTER);
+        l.setMaxLines(2);
+        l.setPadding(0, dp(6), 0, 0);
+        t.addView(l, lp(dp(70), WC));
+        t.setOnClickListener(cl);
+        t.setFocusable(true);
+        return press(t);
+    }
+
+    private View accRow(View... tiles) {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout r = hbox();
+        for (View v : tiles) r.addView(v, lpm(WC, WC, 0, 0, 12, 0));
+        hs.addView(r);
+        return hs;
+    }
+
+    private void uiDialog() {
+        final int[] map = {1, 2, 3, 4, 0};
+        new AlertDialog.Builder(this)
+                .setTitle("Tampilan menu game")
+                .setItems(new String[]{"PS5", "Xbox", "Switch", "Carousel", "Klasik"}, (d, w) -> {
+                    store.setUi(map[w]);
+                    rebuildTheme();
+                })
+                .show();
+    }
+
+    private void buildAccessories() {
+        accScroll.removeAllViews();
+        LinearLayout col = vbox();
+        col.setPadding(dp(4), dp(8), dp(4), dp(70));
+        TextView s1 = tv("PERSONALISASI", 15, text, true);
+        s1.setTypeface(fTitle());
+        s1.setLetterSpacing(0.1f);
+        col.addView(s1, lpm(WC, WC, 0, 0, 0, 8));
+        col.addView(accRow(
+                accTile("\u2699", "Preferensi", 0xFF2ED573, v -> showTab(3)),
+                accTile("\u25A6", "Tampilan", 0xFFEF5350, v -> uiDialog()),
+                accTile("\u25CD", "LED Tepi Layar", 0xFF7C4DFF, v -> showTab(3)),
+                accTile("\u25A4", "Wallpaper", 0xFFFF9800, v -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("image/*");
+                    startActivityForResult(i, REQ_WALL);
+                }),
+                accTile("Aa", "Gaya Teks", 0xFF26C6DA, v -> showTab(3))));
+        TextView s2 = tv("UTILITAS", 15, text, true);
+        s2.setTypeface(fTitle());
+        s2.setLetterSpacing(0.1f);
+        col.addView(s2, lpm(WC, WC, 0, 18, 0, 8));
+        col.addView(accRow(
+                accTile("\u25B2", "Statistik", 0xFF29B6F6, v -> showTab(1)),
+                accTile("\u25CE", "Mode Fokus", 0xFF66BB6A, v -> showTab(2)),
+                accTile("+", "Tambah Game", 0xFFFFCA28, v -> pickGamesDialog()),
+                accTile("\u21BB", "Main Acak", 0xFFAB47BC, v -> playRandom()),
+                accTile("\u2302", "Layar Utama", 0xFF8D6E63, v -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+                    } catch (Exception e) {
+                        toast("Buka Pengaturan > Aplikasi > Aplikasi default.");
+                    }
+                })));
+        accScroll.addView(col);
+    }
+
+    private FrameLayout addTile(int w, int h) {
+        FrameLayout f = new FrameLayout(this);
+        final float rad = dp(14);
+        f.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline o) {
+                o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+            }
+        });
+        f.setClipToOutline(true);
+        f.setBackground(rr(0x66101830, 14));
+        LinearLayout c = vbox();
+        c.setGravity(Gravity.CENTER);
+        TextView plus = tv("+", 34, accent, true);
+        plus.setGravity(Gravity.CENTER);
+        c.addView(plus);
+        TextView l = tv("TAMBAH", 10, muted, true);
+        l.setTypeface(fLabel());
+        l.setLetterSpacing(0.14f);
+        l.setGravity(Gravity.CENTER);
+        c.addView(l);
+        f.addView(c, new FrameLayout.LayoutParams(MP, MP));
+        f.setOnClickListener(v -> pickGamesDialog());
+        f.setAlpha(0.85f);
+        return f;
     }
 
     private void playRandom() {
@@ -1427,6 +1957,16 @@ public class MainActivity extends Activity {
         if (filter.startsWith("cat:") && !store.categories().contains(filter.substring(4))) filter = "all";
         shown = visible();
         fillChips();
+        final boolean acc = filter.equals("acc");
+        gamesWrap.setVisibility(acc ? View.GONE : View.VISIBLE);
+        accScroll.setVisibility(acc ? View.VISIBLE : View.GONE);
+        if (acc) {
+            psCurrent = null;
+            buildAccessories();
+            if (backdrop != null) backdrop.show(null, 0, true);
+            playSlide(accScroll);
+            return;
+        }
         psRow.removeAllViews();
         if (psRow2 != null) psRow2.removeAllViews();
         psCards.clear();
@@ -1445,11 +1985,12 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        float isc = store.iconScale() / 100f;
         int posterH = (int) ((screenH() - dp(24 + 190)) / (ui == 4 ? 1.25f : 1.14f));
-        posterH = Math.max(dp(100), Math.min(posterH, dp(210)));
+        posterH = (int) (Math.max(dp(100), Math.min(posterH, dp(210))) * isc);
         int posterW = (int) (posterH * 0.68f);
-        int xs = Math.max(dp(72), Math.min((int) ((screenH() - dp(24 + 200)) / 2f - dp(6)), dp(120)));
-        int ss = Math.max(dp(84), Math.min(screenH() - dp(24 + 210), dp(112)));
+        int xs = (int) (Math.max(dp(72), Math.min((int) ((screenH() - dp(24 + 200)) / 2f - dp(6)), dp(120))) * isc);
+        int ss = (int) (Math.max(dp(84), Math.min(screenH() - dp(24 + 210), dp(112))) * isc);
         for (int i = 0; i < shown.size(); i++) {
             final int idx = i;
             final GameInfo g = shown.get(i);
@@ -1474,10 +2015,18 @@ public class MainActivity extends Activity {
             }
             psCards.add(card);
         }
+        if (ui == 2) {
+            (shown.size() % 2 == 0 ? psRow : psRow2).addView(addTile(xs, xs), lpm(xs, xs, 0, 0, 12, 0));
+        } else if (ui == 3) {
+            psRow.addView(addTile(ss, ss), lpm(ss, ss, 0, 0, 16, 0));
+        } else {
+            psRow.addView(addTile(posterW, posterH), lpm(posterW, posterH, 0, 0, 14, 0));
+        }
         store.setSelected(curSel());
         styleCards(false);
         updatePsHeader(false);
         scrollToSel(false);
+        playSlide(gamesWrap);
     }
 
     @Override
@@ -1555,9 +2104,10 @@ public class MainActivity extends Activity {
                 LinearLayout row = hbox();
                 for (int i = 0; i < Math.min(6, rec.size()); i++) {
                     final GameInfo g = rec.get(i);
-                    ImageView iv = iconView(g, dp(56));
+                    int rsz = (int) (dp(56) * store.iconScale() / 100f);
+                    ImageView iv = iconView(g, rsz);
                     iv.setOnClickListener(v -> launch(g));
-                    row.addView(iv, lpm(dp(56), dp(56), 0, 0, 12, 0));
+                    row.addView(iv, lpm(rsz, rsz, 0, 0, 12, 0));
                 }
                 hs.addView(row);
                 recentWrap.addView(hs, lp(MP, WC));
@@ -2339,6 +2889,14 @@ public class MainActivity extends Activity {
         sample.setTypeface(fLabel());
         col.addView(sample);
 
+        col.addView(label("Bar atas (tab kategori)"), lpm(WC, WC, 0, 20, 0, 8));
+        col.addView(pillRow(new String[]{"Pil", "Minimal", "Garis bawah", "Nama + titik", "Sembunyi"}, store.topbar(), i -> {
+            store.setTopbar(i);
+            refreshCustom();
+        }));
+        col.addView(label("Ukuran ikon"), lpm(WC, WC, 0, 20, 0, 0));
+        col.addView(seek("Skala ikon dan kartu game", 60, 115, store.iconScale(), v -> store.setIconScale(v), "%"));
+
         col.addView(label("Efek"), lpm(WC, WC, 0, 20, 0, 8));
         col.addView(segmented(new String[]{"Partikel hidup", "Partikel mati"}, store.particles() ? 0 : 1, i -> {
             store.setParticles(i == 0);
@@ -2348,15 +2906,13 @@ public class MainActivity extends Activity {
             store.setCssfx(i == 0);
             rebuildTheme();
         }), lpm(MP, WC, 0, 10, 0, 0));
-        col.addView(segmented(new String[]{"Bingkai neon hidup", "Bingkai neon mati"}, store.frame() ? 0 : 1, i -> {
-            store.setFrame(i == 0);
-            rebuildTheme();
-        }), lpm(MP, WC, 0, 10, 0, 0));
         col.addView(segmented(new String[]{"Suara hidup", "Suara mati"}, store.sound() ? 0 : 1, i -> {
             store.setSound(i == 0);
             if (i == 0) sfx.play("ok");
             showTab(3);
         }), lpm(MP, WC, 0, 10, 0, 0));
+
+        col.addView(ledSection());
 
         col.addView(label("Warna aksen"), lpm(WC, WC, 0, 20, 0, 10));
         HorizontalScrollView hs = new HorizontalScrollView(this);

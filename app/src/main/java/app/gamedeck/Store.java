@@ -213,4 +213,34 @@ public class Store {
 
     public boolean cssfx() { return p.getBoolean("cssfx", true); }
     public void setCssfx(boolean v) { p.edit().putBoolean("cssfx", v).apply(); }
+
+    // bar atas: 0 pil, 1 minimal (indikator atas), 2 garis bawah, 3 nama + titik, 4 sembunyi
+    public int topbar() { return p.getInt("topbar", 1); }
+    public void setTopbar(int v) { p.edit().putInt("topbar", v).apply(); }
+
+    // skala ikon dalam persen (60..115)
+    public int iconScale() { return p.getInt("iconScale", 100); }
+    public void setIconScale(int v) { p.edit().putInt("iconScale", v).apply(); }
+
+    // LED: mode 0 sudut, 1 penuh, 2 garis, 3 pelangi, 4 napas, 5 kejar, 6 mati
+    public int ledMode() { return p.getInt("ledMode", 0); }
+    public void setLedMode(int v) { p.edit().putInt("ledMode", v).apply(); }
+    public int ledC1() { return p.getInt("ledC1", 0); }
+    public void setLedC1(int v) { p.edit().putInt("ledC1", v).apply(); }
+    public int ledC2() { return p.getInt("ledC2", 0); }
+    public void setLedC2(int v) { p.edit().putInt("ledC2", v).apply(); }
+    public int ledThick() { return p.getInt("ledThick", 4); }
+    public void setLedThick(int v) { p.edit().putInt("ledThick", v).apply(); }
+    public int ledGlow() { return p.getInt("ledGlow", 60); }
+    public void setLedGlow(int v) { p.edit().putInt("ledGlow", v).apply(); }
+    public int ledRadius() { return p.getInt("ledRadius", 30); }
+    public void setLedRadius(int v) { p.edit().putInt("ledRadius", v).apply(); }
+    public int ledInset() { return p.getInt("ledInset", 3); }
+    public void setLedInset(int v) { p.edit().putInt("ledInset", v).apply(); }
+    public int ledArm() { return p.getInt("ledArm", 24); }
+    public void setLedArm(int v) { p.edit().putInt("ledArm", v).apply(); }
+    public int ledSpeed() { return p.getInt("ledSpeed", 1); }
+    public void setLedSpeed(int v) { p.edit().putInt("ledSpeed", v).apply(); }
+    public int ledSides() { return p.getInt("ledSides", 15); }
+    public void setLedSides(int v) { p.edit().putInt("ledSides", v).apply(); }
 }
