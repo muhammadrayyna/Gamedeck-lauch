@@ -202,4 +202,12 @@ public class Store {
 
     public boolean frame() { return p.getBoolean("frame", true); }
     public void setFrame(boolean v) { p.edit().putBoolean("frame", v).apply(); }
+
+    // 0 Gamer, 1 Bersih, 2 Retro, 3 Elegan, 4 Tebal
+    public int font() { return p.getInt("font", 0); }
+    public void setFont(int v) { p.edit().putInt("font", v).apply(); }
+
+    // 0 kecil, 1 normal, 2 besar
+    public int textScale() { return p.getInt("tscale", 1); }
+    public void setTextScale(int v) { p.edit().putInt("tscale", v).apply(); }
 }

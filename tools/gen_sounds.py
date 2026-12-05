@@ -39,3 +39,14 @@ y = np.zeros(int(SR * 0.6))
 y[:len(a)] += a
 y[int(SR * 0.09):int(SR * 0.09) + len(b)] += b
 save("ok", y, 0.6)
+
+# boot: arpeggio berkilau saat gamedeckV dibuka
+seq = [523.25, 659.25, 783.99, 1046.5]
+y = np.zeros(int(SR * 1.6))
+for i, f in enumerate(seq):
+    n = tone(f, 1.0, 3.2, (1, 0.35, 0.12))
+    o = int(SR * 0.12 * i)
+    y[o:o + len(n)] += n * (0.6 + 0.15 * i)
+pad = tone(261.63, 1.5, 2.2, (1, 0.5, 0.25)) * 0.35
+y[:len(pad)] += pad
+save("boot", y, 0.55)

@@ -24,7 +24,7 @@ public class Sfx {
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build())
                     .build();
-            for (String n : new String[]{"tick", "ok"}) {
+            for (String n : new String[]{"tick", "ok", "boot"}) {
                 AssetFileDescriptor fd = c.getAssets().openFd("sfx/" + n + ".wav");
                 ids.put(n, pool.load(fd, 1));
                 fd.close();
