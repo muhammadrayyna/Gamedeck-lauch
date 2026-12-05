@@ -126,6 +126,8 @@ public class MainActivity extends Activity {
     private final List<FrameLayout> psCards = new ArrayList<>();
     private final Map<String, Integer> domCache = new HashMap<>();
     private GameInfo psCurrent;
+    private LinearLayout psRow2;
+    private FrameLayout featured;
     private final Map<String, Bitmap> thumbs = new HashMap<>();
 
     // tab Statistik
@@ -571,7 +573,7 @@ public class MainActivity extends Activity {
         outer = new FrameLayout(this);
         backdrop = null;
         frameView = null;
-        if (store.ui() == 1) {
+        if (store.ui() != 0) {
             backdrop = new BackdropView(this);
             backdrop.setAlpha(0f);
             outer.addView(backdrop, new FrameLayout.LayoutParams(MP, MP));
@@ -612,7 +614,7 @@ public class MainActivity extends Activity {
             outer.addView(pv, new FrameLayout.LayoutParams(MP, MP));
         }
         outer.addView(root, new FrameLayout.LayoutParams(MP, MP));
-        if (store.ui() == 1 && store.frame()) {
+        if (store.ui() != 0 && store.frame()) {
             NeonFrame nf = new NeonFrame(this);
             nf.setColors(accent, accent2());
             outer.addView(nf, new FrameLayout.LayoutParams(MP, MP));
@@ -702,7 +704,7 @@ public class MainActivity extends Activity {
             n.setTextColor(on ? accent : muted);
             n.setBackground(on ? rr((accent & 0x00FFFFFF) | 0x33000000, 18) : null);
         }
-        navBar.setVisibility(store.ui() == 1 && t == 0 ? View.GONE : View.VISIBLE);
+        navBar.setVisibility(store.ui() != 0 && t == 0 ? View.GONE : View.VISIBLE);
         if (backdrop != null) {
             backdrop.animate().alpha(t == 0 ? 1f : 0f).setDuration(260).start();
         }
@@ -728,7 +730,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ tab Rak
 
     private View buildShelf() {
-        if (store.ui() == 1) return buildPs();
+        if (store.ui() != 0) return buildPs();
         LinearLayout col = vbox();
         col.setPadding(dp(16), dp(14), dp(16), 0);
 
@@ -879,7 +881,7 @@ public class MainActivity extends Activity {
     }
 
     private void addChip(String label, final String key) {
-        TextView c = store.ui() == 1 ? psPill(label, filter.equals(key)) : pill(label, filter.equals(key));
+        TextView c = store.ui() != 0 ? psPill(label, filter.equals(key)) : pill(label, filter.equals(key));
         c.setOnClickListener(v -> {
             filter = key;
             store.setSelected(0);
@@ -909,7 +911,7 @@ public class MainActivity extends Activity {
         addChip("Semua", "all");
         addChip("Favorit", "fav");
         for (String c : store.categories()) addChip(c, "cat:" + c);
-        TextView plus = store.ui() == 1 ? psPill("+", false) : pill("+ Kategori", false);
+        TextView plus = store.ui() != 0 ? psPill("+", false) : pill("+ Kategori", false);
         plus.setOnClickListener(v -> newCategoryDialog());
         chipsRow.addView(plus, lpm(WC, WC, 0, 0, 8, 0));
     }
@@ -972,40 +974,85 @@ public class MainActivity extends Activity {
         top.addView(keyChip("R1", v -> cycleCat(1)));
         col.addView(top, lp(MP, WC));
 
-        // judul game terpilih
+        final int ui = store.ui();
         psTitle = tv("", 24, text, true);
         psTitle.setTypeface(fTitle());
         psTitle.setMaxLines(1);
         psTitle.setEllipsize(TextUtils.TruncateAt.END);
         psTitle.setShadowLayer(8f, 0f, 2f, 0xAA000000);
         psSub = tv("", 12, muted, false);
-        LinearLayout titleRow = hbox();
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout titleCol = vbox();
-        titleCol.addView(psTitle, lp(MP, WC));
-        titleCol.addView(psSub, lpm(MP, WC, 0, 1, 0, 0));
-        titleRow.addView(titleCol, lp(0, WC, 1f));
-        TextClock clock = new TextClock(this);
-        clock.setFormat24Hour("HH:mm");
-        clock.setFormat12Hour("HH:mm");
-        clock.setTextSize(22 * scale());
-        clock.setTextColor(text);
-        clock.setTypeface(fLabel());
-        clock.setShadowLayer(8f, 0f, 2f, 0xAA000000);
-        titleRow.addView(clock);
-        col.addView(titleRow, lpm(MP, WC, 4, 12, 4, 0));
-
-        // deretan poster
+        psRow2 = null;
+        featured = null;
         psScroll = new HorizontalScrollView(this);
         psScroll.setHorizontalScrollBarEnabled(false);
         psScroll.setClipChildren(false);
         psScroll.setClipToPadding(false);
+        psScroll.setFillViewport(true);
         psRow = hbox();
-        psRow.setGravity(Gravity.CENTER_VERTICAL);
         psRow.setClipChildren(false);
-        psRow.setPadding(dp(14), dp(6), dp(14), dp(6));
-        psScroll.addView(psRow);
-        col.addView(psScroll, lp(MP, 0, 1f));
+        if (ui == 2) {
+            // gaya Xbox: kartu besar di kiri, kisi ubin di kanan
+            TextClock xc = new TextClock(this);
+            xc.setFormat24Hour("HH:mm");
+            xc.setFormat12Hour("HH:mm");
+            xc.setTextSize(18 * scale());
+            xc.setTextColor(text);
+            xc.setTypeface(fLabel());
+            top.addView(xc, lpm(WC, WC, 12, 0, 0, 0));
+            LinearLayout body = hbox();
+            featured = new FrameLayout(this);
+            final float fr = dp(16);
+            featured.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline o) {
+                    o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), fr);
+                }
+            });
+            featured.setClipToOutline(true);
+            featured.setBackground(rr(0x66000000, 16));
+            featured.setOnClickListener(v -> {
+                if (psCurrent != null) launch(psCurrent);
+            });
+            body.addView(featured, lp(0, MP, 0.9f));
+            LinearLayout g2 = vbox();
+            g2.setGravity(Gravity.CENTER_VERTICAL);
+            g2.setClipChildren(false);
+            psRow2 = hbox();
+            psRow2.setClipChildren(false);
+            g2.addView(psRow);
+            g2.addView(psRow2, lpm(WC, WC, 0, 12, 0, 0));
+            g2.setPadding(dp(6), dp(6), dp(6), dp(6));
+            psScroll.addView(g2, new FrameLayout.LayoutParams(WC, MP));
+            body.addView(psScroll, lpm(0, MP, 14, 0, 0, 0));
+            ((LinearLayout.LayoutParams) psScroll.getLayoutParams()).weight = 1.5f;
+            LinearLayout.LayoutParams bp = lpm(MP, 0, 0, 12, 0, 0);
+            bp.weight = 1f;
+            col.addView(body, bp);
+        } else {
+            LinearLayout titleRow = hbox();
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout titleCol = vbox();
+            if (ui == 4) {
+                psTitle.setGravity(Gravity.CENTER);
+                psSub.setGravity(Gravity.CENTER);
+            }
+            titleCol.addView(psTitle, lp(MP, WC));
+            titleCol.addView(psSub, lpm(MP, WC, 0, 1, 0, 0));
+            titleRow.addView(titleCol, lp(0, WC, 1f));
+            TextClock clock = new TextClock(this);
+            clock.setFormat24Hour("HH:mm");
+            clock.setFormat12Hour("HH:mm");
+            clock.setTextSize(22 * scale());
+            clock.setTextColor(text);
+            clock.setTypeface(fLabel());
+            clock.setShadowLayer(8f, 0f, 2f, 0xAA000000);
+            titleRow.addView(clock);
+            col.addView(titleRow, lpm(MP, WC, 4, 12, 4, 0));
+            psRow.setPadding(dp(14), dp(6), dp(14), dp(6));
+            psRow.setGravity(ui == 3 ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
+            psScroll.addView(psRow, new FrameLayout.LayoutParams(WC, MP));
+            col.addView(psScroll, lp(MP, 0, 1f));
+        }
 
         // bar bawah: logo kiri, tombol bantuan kanan
         LinearLayout hint = hbox();
@@ -1160,27 +1207,155 @@ public class MainActivity extends Activity {
         return f;
     }
 
+    private int domOf(GameInfo g) {
+        Integer c = domCache.get(g.pkg);
+        if (c == null) {
+            c = domColor(g.icon);
+            domCache.put(g.pkg, c);
+        }
+        return c;
+    }
+
+    private GradientDrawable domGradient(int dc) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(dc, hsv);
+        hsv[1] = Math.min(1f, hsv[1] * 1.1f);
+        hsv[2] = Math.max(0.35f, Math.min(0.75f, hsv[2]));
+        int top = Color.HSVToColor(hsv);
+        hsv[2] *= 0.35f;
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, Color.HSVToColor(hsv)});
+    }
+
+    private FrameLayout tileCard(GameInfo g, int size, boolean full) {
+        FrameLayout f = new FrameLayout(this);
+        final float rad = dp(full ? 18 : 12);
+        f.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline o) {
+                o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+            }
+        });
+        f.setClipToOutline(true);
+        f.setBackground(domGradient(domOf(g)));
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setImageDrawable(cover(g));
+        if (full) {
+            f.addView(iv, new FrameLayout.LayoutParams(size, size));
+        } else {
+            int isz = (int) (size * 0.72f);
+            shape(iv);
+            f.addView(iv, new FrameLayout.LayoutParams(isz, isz, Gravity.CENTER));
+        }
+        if (favCache.contains(g.pkg)) {
+            TextView star = tv("\u2605", 13, accent, true);
+            star.setShadowLayer(4f, 0f, 0f, 0xFF000000);
+            FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(WC, WC, Gravity.TOP | Gravity.END);
+            sp.setMargins(0, dp(3), dp(6), 0);
+            f.addView(star, sp);
+        }
+        return f;
+    }
+
+    private void updateFeatured(boolean animate) {
+        if (featured == null) return;
+        featured.removeAllViews();
+        if (psCurrent == null) return;
+        GameInfo g = psCurrent;
+        Bitmap bn = banner(g.pkg);
+        if (bn != null) {
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(bn);
+            featured.setBackground(rr(0x66000000, 16));
+            featured.addView(iv, new FrameLayout.LayoutParams(MP, MP));
+        } else {
+            featured.setBackground(domGradient(domOf(g)));
+            int isz = Math.max(dp(64), Math.min(screenH() - dp(24 + 190 + 90), dp(120)));
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageDrawable(cover(g));
+            shape(iv);
+            FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(isz, isz, Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+            ip.topMargin = dp(18);
+            featured.addView(iv, ip);
+        }
+        View scrim = new View(this);
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00000000, 0xDD000000}));
+        featured.addView(scrim, new FrameLayout.LayoutParams(MP, MP));
+        LinearLayout info = vbox();
+        info.setPadding(dp(16), 0, dp(16), dp(14));
+        TextView t = tv(g.label.toUpperCase(), 19, 0xFFFFFFFF, true);
+        t.setTypeface(fTitle());
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(t);
+        long last = store.lastPlayed(g.pkg);
+        TextView sub = tv(last > 0 ? "Dimainkan " + Fmt.ago(last) : "Belum pernah dimainkan", 11, 0xCCFFFFFF, false);
+        info.addView(sub, lpm(WC, WC, 0, 2, 0, 8));
+        TextView go = tv("A   MULAI", 12, 0xFF0A1020, true);
+        go.setTypeface(fLabel());
+        go.setLetterSpacing(0.12f);
+        go.setPadding(dp(16), dp(8), dp(16), dp(8));
+        go.setBackground(rr(accent, 20));
+        info.addView(go, lp(WC, WC));
+        featured.addView(info, new FrameLayout.LayoutParams(MP, WC, Gravity.BOTTOM));
+        if (animate) {
+            featured.setAlpha(0.2f);
+            featured.animate().alpha(1f).setDuration(220).start();
+        }
+    }
+
     private void styleCards(boolean animate) {
         int sel = curSel();
+        int ui = store.ui();
         for (int i = 0; i < psCards.size(); i++) {
             FrameLayout c = psCards.get(i);
             boolean on = i == sel;
+            int dist = i - sel;
             if (on) {
                 GradientDrawable ring = new GradientDrawable();
                 ring.setColor(Color.TRANSPARENT);
-                ring.setStroke(dp(3), accent);
-                ring.setCornerRadius(dp(14));
+                ring.setStroke(dp(ui == 3 ? 4 : 3), ui == 2 ? 0xFFFFFFFF : accent);
+                ring.setCornerRadius(dp(ui == 2 ? 12 : ui == 3 ? 18 : 14));
                 c.setForeground(ring);
             } else {
                 c.setForeground(null);
             }
-            float sc = on ? 1.1f : 0.93f;
-            float al = on ? 1f : 0.72f;
-            if (animate) c.animate().scaleX(sc).scaleY(sc).alpha(al).setDuration(160).start();
-            else {
+            float sc;
+            float al;
+            float ry = 0f;
+            switch (ui) {
+                case 2:
+                    sc = on ? 1.07f : 1f;
+                    al = on ? 1f : 0.8f;
+                    break;
+                case 3:
+                    sc = on ? 1.14f : 1f;
+                    al = on ? 1f : 0.88f;
+                    break;
+                case 4: {
+                    int d = Math.abs(dist);
+                    sc = Math.max(0.62f, 1.18f - 0.22f * d);
+                    al = Math.max(0.3f, 1f - 0.28f * d);
+                    ry = dist == 0 ? 0f : (dist > 0 ? -38f : 38f);
+                    c.setCameraDistance(getResources().getDisplayMetrics().density * 9000f);
+                    c.setTranslationZ(on ? dp(6) : 0f);
+                    break;
+                }
+                default:
+                    sc = on ? 1.1f : 0.93f;
+                    al = on ? 1f : 0.72f;
+                    break;
+            }
+            if (animate) {
+                c.animate().scaleX(sc).scaleY(sc).alpha(al).rotationY(ry).setDuration(180).start();
+            } else {
                 c.setScaleX(sc);
                 c.setScaleY(sc);
                 c.setAlpha(al);
+                c.setRotationY(ry);
             }
         }
     }
@@ -1202,6 +1377,7 @@ public class MainActivity extends Activity {
             }
         }
         updateBackdrop(animate);
+        if (store.ui() == 2) updateFeatured(animate);
     }
 
     private File bannerFile(String pkg) {
@@ -1234,9 +1410,12 @@ public class MainActivity extends Activity {
 
     private void scrollToSel(final boolean smooth) {
         final int sel = curSel();
+        final boolean x2 = store.ui() == 2;
         psScroll.post(() -> {
-            if (sel >= psRow.getChildCount()) return;
-            View v = psRow.getChildAt(sel);
+            LinearLayout r = x2 ? (sel % 2 == 0 ? psRow : psRow2) : psRow;
+            int ci = x2 ? sel / 2 : sel;
+            if (r == null || ci >= r.getChildCount()) return;
+            View v = r.getChildAt(ci);
             int x = Math.max(0, v.getLeft() - (psScroll.getWidth() - v.getWidth()) / 2);
             if (smooth) psScroll.smoothScrollTo(x, 0);
             else psScroll.scrollTo(x, 0);
@@ -1249,22 +1428,35 @@ public class MainActivity extends Activity {
         shown = visible();
         fillChips();
         psRow.removeAllViews();
+        if (psRow2 != null) psRow2.removeAllViews();
         psCards.clear();
+        final int ui = store.ui();
         if (shown.isEmpty()) {
             psCurrent = null;
             psTitle.setText(data.games.isEmpty() ? "RAK MASIH KOSONG" : "TIDAK ADA GAME DI SINI");
             psSub.setText(data.games.isEmpty()
                     ? "Ketuk MENU lalu Tambah game ke rak untuk memilih game."
                     : "Coba pilih kategori lain.");
+            if (featured != null) {
+                featured.removeAllViews();
+                TextView e = tv(psTitle.getText().toString(), 16, text, true);
+                e.setGravity(Gravity.CENTER);
+                featured.addView(e, new FrameLayout.LayoutParams(MP, MP));
+            }
             return;
         }
-        int posterH = (int) ((screenH() - dp(24 + 190)) / 1.14f);
+        int posterH = (int) ((screenH() - dp(24 + 190)) / (ui == 4 ? 1.25f : 1.14f));
         posterH = Math.max(dp(100), Math.min(posterH, dp(210)));
         int posterW = (int) (posterH * 0.68f);
+        int xs = Math.max(dp(72), Math.min((int) ((screenH() - dp(24 + 200)) / 2f - dp(6)), dp(120)));
+        int ss = Math.max(dp(84), Math.min(screenH() - dp(24 + 210), dp(112)));
         for (int i = 0; i < shown.size(); i++) {
             final int idx = i;
             final GameInfo g = shown.get(i);
-            FrameLayout card = posterCard(g, posterW, posterH);
+            FrameLayout card;
+            if (ui == 2) card = tileCard(g, xs, false);
+            else if (ui == 3) card = tileCard(g, ss, true);
+            else card = posterCard(g, posterW, posterH);
             card.setOnClickListener(v -> {
                 if (idx == curSel()) launch(g);
                 else psSelect(idx);
@@ -1273,7 +1465,13 @@ public class MainActivity extends Activity {
                 gameMenu(g);
                 return true;
             });
-            psRow.addView(card, lpm(posterW, posterH, 0, 0, 14, 0));
+            if (ui == 2) {
+                (i % 2 == 0 ? psRow : psRow2).addView(card, lpm(xs, xs, 0, 0, 12, 0));
+            } else if (ui == 3) {
+                psRow.addView(card, lpm(ss, ss, 0, 0, 16, 0));
+            } else {
+                psRow.addView(card, lpm(posterW, posterH, 0, 0, 14, 0));
+            }
             psCards.add(card);
         }
         store.setSelected(curSel());
@@ -1284,7 +1482,23 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int k, KeyEvent e) {
-        if (tab == 0 && store.ui() == 1 && psCurrent != null) {
+        if (tab == 0 && store.ui() != 0 && psCurrent != null) {
+            if (store.ui() == 2) {
+                int cs = curSel();
+                if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    psSelect(cs - 2);
+                    return true;
+                } else if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    psSelect(cs + 2);
+                    return true;
+                } else if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                    if (cs % 2 == 1) psSelect(cs - 1);
+                    return true;
+                } else if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (cs % 2 == 0) psSelect(cs + 1);
+                    return true;
+                }
+            }
             switch (k) {
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     psSelect(curSel() - 1);
@@ -1319,7 +1533,7 @@ public class MainActivity extends Activity {
     private void refreshShelf() {
         if (tab != 0) return;
         favCache = store.getSet("favs");
-        if (store.ui() == 1) {
+        if (store.ui() != 0) {
             refreshPs();
             return;
         }
@@ -2044,8 +2258,11 @@ public class MainActivity extends Activity {
         col.addView(hc, lpm(MP, WC, 0, 16, 0, 0));
 
         col.addView(label("Tampilan"), lpm(WC, WC, 0, 20, 0, 8));
-        col.addView(segmented(new String[]{"PS5", "Klasik"}, store.ui() == 1 ? 0 : 1, i -> {
-            store.setUi(i == 0 ? 1 : 0);
+        final int[] uiMap = {1, 2, 3, 4, 0};
+        int curIdx = 4;
+        for (int q = 0; q < uiMap.length; q++) if (uiMap[q] == store.ui()) curIdx = q;
+        col.addView(segmented(new String[]{"PS5", "Xbox", "Switch", "Carousel", "Klasik"}, curIdx, i -> {
+            store.setUi(uiMap[i]);
             rebuildTheme();
         }));
 
