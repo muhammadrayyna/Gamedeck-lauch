@@ -1,7 +1,10 @@
 package app.gamedeck;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.view.View;
 
@@ -15,12 +18,20 @@ public class ParticleView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Random rnd = new Random(5);
     private int color = 0xFFFFFFFF;
+    private final Paint texPaint = new Paint();
+    private boolean hasTex;
     private long last;
     private boolean ready;
 
     public ParticleView(Context c) {
         super(c);
         setWillNotDraw(false);
+    }
+
+    public void setTexture(Bitmap b) {
+        if (b == null) return;
+        texPaint.setShader(new BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        hasTex = true;
     }
 
     public void setColor(int c) {
@@ -47,6 +58,7 @@ public class ParticleView extends View {
         int h = getHeight();
         if (w == 0 || h == 0) return;
         if (!ready) init(w, h);
+        if (hasTex) c.drawRect(0, 0, w, h, texPaint);
         long now = System.nanoTime();
         float dt = last == 0 ? 0.016f : Math.min(0.05f, (now - last) / 1e9f);
         last = now;

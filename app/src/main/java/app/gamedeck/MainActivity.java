@@ -29,6 +29,7 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -55,6 +56,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
@@ -99,7 +101,9 @@ public class MainActivity extends Activity {
     // tampilan PS5
     private LinearLayout psRow;
     private HorizontalScrollView psScroll;
-    private TextView psTitle, psSub, psPlay;
+    private TextView psTitle, psSub;
+    private final List<FrameLayout> psCards = new ArrayList<>();
+    private final Map<String, Integer> domCache = new HashMap<>();
     private GameInfo psCurrent;
     private final Map<String, Bitmap> thumbs = new HashMap<>();
 
@@ -384,9 +388,23 @@ public class MainActivity extends Activity {
         if (store.particles()) {
             ParticleView pv = new ParticleView(this);
             pv.setColor(accent);
+            try {
+                InputStream ti = getAssets().open("tex/dots.png");
+                pv.setTexture(BitmapFactory.decodeStream(ti));
+                ti.close();
+            } catch (Exception ignored) {
+            }
             outer.addView(pv, new FrameLayout.LayoutParams(MP, MP));
         }
         outer.addView(root, new FrameLayout.LayoutParams(MP, MP));
+        if (store.ui() == 1 && store.frame()) {
+            NeonFrame nf = new NeonFrame(this);
+            float[] hsv = new float[3];
+            Color.colorToHSV(accent, hsv);
+            hsv[0] = (hsv[0] + 55f) % 360f;
+            nf.setColors(accent, Color.HSVToColor(hsv));
+            outer.addView(nf, new FrameLayout.LayoutParams(MP, MP));
+        }
         setContentView(outer);
         showTab(tab);
     }
@@ -403,6 +421,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < navBar.getChildCount(); i++) {
             ((TextView) navBar.getChildAt(i)).setTextColor(i == t ? accent : muted);
         }
+        navBar.setVisibility(store.ui() == 1 && t == 0 ? View.GONE : View.VISIBLE);
     }
 
     private void rebuildTheme() {
@@ -551,8 +570,17 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    private TextView psPill(String s, boolean selected) {
+        TextView t = tv(s.toUpperCase(), 12, selected ? 0xFF0A1020 : text, true);
+        t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        t.setLetterSpacing(0.14f);
+        t.setPadding(dp(18), dp(9), dp(18), dp(9));
+        t.setBackground(rr(selected ? accent : Color.TRANSPARENT, 22));
+        return t;
+    }
+
     private void addChip(String label, final String key) {
-        TextView c = pill(label, filter.equals(key));
+        TextView c = store.ui() == 1 ? psPill(label, filter.equals(key)) : pill(label, filter.equals(key));
         c.setOnClickListener(v -> {
             filter = key;
             store.setSelected(0);
@@ -582,84 +610,285 @@ public class MainActivity extends Activity {
         addChip("Semua", "all");
         addChip("Favorit", "fav");
         for (String c : store.categories()) addChip(c, "cat:" + c);
-        TextView plus = pill("+ Kategori", false);
+        TextView plus = store.ui() == 1 ? psPill("+", false) : pill("+ Kategori", false);
         plus.setOnClickListener(v -> newCategoryDialog());
         chipsRow.addView(plus, lpm(WC, WC, 0, 0, 8, 0));
     }
 
     // ------------------------------------------------------------ tampilan PS5
 
+    private View keyChip(String t, View.OnClickListener cl) {
+        TextView k = tv(t, 12, text, true);
+        k.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        k.setGravity(Gravity.CENTER);
+        k.setPadding(dp(12), dp(8), dp(12), dp(8));
+        GradientDrawable g = rr(0x22FFFFFF, 10);
+        g.setStroke(dp(1), 0x88FFFFFF);
+        k.setBackground(g);
+        k.setOnClickListener(cl);
+        return k;
+    }
+
+    private View hintBtn(String glyph, String label, View.OnClickListener cl) {
+        LinearLayout p = hbox();
+        p.setGravity(Gravity.CENTER_VERTICAL);
+        p.setPadding(dp(5), dp(5), dp(16), dp(5));
+        p.setBackground(rr(panel, 24));
+        TextView g = tv(glyph, 13, text, true);
+        g.setGravity(Gravity.CENTER);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setShape(GradientDrawable.OVAL);
+        gd.setColor(0x44FFFFFF);
+        g.setBackground(gd);
+        p.addView(g, lp(dp(28), dp(28)));
+        TextView l = tv(label, 11, text, true);
+        l.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        l.setLetterSpacing(0.14f);
+        l.setPadding(dp(10), 0, 0, 0);
+        p.addView(l);
+        p.setOnClickListener(cl);
+        return p;
+    }
+
     private View buildPs() {
         grid = null;
         searchBox = null;
         query = "";
         LinearLayout col = vbox();
-        col.setPadding(dp(24), dp(10), dp(24), dp(6));
+        col.setPadding(dp(30), dp(14), dp(30), dp(12));
 
-        LinearLayout head = hbox();
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout clk = vbox();
-        TextClock tc = new TextClock(this);
-        tc.setFormat24Hour("HH:mm");
-        tc.setFormat12Hour("HH:mm");
-        tc.setTextSize(30);
-        tc.setTextColor(text);
-        tc.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-        TextClock dc = new TextClock(this);
-        dc.setFormat24Hour("EEEE, d MMMM");
-        dc.setFormat12Hour("EEEE, d MMMM");
-        dc.setTextSize(12);
-        dc.setTextColor(muted);
-        clk.addView(tc);
-        clk.addView(dc);
-        head.addView(clk, lp(WC, WC));
-
+        // bar atas: L1 [tab kategori] R1
+        LinearLayout top = hbox();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(keyChip("L1", v -> cycleCat(-1)));
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         chipsRow = hbox();
+        chipsRow.setGravity(Gravity.CENTER_VERTICAL);
+        chipsRow.setPadding(dp(4), dp(4), dp(4), dp(4));
         hs.addView(chipsRow);
-        head.addView(hs, lpm(0, WC, 24, 0, 12, 0));
+        hs.setBackground(rr(0x55000000, 26));
+        top.addView(hs, lpm(0, WC, 10, 0, 10, 0));
         ((LinearLayout.LayoutParams) hs.getLayoutParams()).weight = 1f;
-        TextView add = pill("+ Tambah", false);
-        add.setOnClickListener(v -> pickGamesDialog());
-        head.addView(add);
-        col.addView(head, lp(MP, WC));
+        top.addView(keyChip("R1", v -> cycleCat(1)));
+        col.addView(top, lp(MP, WC));
 
-        col.addView(new View(this), lp(MP, 0, 1f));
-
-        LinearLayout mid = hbox();
-        mid.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout titles = vbox();
-        psTitle = tv("", 26, text, false);
-        psTitle.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        // judul game terpilih
+        psTitle = tv("", 24, text, true);
+        psTitle.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         psTitle.setMaxLines(1);
         psTitle.setEllipsize(TextUtils.TruncateAt.END);
-        titles.addView(psTitle, lp(MP, WC));
+        psTitle.setShadowLayer(8f, 0f, 2f, 0xAA000000);
+        col.addView(psTitle, lpm(MP, WC, 4, 12, 0, 0));
         psSub = tv("", 12, muted, false);
-        titles.addView(psSub, lpm(MP, WC, 0, 2, 0, 0));
-        mid.addView(titles, lp(0, WC, 1f));
+        col.addView(psSub, lpm(MP, WC, 4, 1, 0, 0));
 
-        psPlay = tv("\u25B6  Mainkan", 15, 0xFF0A1020, true);
-        psPlay.setGravity(Gravity.CENTER);
-        psPlay.setPadding(dp(26), dp(11), dp(26), dp(11));
-        psPlay.setBackground(rr(accent, 28));
-        psPlay.setOnClickListener(v -> {
-            if (psCurrent != null) launch(psCurrent);
-        });
-        mid.addView(psPlay, lpm(WC, WC, 16, 0, 0, 0));
-        col.addView(mid, lpm(MP, WC, 4, 0, 4, 10));
-
+        // deretan poster
         psScroll = new HorizontalScrollView(this);
         psScroll.setHorizontalScrollBarEnabled(false);
         psScroll.setClipChildren(false);
+        psScroll.setClipToPadding(false);
         psRow = hbox();
         psRow.setGravity(Gravity.CENTER_VERTICAL);
+        psRow.setClipChildren(false);
+        psRow.setPadding(dp(14), dp(6), dp(14), dp(6));
         psScroll.addView(psRow);
-        col.addView(psScroll, lp(MP, dp(112)));
+        col.addView(psScroll, lp(MP, 0, 1f));
 
-        col.addView(new View(this), lp(MP, 0, 0.5f));
+        // bar bawah: logo kiri, tombol bantuan kanan
+        LinearLayout hint = hbox();
+        hint.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo = tv("GAMEDECKV", 16, accent, true);
+        logo.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        logo.setLetterSpacing(0.2f);
+        logo.setShadowLayer(10f, 0f, 0f, accent);
+        hint.addView(logo, lp(0, WC, 1f));
+        hint.addView(hintBtn("≡", "MENU", v -> sectionMenu()), lpm(WC, WC, 0, 0, 8, 0));
+        hint.addView(hintBtn("X", "OPSI", v -> {
+            if (psCurrent != null) gameMenu(psCurrent);
+        }), lpm(WC, WC, 0, 0, 8, 0));
+        hint.addView(hintBtn("Y", "MAIN ACAK", v -> playRandom()), lpm(WC, WC, 0, 0, 8, 0));
+        hint.addView(hintBtn("A", "MAIN", v -> {
+            if (psCurrent != null) launch(psCurrent);
+        }));
+        col.addView(hint, lpm(MP, WC, 0, 4, 0, 0));
+
         refreshShelf();
         return col;
+    }
+
+    private void sectionMenu() {
+        new AlertDialog.Builder(this)
+                .setTitle("Menu")
+                .setItems(new String[]{"Rak", "Statistik", "Mode Fokus", "Kustom"}, (d, w) -> showTab(w))
+                .show();
+    }
+
+    private void cycleCat(int dir) {
+        List<String> keys = new ArrayList<>();
+        keys.add("all");
+        keys.add("fav");
+        for (String c : store.categories()) keys.add("cat:" + c);
+        int i = Math.max(0, keys.indexOf(filter));
+        i = (i + dir + keys.size()) % keys.size();
+        filter = keys.get(i);
+        store.setSelected(0);
+        sfx.play("tick");
+        refreshShelf();
+    }
+
+    private void playRandom() {
+        if (shown.isEmpty()) return;
+        launch(shown.get(new Random().nextInt(shown.size())));
+    }
+
+    private int curSel() {
+        return Math.max(0, Math.min(store.selected(), Math.max(0, shown.size() - 1)));
+    }
+
+    private void psSelect(int i) {
+        if (shown.isEmpty()) return;
+        i = Math.max(0, Math.min(i, shown.size() - 1));
+        if (i == curSel()) return;
+        store.setSelected(i);
+        sfx.play("tick");
+        styleCards(true);
+        updatePsHeader();
+        scrollToSel(true);
+    }
+
+    private int domColor(Drawable d) {
+        try {
+            Bitmap b = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            d.setBounds(0, 0, 8, 8);
+            d.draw(c);
+            long r = 0, g = 0, bl = 0, n = 0;
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    int p = b.getPixel(x, y);
+                    if (Color.alpha(p) < 128) continue;
+                    r += Color.red(p);
+                    g += Color.green(p);
+                    bl += Color.blue(p);
+                    n++;
+                }
+            }
+            b.recycle();
+            if (n == 0) return 0xFF2A3350;
+            return Color.rgb((int) (r / n), (int) (g / n), (int) (bl / n));
+        } catch (Exception e) {
+            return 0xFF2A3350;
+        }
+    }
+
+    private FrameLayout posterCard(GameInfo g, int w, int h) {
+        FrameLayout f = new FrameLayout(this);
+        final float rad = dp(14);
+        f.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline o) {
+                o.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+            }
+        });
+        f.setClipToOutline(true);
+        boolean custom = coverFile(g.pkg).exists();
+        if (custom) {
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageDrawable(cover(g));
+            f.addView(iv, new FrameLayout.LayoutParams(w, h));
+        } else {
+            int dc;
+            Integer cached = domCache.get(g.pkg);
+            if (cached != null) {
+                dc = cached;
+            } else {
+                dc = domColor(g.icon);
+                domCache.put(g.pkg, dc);
+            }
+            float[] hsv = new float[3];
+            Color.colorToHSV(dc, hsv);
+            hsv[1] = Math.min(1f, hsv[1] * 1.1f);
+            hsv[2] = Math.max(0.35f, Math.min(0.75f, hsv[2]));
+            int top = Color.HSVToColor(hsv);
+            hsv[2] *= 0.35f;
+            int bot = Color.HSVToColor(hsv);
+            GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, bot});
+            f.setBackground(bg);
+            int isz = (int) (w * 0.62f);
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageDrawable(g.icon);
+            shape(iv);
+            FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(isz, isz, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            ip.topMargin = (int) (h * 0.16f);
+            f.addView(iv, ip);
+        }
+        // gradasi + nama di bawah
+        View scrim = new View(this);
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00000000, 0xCC000000}));
+        f.addView(scrim, new FrameLayout.LayoutParams(w, (int) (h * 0.42f), Gravity.BOTTOM));
+        TextView l = tv(g.label, 12, 0xFFFFFFFF, true);
+        l.setMaxLines(2);
+        l.setEllipsize(TextUtils.TruncateAt.END);
+        l.setPadding(dp(10), 0, dp(10), dp(10));
+        f.addView(l, new FrameLayout.LayoutParams(w, WC, Gravity.BOTTOM));
+        if (favCache.contains(g.pkg)) {
+            TextView star = tv("★", 15, accent, true);
+            star.setShadowLayer(4f, 0f, 0f, 0xFF000000);
+            FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(WC, WC, Gravity.TOP | Gravity.END);
+            sp.setMargins(0, dp(4), dp(8), 0);
+            f.addView(star, sp);
+        }
+        return f;
+    }
+
+    private void styleCards(boolean animate) {
+        int sel = curSel();
+        for (int i = 0; i < psCards.size(); i++) {
+            FrameLayout c = psCards.get(i);
+            boolean on = i == sel;
+            if (on) {
+                GradientDrawable ring = new GradientDrawable();
+                ring.setColor(Color.TRANSPARENT);
+                ring.setStroke(dp(3), accent);
+                ring.setCornerRadius(dp(14));
+                c.setForeground(ring);
+            } else {
+                c.setForeground(null);
+            }
+            float sc = on ? 1.1f : 0.93f;
+            float al = on ? 1f : 0.72f;
+            if (animate) c.animate().scaleX(sc).scaleY(sc).alpha(al).setDuration(160).start();
+            else {
+                c.setScaleX(sc);
+                c.setScaleY(sc);
+                c.setAlpha(al);
+            }
+        }
+    }
+
+    private void updatePsHeader() {
+        if (shown.isEmpty()) return;
+        psCurrent = shown.get(curSel());
+        psTitle.setText(psCurrent.label.toUpperCase());
+        long last = store.lastPlayed(psCurrent.pkg);
+        psSub.setText(last > 0
+                ? "Terakhir dimainkan " + Fmt.ago(last) + "  ·  dibuka " + store.launchCount(psCurrent.pkg) + "x"
+                : "Belum pernah dimainkan dari sini");
+    }
+
+    private void scrollToSel(final boolean smooth) {
+        final int sel = curSel();
+        psScroll.post(() -> {
+            if (sel >= psRow.getChildCount()) return;
+            View v = psRow.getChildAt(sel);
+            int x = Math.max(0, v.getLeft() - (psScroll.getWidth() - v.getWidth()) / 2);
+            if (smooth) psScroll.smoothScrollTo(x, 0);
+            else psScroll.scrollTo(x, 0);
+        });
     }
 
     private void refreshPs() {
@@ -668,73 +897,71 @@ public class MainActivity extends Activity {
         shown = visible();
         fillChips();
         psRow.removeAllViews();
+        psCards.clear();
         if (shown.isEmpty()) {
             psCurrent = null;
-            psScroll.setVisibility(View.GONE);
-            psPlay.setVisibility(View.GONE);
-            psTitle.setText(data.games.isEmpty() ? "Rak masih kosong" : "Tidak ada game di sini");
+            psTitle.setText(data.games.isEmpty() ? "RAK MASIH KOSONG" : "TIDAK ADA GAME DI SINI");
             psSub.setText(data.games.isEmpty()
-                    ? "Ketuk + Tambah untuk memilih game dari aplikasi terpasang."
+                    ? "Ketuk MENU lalu Rak, atau tombol + Tambah, untuk memilih game."
                     : "Coba pilih kategori lain.");
             return;
         }
-        psScroll.setVisibility(View.VISIBLE);
-        psPlay.setVisibility(View.VISIBLE);
-        final int sel = Math.max(0, Math.min(store.selected(), shown.size() - 1));
-        final int shp = store.shape();
+        int posterH = (int) ((screenH() - dp(24 + 190)) / 1.14f);
+        posterH = Math.max(dp(100), Math.min(posterH, dp(210)));
+        int posterW = (int) (posterH * 0.68f);
         for (int i = 0; i < shown.size(); i++) {
             final int idx = i;
             final GameInfo g = shown.get(i);
-            boolean on = i == sel;
-            int size = dp(on ? 92 : 62);
-            FrameLayout ring = new FrameLayout(this);
-            ring.setPadding(dp(3), dp(3), dp(3), dp(3));
-            if (on) {
-                GradientDrawable gd = new GradientDrawable();
-                gd.setColor(Color.TRANSPARENT);
-                gd.setStroke(dp(3), 0xFFFFFFFF);
-                if (shp == 0) gd.setShape(GradientDrawable.OVAL);
-                else gd.setCornerRadius(size * (shp == 1 ? 0.24f : 0.06f) + dp(3));
-                ring.setBackground(gd);
-            }
-            ring.addView(iconView(g, size), new FrameLayout.LayoutParams(size, size));
-            if (favCache.contains(g.pkg)) {
-                TextView star = tv("\u2605", 13, accent, true);
-                FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(WC, WC, Gravity.TOP | Gravity.END);
-                sp.setMargins(0, dp(4), dp(8), 0);
-                star.setShadowLayer(4f, 0f, 0f, 0xFF000000);
-                ring.addView(star, sp);
-            }
-            ring.setOnClickListener(v -> {
-                if (idx == store.selected()) {
-                    launch(g);
-                } else {
-                    sfx.play("tick");
-                    store.setSelected(idx);
-                    refreshPs();
-                }
+            FrameLayout card = posterCard(g, posterW, posterH);
+            card.setOnClickListener(v -> {
+                if (idx == curSel()) launch(g);
+                else psSelect(idx);
             });
-            ring.setOnLongClickListener(v -> {
+            card.setOnLongClickListener(v -> {
                 gameMenu(g);
                 return true;
             });
-            if (on) {
-                ring.setScaleX(0.88f);
-                ring.setScaleY(0.88f);
-                ring.animate().scaleX(1f).scaleY(1f).setDuration(200).start();
-            }
-            psRow.addView(ring, lpm(WC, WC, 0, 0, on ? 14 : 8, 0));
+            psRow.addView(card, lpm(posterW, posterH, 0, 0, 14, 0));
+            psCards.add(card);
         }
-        psCurrent = shown.get(sel);
-        psTitle.setText(psCurrent.label);
-        long last = store.lastPlayed(psCurrent.pkg);
-        psSub.setText(last > 0
-                ? "Terakhir dimainkan " + Fmt.ago(last) + "  \u00B7  dibuka " + store.launchCount(psCurrent.pkg) + "x"
-                : "Belum pernah dimainkan dari sini");
-        psScroll.post(() -> {
-            View v = psRow.getChildAt(sel);
-            if (v != null) psScroll.smoothScrollTo(Math.max(0, v.getLeft() - (psScroll.getWidth() - v.getWidth()) / 2), 0);
-        });
+        store.setSelected(curSel());
+        styleCards(false);
+        updatePsHeader();
+        scrollToSel(false);
+    }
+
+    @Override
+    public boolean onKeyDown(int k, KeyEvent e) {
+        if (tab == 0 && store.ui() == 1 && psCurrent != null) {
+            switch (k) {
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    psSelect(curSel() - 1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    psSelect(curSel() + 1);
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_BUTTON_A:
+                case KeyEvent.KEYCODE_ENTER:
+                    launch(psCurrent);
+                    return true;
+                case KeyEvent.KEYCODE_BUTTON_X:
+                    gameMenu(psCurrent);
+                    return true;
+                case KeyEvent.KEYCODE_BUTTON_Y:
+                    playRandom();
+                    return true;
+                case KeyEvent.KEYCODE_BUTTON_L1:
+                    cycleCat(-1);
+                    return true;
+                case KeyEvent.KEYCODE_BUTTON_R1:
+                    cycleCat(1);
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return super.onKeyDown(k, e);
     }
 
     private void refreshShelf() {
@@ -1384,6 +1611,10 @@ public class MainActivity extends Activity {
             store.setParticles(i == 0);
             rebuildTheme();
         }));
+        col.addView(segmented(new String[]{"Bingkai neon hidup", "Bingkai neon mati"}, store.frame() ? 0 : 1, i -> {
+            store.setFrame(i == 0);
+            rebuildTheme();
+        }), lpm(MP, WC, 0, 10, 0, 0));
         col.addView(segmented(new String[]{"Suara hidup", "Suara mati"}, store.sound() ? 0 : 1, i -> {
             store.setSound(i == 0);
             if (i == 0) sfx.play("ok");

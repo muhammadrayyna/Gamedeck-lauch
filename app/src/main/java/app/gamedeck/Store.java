@@ -199,4 +199,7 @@ public class Store {
 
     public boolean particles() { return p.getBoolean("particles", true); }
     public void setParticles(boolean v) { p.edit().putBoolean("particles", v).apply(); }
+
+    public boolean frame() { return p.getBoolean("frame", true); }
+    public void setFrame(boolean v) { p.edit().putBoolean("frame", v).apply(); }
 }
