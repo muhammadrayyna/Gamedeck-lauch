@@ -243,4 +243,8 @@ public class Store {
     public void setLedSpeed(int v) { p.edit().putInt("ledSpeed", v).apply(); }
     public int ledSides() { return p.getInt("ledSides", 15); }
     public void setLedSides(int v) { p.edit().putInt("ledSides", v).apply(); }
+
+    // hindari area kamera: bingkai LED berhenti di batas aman
+    public boolean ledSafe() { return p.getBoolean("ledSafe", false); }
+    public void setLedSafe(boolean v) { p.edit().putBoolean("ledSafe", v).apply(); }
 }

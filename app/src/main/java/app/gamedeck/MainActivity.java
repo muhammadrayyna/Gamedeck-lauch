@@ -135,6 +135,9 @@ public class MainActivity extends Activity {
     private HorizontalScrollView chipsHs;
     private GestureDetector swipe;
     private boolean psDragging;
+    private boolean rowTouch;
+    private float rowDownX;
+    private int rowStepped;
     private int psLastX = -1;
     private int slideX, slideY;
     private String prevTabKey = "all";
@@ -167,9 +170,13 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams wl = getWindow().getAttributes();
-            wl.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            wl.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(wl);
         }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
         store = new Store(this);
         sfx = new Sfx(this, store);
         density = getResources().getDisplayMetrics().density;
@@ -420,6 +427,10 @@ public class MainActivity extends Activity {
         else fxPending.append(js);
     }
 
+    private int[] ledInsets() {
+        return store.ledSafe() ? new int[]{insL, insT, insR, insB} : new int[]{0, 0, 0, 0};
+    }
+
     private void goImmersive() {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -475,6 +486,7 @@ public class MainActivity extends Activity {
     private LinearLayout hbox() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setBaselineAligned(false);
         return l;
     }
 
@@ -661,7 +673,10 @@ public class MainActivity extends Activity {
             insR = r;
             insB = b;
             root.setPadding(l, t, r, b);
-            if (frameView != null) frameView.setInsets(l, t, r, b);
+            if (frameView != null) {
+                int[] li = ledInsets();
+                frameView.setInsets(li[0], li[1], li[2], li[3]);
+            }
             return ins;
         });
         setContentView(outer);
@@ -696,9 +711,10 @@ public class MainActivity extends Activity {
         }
         if (frameView == null) {
             frameView = new NeonFrame(this);
-            frameView.setInsets(insL, insT, insR, insB);
             outer.addView(frameView, new FrameLayout.LayoutParams(MP, MP));
         }
+        int[] li = ledInsets();
+        frameView.setInsets(li[0], li[1], li[2], li[3]);
         frameView.setConfig(ledCfg());
     }
 
@@ -866,6 +882,13 @@ public class MainActivity extends Activity {
                 refreshCustom();
             }));
         }
+        TextView safe = pill(store.ledSafe() ? "Hindari area kamera: ya" : "Hindari area kamera: tidak", store.ledSafe());
+        safe.setOnClickListener(v -> {
+            store.setLedSafe(!store.ledSafe());
+            applyLed();
+            refreshCustom();
+        });
+        box.addView(safe, lpm(WC, WC, 0, 14, 0, 0));
         box.addView(label("Sisi yang menyala"), lpm(WC, WC, 0, 14, 0, 6));
         LinearLayout sides = hbox();
         String[] sn = {"Atas", "Bawah", "Kiri", "Kanan"};
@@ -1407,13 +1430,17 @@ public class MainActivity extends Activity {
                 if (e1 == null) return false;
                 float dx = e2.getX() - e1.getX();
                 float dy = e2.getY() - e1.getY();
-                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > dp(60) && Math.abs(vx) > 400) {
-                    cycleCat(dx < 0 ? 1 : -1);
+                if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > dp(50) && Math.abs(vx) > 300) {
+                    if (!rowTouch && !filter.equals("acc")) {
+                        psSelect(curSel() + (store.ui() == 2 ? 2 : 1) * (dx < 0 ? 1 : -1));
+                    }
                     return true;
                 }
-                if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > dp(50) && Math.abs(vy) > 400) {
-                    if (dy < 0 && !filter.equals("acc")) goAcc(true);
-                    else if (dy > 0 && filter.equals("acc")) goAcc(false);
+                if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > dp(40) && Math.abs(vy) > 300) {
+                    List<String> ks = tabKeys();
+                    int ci = ks.indexOf(filter);
+                    int ni = ci + (dy < 0 ? 1 : -1);
+                    if (ni >= 0 && ni < ks.size()) setFilter(ks.get(ni), 0, dy < 0 ? 1 : -1);
                     return true;
                 }
                 return false;
@@ -1424,9 +1451,9 @@ public class MainActivity extends Activity {
             swipe.onTouchEvent(e);
             return false;
         });
-        if (ui != 2) {
+        {
             psScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
-                if (!psDragging || psCards.isEmpty()) return;
+                if (ui == 2 || !psDragging || psCards.isEmpty()) return;
                 int cx = x + psScroll.getWidth() / 2;
                 int best = 0;
                 int bd = Integer.MAX_VALUE;
@@ -1441,11 +1468,26 @@ public class MainActivity extends Activity {
                 psSelectQuiet(best);
             });
             psScroll.setOnTouchListener((v, e) -> {
+                swipe.onTouchEvent(e);
                 int a = e.getActionMasked();
                 if (a == MotionEvent.ACTION_DOWN) {
+                    rowTouch = true;
                     psDragging = true;
+                    rowDownX = e.getX();
+                    rowStepped = 0;
                     psScroll.removeCallbacks(snapper);
+                } else if (a == MotionEvent.ACTION_MOVE) {
+                    View ch = psScroll.getChildAt(0);
+                    boolean scrollable = ch != null && ch.getWidth() > psScroll.getWidth() + dp(4);
+                    if (!scrollable) {
+                        int steps = (int) ((rowDownX - e.getX()) / dp(64));
+                        if (steps != rowStepped) {
+                            psSelectQuiet(curSel() + (steps - rowStepped) * (ui == 2 ? 2 : 1));
+                            rowStepped = steps;
+                        }
+                    }
                 } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                    rowTouch = false;
                     psLastX = -1;
                     psScroll.removeCallbacks(snapper);
                     psScroll.postDelayed(snapper, 80);
