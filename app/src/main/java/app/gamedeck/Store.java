@@ -193,4 +193,10 @@ public class Store {
 
     public int selected() { return p.getInt("sel", 0); }
     public void setSelected(int v) { p.edit().putInt("sel", v).apply(); }
+
+    public boolean sound() { return p.getBoolean("sound", true); }
+    public void setSound(boolean v) { p.edit().putBoolean("sound", v).apply(); }
+
+    public boolean particles() { return p.getBoolean("particles", true); }
+    public void setParticles(boolean v) { p.edit().putBoolean("particles", v).apply(); }
 }

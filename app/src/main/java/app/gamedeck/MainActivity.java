@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
     };
 
     private Store store;
+    private Sfx sfx;
     private float density;
     private int accent, bg, panel, text, muted;
 
@@ -111,9 +112,16 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         store = new Store(this);
+        sfx = new Sfx(this, store);
         density = getResources().getDisplayMetrics().density;
         applyTheme();
         buildUi();
+    }
+
+    @Override
+    protected void onDestroy() {
+        sfx.release();
+        super.onDestroy();
     }
 
     @Override
@@ -354,11 +362,21 @@ public class MainActivity extends Activity {
             TextView t = tv(names[i], 13, muted, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, dp(14), 0, dp(14));
-            t.setOnClickListener(v -> showTab(idx));
+            t.setOnClickListener(v -> {
+                if (idx != tab) sfx.play("tick");
+                showTab(idx);
+            });
             navBar.addView(t, lp(0, WC, 1f));
         }
         root.addView(navBar, lp(MP, WC));
-        setContentView(root);
+        FrameLayout outer = new FrameLayout(this);
+        if (store.particles()) {
+            ParticleView pv = new ParticleView(this);
+            pv.setColor(accent);
+            outer.addView(pv, new FrameLayout.LayoutParams(MP, MP));
+        }
+        outer.addView(root, new FrameLayout.LayoutParams(MP, MP));
+        setContentView(outer);
         showTab(tab);
     }
 
@@ -673,6 +691,7 @@ public class MainActivity extends Activity {
                 if (idx == store.selected()) {
                     launch(g);
                 } else {
+                    sfx.play("tick");
                     store.setSelected(idx);
                     refreshPs();
                 }
@@ -751,6 +770,7 @@ public class MainActivity extends Activity {
             toast("Tidak bisa membuka " + g.label);
             return;
         }
+        sfx.play("ok");
         startFocusIfNeeded();
         store.recordLaunch(g.pkg);
         startActivity(i);
@@ -1340,6 +1360,17 @@ public class MainActivity extends Activity {
                 rebuildTheme();
             }));
         }
+
+        col.addView(label("Efek"), lpm(WC, WC, 0, 20, 0, 8));
+        col.addView(segmented(new String[]{"Partikel hidup", "Partikel mati"}, store.particles() ? 0 : 1, i -> {
+            store.setParticles(i == 0);
+            rebuildTheme();
+        }));
+        col.addView(segmented(new String[]{"Suara hidup", "Suara mati"}, store.sound() ? 0 : 1, i -> {
+            store.setSound(i == 0);
+            if (i == 0) sfx.play("ok");
+            showTab(3);
+        }), lpm(MP, WC, 0, 10, 0, 0));
 
         col.addView(label("Warna aksen"), lpm(WC, WC, 0, 20, 0, 10));
         HorizontalScrollView hs = new HorizontalScrollView(this);

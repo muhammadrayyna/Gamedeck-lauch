@@ -8,4 +8,4 @@ Izin yang diminta di dalam aplikasi:
 - Akses penggunaan (statistik waktu bermain)
 - Akses Jangan Ganggu (mode fokus)
 
-Wallpaper bawaan dibuat dengan `python3 tools/gen_wallpapers.py` (numpy + Pillow).
+Wallpaper: `python3 tools/gen_wallpapers.py`. Suara: `python3 tools/gen_sounds.py` (numpy + Pillow).
