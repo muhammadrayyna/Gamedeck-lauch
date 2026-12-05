@@ -152,7 +152,7 @@ public class Store {
     }
 
     // ---- tampilan
-    public int accent() { return p.getInt("accent", 0xFFFF8A3D); }
+    public int accent() { return p.getInt("accent", 0xFF4CC3FF); }
     public void setAccent(int v) { p.edit().putInt("accent", v).apply(); }
 
     public int cols() { return p.getInt("cols", 4); }
@@ -178,4 +178,19 @@ public class Store {
 
     public int prevFilter() { return p.getInt("prevFilter", 1); }
     public void setPrevFilter(int v) { p.edit().putInt("prevFilter", v).apply(); }
+
+    // 0 klasik, 1 PS5
+    public int ui() { return p.getInt("ui", 1); }
+    public void setUi(int v) { p.edit().putInt("ui", v).apply(); }
+
+    // "none", nama bawaan, atau "custom"
+    public String wall() { return p.getString("wall", "wave"); }
+    public void setWall(String v) { p.edit().putString("wall", v).apply(); }
+
+    // persen redup 0..80
+    public int dim() { return p.getInt("dim", 30); }
+    public void setDim(int v) { p.edit().putInt("dim", v).apply(); }
+
+    public int selected() { return p.getInt("sel", 0); }
+    public void setSelected(int v) { p.edit().putInt("sel", v).apply(); }
 }
