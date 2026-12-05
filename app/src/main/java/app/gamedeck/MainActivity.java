@@ -181,8 +181,8 @@ public class MainActivity extends Activity {
     }
 
     private Bitmap makeWall() {
-        int W = getResources().getDisplayMetrics().widthPixels;
-        int H = getResources().getDisplayMetrics().heightPixels;
+        int W = screenW();
+        int H = screenH();
         Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         c.drawColor(bg);
@@ -227,6 +227,17 @@ public class MainActivity extends Activity {
         }
         if (b != null && !key.equals("custom")) thumbs.put(key, b);
         return b;
+    }
+
+    /** layar dikunci lanskap: sisi panjang selalu dianggap lebar */
+    private int screenW() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        return Math.max(m.widthPixels, m.heightPixels);
+    }
+
+    private int screenH() {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        return Math.min(m.widthPixels, m.heightPixels);
     }
 
     private int dp(int v) {
@@ -477,9 +488,10 @@ public class MainActivity extends Activity {
             public View getView(int pos, View convertView, ViewGroup parent) {
                 GameInfo g = shown.get(pos);
                 int cols = store.cols();
-                int avail = getResources().getDisplayMetrics().widthPixels - dp(32) - dp(8) * (cols - 1);
+                int gw = grid != null && grid.getWidth() > 0 ? grid.getWidth() : screenW() - dp(32);
+                int avail = gw - dp(8) * (cols - 1);
                 int cell = avail / cols;
-                int icon = (int) (cell * 0.80f);
+                int icon = Math.min((int) (cell * 0.80f), dp(84));
 
                 LinearLayout c = vbox();
                 c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -582,7 +594,7 @@ public class MainActivity extends Activity {
         searchBox = null;
         query = "";
         LinearLayout col = vbox();
-        col.setPadding(dp(20), dp(18), dp(20), dp(8));
+        col.setPadding(dp(24), dp(10), dp(24), dp(6));
 
         LinearLayout head = hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -590,37 +602,52 @@ public class MainActivity extends Activity {
         TextClock tc = new TextClock(this);
         tc.setFormat24Hour("HH:mm");
         tc.setFormat12Hour("HH:mm");
-        tc.setTextSize(36);
+        tc.setTextSize(30);
         tc.setTextColor(text);
         tc.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         TextClock dc = new TextClock(this);
         dc.setFormat24Hour("EEEE, d MMMM");
         dc.setFormat12Hour("EEEE, d MMMM");
-        dc.setTextSize(13);
+        dc.setTextSize(12);
         dc.setTextColor(muted);
         clk.addView(tc);
         clk.addView(dc);
-        head.addView(clk, lp(0, WC, 1f));
-        TextView add = pill("+ Tambah", false);
-        add.setOnClickListener(v -> pickGamesDialog());
-        head.addView(add);
-        col.addView(head, lp(MP, WC));
+        head.addView(clk, lp(WC, WC));
 
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         chipsRow = hbox();
         hs.addView(chipsRow);
-        col.addView(hs, lpm(MP, WC, 0, 16, 0, 0));
+        head.addView(hs, lpm(0, WC, 24, 0, 12, 0));
+        ((LinearLayout.LayoutParams) hs.getLayoutParams()).weight = 1f;
+        TextView add = pill("+ Tambah", false);
+        add.setOnClickListener(v -> pickGamesDialog());
+        head.addView(add);
+        col.addView(head, lp(MP, WC));
 
         col.addView(new View(this), lp(MP, 0, 1f));
 
-        psTitle = tv("", 28, text, false);
+        LinearLayout mid = hbox();
+        mid.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titles = vbox();
+        psTitle = tv("", 26, text, false);
         psTitle.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         psTitle.setMaxLines(1);
         psTitle.setEllipsize(TextUtils.TruncateAt.END);
-        col.addView(psTitle, lpm(MP, WC, 4, 0, 0, 0));
-        psSub = tv("", 13, muted, false);
-        col.addView(psSub, lpm(MP, WC, 4, 4, 0, 14));
+        titles.addView(psTitle, lp(MP, WC));
+        psSub = tv("", 12, muted, false);
+        titles.addView(psSub, lpm(MP, WC, 0, 2, 0, 0));
+        mid.addView(titles, lp(0, WC, 1f));
+
+        psPlay = tv("\u25B6  Mainkan", 15, 0xFF0A1020, true);
+        psPlay.setGravity(Gravity.CENTER);
+        psPlay.setPadding(dp(26), dp(11), dp(26), dp(11));
+        psPlay.setBackground(rr(accent, 28));
+        psPlay.setOnClickListener(v -> {
+            if (psCurrent != null) launch(psCurrent);
+        });
+        mid.addView(psPlay, lpm(WC, WC, 16, 0, 0, 0));
+        col.addView(mid, lpm(MP, WC, 4, 0, 4, 10));
 
         psScroll = new HorizontalScrollView(this);
         psScroll.setHorizontalScrollBarEnabled(false);
@@ -628,18 +655,9 @@ public class MainActivity extends Activity {
         psRow = hbox();
         psRow.setGravity(Gravity.CENTER_VERTICAL);
         psScroll.addView(psRow);
-        col.addView(psScroll, lp(MP, dp(138)));
+        col.addView(psScroll, lp(MP, dp(112)));
 
-        psPlay = tv("\u25B6  Mainkan", 16, 0xFF0A1020, true);
-        psPlay.setGravity(Gravity.CENTER);
-        psPlay.setPadding(dp(28), dp(14), dp(28), dp(14));
-        psPlay.setBackground(rr(accent, 28));
-        psPlay.setOnClickListener(v -> {
-            if (psCurrent != null) launch(psCurrent);
-        });
-        col.addView(psPlay, lpm(WC, WC, 4, 18, 0, 0));
-
-        col.addView(new View(this), lp(MP, 0, 1.3f));
+        col.addView(new View(this), lp(MP, 0, 0.5f));
         refreshShelf();
         return col;
     }
@@ -668,7 +686,7 @@ public class MainActivity extends Activity {
             final int idx = i;
             final GameInfo g = shown.get(i);
             boolean on = i == sel;
-            int size = dp(on ? 112 : 74);
+            int size = dp(on ? 92 : 62);
             FrameLayout ring = new FrameLayout(this);
             ring.setPadding(dp(3), dp(3), dp(3), dp(3));
             if (on) {
@@ -991,8 +1009,8 @@ public class MainActivity extends Activity {
             Bitmap b = BitmapFactory.decodeStream(in, null, o2);
             if (in != null) in.close();
             if (b == null) throw new IOException("decode");
-            int sw = getResources().getDisplayMetrics().widthPixels;
-            int sh = getResources().getDisplayMetrics().heightPixels;
+            int sw = screenW();
+            int sh = screenH();
             float target = (float) sw / sh;
             int bw = b.getWidth();
             int bh = b.getHeight();
@@ -1332,14 +1350,14 @@ public class MainActivity extends Activity {
                 iv.setClipToOutline(true);
                 face = iv;
             }
-            cell.addView(face, new FrameLayout.LayoutParams(dp(62), dp(106)));
+            cell.addView(face, new FrameLayout.LayoutParams(dp(106), dp(62)));
             cell.setOnClickListener(x -> {
                 store.setWall(k);
                 rebuildTheme();
             });
             wrow.addView(cell, lpm(WC, WC, 0, 0, 8, 0));
         }
-        TextView pick = tv("+\nFoto\nsendiri", 11, text, true);
+        TextView pick = tv("+ Foto sendiri", 11, text, true);
         pick.setGravity(Gravity.CENTER);
         pick.setBackground(rr(panel, 11));
         pick.setOnClickListener(x -> {
@@ -1348,7 +1366,7 @@ public class MainActivity extends Activity {
             i.setType("image/*");
             startActivityForResult(i, REQ_WALL);
         });
-        wrow.addView(pick, lpm(dp(62), dp(106), 3, 3, 0, 0));
+        wrow.addView(pick, lpm(dp(106), dp(62), 3, 3, 0, 0));
         wsv.addView(wrow);
         col.addView(wsv);
 

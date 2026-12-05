@@ -1,11 +1,11 @@
-"""Membuat wallpaper bawaan gamedeckV (1080x2280) dengan numpy + Pillow.
+"""Membuat wallpaper bawaan gamedeckV (2280x1080, mode lanskap) dengan numpy + Pillow.
 Jalankan: python3 tools/gen_wallpapers.py
 """
 import os
 import numpy as np
 from PIL import Image
 
-W, H = 1080, 2280
+W, H = 2280, 1080
 OUT = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "wallpapers")
 os.makedirs(OUT, exist_ok=True)
 Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -115,7 +115,7 @@ def nebula():
 
 def neon():
     img = vgrad([(0, "#0b0222"), (0.55, "#3a0a5e"), (0.62, "#ff4f8b"), (0.63, "#12031f"), (1, "#12031f")])
-    cx, cy, R = 0.5 * W, 0.46 * H, 0.27 * W
+    cx, cy, R = 0.5 * W, 0.46 * H, 0.27 * min(W, H)
     d = np.sqrt((X - cx) ** 2 + (Y - cy) ** 2)
     sun = smooth(R, R - 4, d)
     sunc = lerp(np.full((H, W, 3), hexc("#ffd23f")), np.full((H, W, 3), hexc("#ff2e88")), np.clip((Y - (cy - R)) / (2 * R), 0, 1))
