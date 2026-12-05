@@ -27,7 +27,10 @@ def save(name, y, gain=0.6):
 
 
 # tick: klik lembut saat berpindah pilihan
-save("tick", tone(1760, 0.07, 55, (1, 0.25, 0)) + 0.4 * tone(2640, 0.05, 70, (1, 0, 0)), 0.45)
+t1 = tone(1760, 0.07, 55, (1, 0.25, 0))
+t2 = 0.4 * tone(2640, 0.05, 70, (1, 0, 0))
+t1[:len(t2)] += t2
+save("tick", t1, 0.45)
 
 # ok: dua nada naik saat game dibuka
 a = tone(660, 0.25, 9)
