@@ -1,4 +1,4 @@
-# Gamedeck
+# gamedeckV
 
 Launcher game untuk Android: rak game, kategori, statistik waktu bermain, mode fokus, dan kustomisasi tema.
 
