@@ -1275,6 +1275,76 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ tampilan PS5
 
+    /** Baris yang digeser lewat langkah: geser kiri = pilihan ke kiri, geser kanan = ke kanan. */
+    private class SwipeRow extends HorizontalScrollView {
+        private float downX, downY;
+        private boolean dragging;
+        private int stepped;
+
+        SwipeRow(Context c) {
+            super(c);
+        }
+
+        private int stepPx() {
+            return dp(64);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (swipe != null) swipe.onTouchEvent(ev);
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    rowTouch = true;
+                    downX = ev.getX();
+                    downY = ev.getY();
+                    dragging = false;
+                    stepped = 0;
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                    if (!dragging && Math.abs(ev.getX() - downX) > dp(10)
+                            && Math.abs(ev.getX() - downX) > Math.abs(ev.getY() - downY)) {
+                        dragging = true;
+                    }
+                    return dragging;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    rowTouch = false;
+                    return false;
+                default:
+                    return dragging;
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (swipe != null) swipe.onTouchEvent(ev);
+            int unit = store.ui() == 2 ? 2 : 1;
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (dragging) {
+                        int steps = (int) ((ev.getX() - downX) / stepPx());
+                        if (steps != stepped) {
+                            psSelect(curSel() + (steps - stepped) * unit);
+                            stepped = steps;
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (dragging && stepped == 0 && Math.abs(ev.getX() - downX) > dp(24)) {
+                        psSelect(curSel() + (ev.getX() > downX ? unit : -unit));
+                    }
+                    dragging = false;
+                    rowTouch = false;
+                    return true;
+                default:
+                    return true;
+            }
+        }
+    }
+
     private View keyChip(String t, View.OnClickListener cl) {
         TextView k = tv(t, 12, text, true);
         k.setTypeface(fLabel());
@@ -1343,7 +1413,7 @@ public class MainActivity extends Activity {
         psSub = tv("", 12, muted, false);
         psRow2 = null;
         featured = null;
-        psScroll = new HorizontalScrollView(this);
+        psScroll = new SwipeRow(this);
         psScroll.setHorizontalScrollBarEnabled(false);
         psScroll.setClipChildren(false);
         psScroll.setClipToPadding(false);
@@ -1432,7 +1502,7 @@ public class MainActivity extends Activity {
                 float dy = e2.getY() - e1.getY();
                 if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > dp(50) && Math.abs(vx) > 300) {
                     if (!rowTouch && !filter.equals("acc")) {
-                        psSelect(curSel() + (store.ui() == 2 ? 2 : 1) * (dx < 0 ? 1 : -1));
+                        psSelect(curSel() + (store.ui() == 2 ? 2 : 1) * (dx < 0 ? -1 : 1));
                     }
                     return true;
                 }
@@ -1451,50 +1521,6 @@ public class MainActivity extends Activity {
             swipe.onTouchEvent(e);
             return false;
         });
-        {
-            psScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
-                if (ui == 2 || !psDragging || psCards.isEmpty()) return;
-                int cx = x + psScroll.getWidth() / 2;
-                int best = 0;
-                int bd = Integer.MAX_VALUE;
-                for (int i = 0; i < psCards.size(); i++) {
-                    View c = psCards.get(i);
-                    int d = Math.abs(c.getLeft() + c.getWidth() / 2 - cx);
-                    if (d < bd) {
-                        bd = d;
-                        best = i;
-                    }
-                }
-                psSelectQuiet(best);
-            });
-            psScroll.setOnTouchListener((v, e) -> {
-                swipe.onTouchEvent(e);
-                int a = e.getActionMasked();
-                if (a == MotionEvent.ACTION_DOWN) {
-                    rowTouch = true;
-                    psDragging = true;
-                    rowDownX = e.getX();
-                    rowStepped = 0;
-                    psScroll.removeCallbacks(snapper);
-                } else if (a == MotionEvent.ACTION_MOVE) {
-                    View ch = psScroll.getChildAt(0);
-                    boolean scrollable = ch != null && ch.getWidth() > psScroll.getWidth() + dp(4);
-                    if (!scrollable) {
-                        int steps = (int) ((rowDownX - e.getX()) / dp(64));
-                        if (steps != rowStepped) {
-                            psSelectQuiet(curSel() + (steps - rowStepped) * (ui == 2 ? 2 : 1));
-                            rowStepped = steps;
-                        }
-                    }
-                } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                    rowTouch = false;
-                    psLastX = -1;
-                    psScroll.removeCallbacks(snapper);
-                    psScroll.postDelayed(snapper, 80);
-                }
-                return false;
-            });
-        }
 
         // bar bawah: logo kiri, tombol bantuan kanan
         LinearLayout hint = hbox();
