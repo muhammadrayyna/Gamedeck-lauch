@@ -257,6 +257,14 @@ public class Store {
     public void setTheme(int v) { p.edit().putInt("theme", v).apply(); }
     public int fxMode() { return p.getInt("fxMode", 1); }
     public void setFxMode(int v) { p.edit().putInt("fxMode", v).apply(); }
+    public int barStyle() { return p.getInt("barStyle", 0); }
+    public void setBarStyle(int v) { p.edit().putInt("barStyle", v).apply(); }
+    public int barColor() { return p.getInt("barColor", 0); }
+    public void setBarColor(int v) { p.edit().putInt("barColor", v).apply(); }
+    public int barGlyph() { return p.getInt("barGlyph", 0); }
+    public void setBarGlyph(int v) { p.edit().putInt("barGlyph", v).apply(); }
+    public boolean barLogo() { return p.getBoolean("barLogo", true); }
+    public void setBarLogo(boolean v) { p.edit().putBoolean("barLogo", v).apply(); }
     public int introOpen() { return p.getInt("introOpen", 0); }
     public void setIntroOpen(int v) { p.edit().putInt("introOpen", v).apply(); }
     public int btnStyle() { return p.getInt("btnStyle", 0); }
