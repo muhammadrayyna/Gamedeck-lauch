@@ -119,9 +119,8 @@ public class MainActivity extends Activity {
     // tab Rak
     private EditText searchBox;
     private LinearLayout chipsRow, recentWrap;
-    private GridView grid;
+    private LinearLayout grid;
     private TextView emptyText;
-    private BaseAdapter adapter;
     private List<GameInfo> shown = new ArrayList<>();
     private Set<String> favCache = new HashSet<>();
 
@@ -1175,46 +1174,45 @@ public class MainActivity extends Activity {
         recentWrap = vbox();
         col.addView(recentWrap, lp(MP, WC));
 
-        grid = new GridView(this);
-        grid.setNumColumns(store.cols());
-        grid.setVerticalSpacing(dp(14));
-        grid.setHorizontalSpacing(dp(8));
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
-        grid.setPadding(0, dp(14), 0, dp(16));
-        grid.setClipToPadding(false);
-        adapter = new BaseAdapter() {
-            @Override
-            public int getCount() {
-                return shown.size();
-            }
+        grid = vbox();
+        grid.setPadding(0, dp(6), 0, dp(24));
+        col.addView(grid, lp(MP, WC));
 
-            @Override
-            public Object getItem(int i) {
-                return shown.get(i);
-            }
+        emptyText = tv("", 14, muted, false);
+        emptyText.setGravity(Gravity.CENTER);
+        emptyText.setPadding(dp(24), dp(48), dp(24), dp(24));
+        col.addView(emptyText, lp(MP, WC));
 
-            @Override
-            public long getItemId(int i) {
-                return i;
-            }
+        refreshShelf();
+        ScrollView page = new ScrollView(this);
+        page.setVerticalScrollBarEnabled(false);
+        page.setFillViewport(true);
+        page.addView(col, new FrameLayout.LayoutParams(MP, WC));
+        return page;
+    }
 
-            @Override
-            public View getView(int pos, View convertView, ViewGroup parent) {
-                GameInfo g = shown.get(pos);
-                int cols = store.cols();
-                int gw = grid != null && grid.getWidth() > 0 ? grid.getWidth() : screenW() - dp(32);
-                int avail = gw - dp(8) * (cols - 1);
-                int cell = avail / cols;
-                float isc0 = store.iconScale() / 100f;
-                int icon = Math.min(Math.min((int) (cell * 0.80f * isc0), (int) (dp(84) * Math.max(1f, isc0))), cell);
-
+    private void fillGrid() {
+        grid.removeAllViews();
+        int cols = Math.max(1, store.cols());
+        int gw = grid.getWidth() > 0 ? grid.getWidth() : screenW() - dp(32);
+        int cell = gw / cols;
+        float isc = store.iconScale() / 100f;
+        int icon = Math.min(Math.min((int) (cell * 0.80f * isc), (int) (dp(84) * Math.max(1f, isc))), cell);
+        for (int start = 0; start < shown.size(); start += cols) {
+            LinearLayout row = hbox();
+            for (int k = 0; k < cols; k++) {
+                int idx = start + k;
+                if (idx >= shown.size()) {
+                    row.addView(new View(this), lp(0, 1, 1f));
+                    continue;
+                }
+                final GameInfo g = shown.get(idx);
                 LinearLayout c = vbox();
                 c.setGravity(Gravity.CENTER_HORIZONTAL);
-                FrameLayout fl = new FrameLayout(MainActivity.this);
+                FrameLayout fl = new FrameLayout(this);
                 fl.addView(iconView(g, icon), new FrameLayout.LayoutParams(icon, icon));
                 if (favCache.contains(g.pkg)) {
-                    TextView star = tv("★", 14, accent, true);
+                    TextView star = tv("\u2605", 14, accent, true);
                     FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(WC, WC, Gravity.TOP | Gravity.END);
                     sp.setMargins(0, dp(2), dp(4), 0);
                     star.setShadowLayer(4f, 0f, 0f, 0xFF000000);
@@ -1226,25 +1224,16 @@ public class MainActivity extends Activity {
                 l.setMaxLines(2);
                 l.setEllipsize(TextUtils.TruncateAt.END);
                 l.setPadding(dp(2), dp(6), dp(2), 0);
-                c.addView(l, lp(cell, WC));
-                return c;
+                c.addView(l, lp(MP, WC));
+                c.setOnClickListener(v -> launch(g));
+                c.setOnLongClickListener(v -> {
+                    gameMenu(g);
+                    return true;
+                });
+                row.addView(press(c), lp(0, WC, 1f));
             }
-        };
-        grid.setAdapter(adapter);
-        grid.setOnItemClickListener((p, v, pos, id) -> launch(shown.get(pos)));
-        grid.setOnItemLongClickListener((p, v, pos, id) -> {
-            gameMenu(shown.get(pos));
-            return true;
-        });
-        col.addView(grid, lp(MP, 0, 1f));
-
-        emptyText = tv("", 14, muted, false);
-        emptyText.setGravity(Gravity.CENTER);
-        emptyText.setPadding(dp(24), dp(48), dp(24), dp(24));
-        col.addView(emptyText, lp(MP, WC));
-
-        refreshShelf();
-        return col;
+            grid.addView(row, lpm(MP, WC, 0, start == 0 ? 8 : 14, 0, 0));
+        }
     }
 
     private List<GameInfo> visible() {
@@ -1606,6 +1595,8 @@ public class MainActivity extends Activity {
 
         final int ui = store.ui();
         gamesWrap = vbox();
+        gamesWrap.setClipChildren(false);
+        col.setClipChildren(false);
         psTitle = tv("", 24, text, true);
         psTitle.setTypeface(fTitle());
         psTitle.setMaxLines(1);
@@ -1646,7 +1637,7 @@ public class MainActivity extends Activity {
             psRow2.setClipChildren(false);
             g2.addView(psRow);
             g2.addView(psRow2, lpm(WC, WC, 0, 12, 0, 0));
-            g2.setPadding(dp(6), dp(6), dp(6), dp(6));
+            g2.setPadding(dp(14), dp(12), dp(14), dp(12));
             psScroll.addView(g2, new FrameLayout.LayoutParams(WC, MP));
             body.addView(psScroll, lpm(0, MP, 14, 0, 0, 0));
             ((LinearLayout.LayoutParams) psScroll.getLayoutParams()).weight = 1.5f;
@@ -1666,8 +1657,8 @@ public class MainActivity extends Activity {
             titleRow.addView(titleCol, lp(0, WC, 1f));
             titleRow.addView(makeClock(false));
             gamesWrap.addView(titleRow, lpm(MP, WC, 4, 12, 4, 0));
-            psRow.setPadding(dp(14), dp(6), dp(14), dp(6));
-            psRow.setGravity(ui == 3 ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
+            psRow.setPadding(dp(30), dp(20), dp(30), dp(20));
+            psRow.setGravity(Gravity.CENTER_VERTICAL);
             psScroll.addView(psRow, new FrameLayout.LayoutParams(WC, MP));
             gamesWrap.addView(psScroll, lp(MP, 0, 1f));
         }
@@ -1959,13 +1950,13 @@ public class MainActivity extends Activity {
             int bot = Color.HSVToColor(hsv);
             GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, bot});
             f.setBackground(bg);
-            int isz = (int) (w * 0.62f);
+            int isz = (int) (w * 0.72f);
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setImageDrawable(g.icon);
             shape(iv);
             FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(isz, isz, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            ip.topMargin = (int) (h * 0.16f);
+            ip.topMargin = (int) ((h * 0.78f - isz) / 2f);
             f.addView(iv, ip);
         }
         // gradasi + nama di bawah
@@ -2099,7 +2090,7 @@ public class MainActivity extends Activity {
                 GradientDrawable ring = new GradientDrawable();
                 ring.setColor(Color.TRANSPARENT);
                 ring.setStroke(dp(ui == 3 ? 4 : 3), ui == 2 ? 0xFFFFFFFF : accent);
-                ring.setCornerRadius(dp(ui == 2 ? 12 : ui == 3 ? 18 : 14));
+                ring.setCornerRadius(dp(ui == 2 ? 12 : (ui == 3 || ui == 4) ? 18 : 14));
                 c.setForeground(ring);
             } else {
                 c.setForeground(null);
@@ -2268,17 +2259,25 @@ public class MainActivity extends Activity {
             return;
         }
         float isc = store.iconScale() / 100f;
-        int posterH = (int) ((screenH() - dp(24 + 190)) / (ui == 4 ? 1.25f : 1.14f));
+        int availH = screenH() - dp(175);
+        int posterH = (int) ((availH - dp(36)) / (ui == 4 ? 1.24f : 1.14f));
         posterH = (int) (Math.max(dp(100), Math.min(posterH, dp(210))) * isc);
+        posterH = Math.min(posterH, (int) ((availH - dp(28)) / (ui == 4 ? 1.24f : 1.14f)));
         int posterW = (int) (posterH * 0.68f);
+        if (ui == 4) {
+            posterH = (int) (posterH * 0.92f);
+            posterW = posterH;
+        }
         int xs = (int) (Math.max(dp(72), Math.min((int) ((screenH() - dp(24 + 200)) / 2f - dp(6)), dp(120))) * isc);
-        int ss = (int) (Math.max(dp(84), Math.min(screenH() - dp(24 + 210), dp(112))) * isc);
+        int ss = (int) (Math.max(dp(84), Math.min((int) ((availH - dp(40)) / 1.16f), dp(124))) * isc);
+        ss = Math.min(ss, (int) ((availH - dp(28)) / 1.16f));
         for (int i = 0; i < shown.size(); i++) {
             final int idx = i;
             final GameInfo g = shown.get(i);
             FrameLayout card;
             if (ui == 2) card = tileCard(g, xs, false);
             else if (ui == 3) card = tileCard(g, ss, true);
+            else if (ui == 4) card = tileCard(g, posterW, true);
             else card = posterCard(g, posterW, posterH);
             card.setOnClickListener(v -> {
                 if (idx == curSel()) launch(g);
@@ -2396,7 +2395,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        adapter.notifyDataSetChanged();
+        fillGrid();
         boolean empty = shown.isEmpty();
         grid.setVisibility(empty ? View.GONE : View.VISIBLE);
         emptyText.setVisibility(empty ? View.VISIBLE : View.GONE);
@@ -2418,8 +2417,7 @@ public class MainActivity extends Activity {
         sfx.play("ok");
         startFocusIfNeeded();
         store.recordLaunch(g.pkg);
-        showLaunchOverlay(g);
-        outer.postDelayed(() -> {
+        final Runnable go = () -> {
             try {
                 startActivity(i);
                 overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
@@ -2428,7 +2426,14 @@ public class MainActivity extends Activity {
                 clearLaunchLayer();
                 toast("Tidak bisa membuka game.");
             }
-        }, 480);
+        };
+        final int raw = introRaw(false);
+        if (raw != 0) {
+            launchLayer = playIntroVideo(raw, 4500, go);
+        } else {
+            showLaunchOverlay(g);
+            outer.postDelayed(go, 480);
+        }
     }
 
     private void showLaunchOverlay(GameInfo g) {
@@ -2477,44 +2482,63 @@ public class MainActivity extends Activity {
         l.animate().alpha(0f).setDuration(250).withEndAction(() -> o.removeView(l)).start();
     }
 
+    private int introRaw(boolean open) {
+        int v = store.introOpen();
+        if (v == 0) return open ? R.raw.intro_open_1 : R.raw.intro_start_1;
+        if (v == 1) return open ? R.raw.intro_open_2 : R.raw.intro_start_2;
+        return 0;
+    }
+
+    /** memutar video intro layar penuh; done dipanggil sekali saat selesai, gagal, atau layar diketuk */
+    private FrameLayout playIntroVideo(int raw, long maxMs, final Runnable done) {
+        final FrameLayout l = new FrameLayout(this);
+        l.setBackgroundColor(0xFF000000);
+        l.setClickable(true);
+        final boolean[] fin = {false};
+        final Runnable end = () -> {
+            if (fin[0]) return;
+            fin[0] = true;
+            done.run();
+        };
+        final android.widget.VideoView vv = new android.widget.VideoView(this);
+        vv.setVideoURI(android.net.Uri.parse("android.resource://" + getPackageName() + "/" + raw));
+        vv.setOnPreparedListener(m -> m.setVolume(0f, 0f));
+        vv.setOnCompletionListener(m -> end.run());
+        vv.setOnErrorListener((m, w, e) -> {
+            end.run();
+            return true;
+        });
+        l.addView(vv, new FrameLayout.LayoutParams(MP, MP, Gravity.CENTER));
+        l.setOnClickListener(v -> end.run());
+        outer.addView(l, new FrameLayout.LayoutParams(MP, MP));
+        vv.start();
+        l.postDelayed(end, maxMs);
+        return l;
+    }
+
     private void playSplash() {
-        final FrameLayout sp = new FrameLayout(this);
-        sp.setBackgroundColor(0xFF05070F);
-        sp.setClickable(true);
-        LinearLayout c = vbox();
-        c.setGravity(Gravity.CENTER_HORIZONTAL);
-        final TextView logo = tv("GAMEDECKV", 30, accent, true);
-        logo.setTypeface(fLabel());
-        logo.setLetterSpacing(0.35f);
-        logo.setShadowLayer(18f, 0f, 0f, accent);
-        c.addView(logo);
-        final View line = new View(this);
-        line.setBackground(rr(accent, 2));
-        c.addView(line, lpm(dp(180), dp(3), 0, 12, 0, 0));
-        TextView tag = tv("PUSAT GAME KAMU", 11, muted, true);
-        tag.setTypeface(fLabel());
-        tag.setLetterSpacing(0.3f);
-        c.addView(tag, lpm(WC, WC, 0, 10, 0, 0));
-        sp.addView(c, new FrameLayout.LayoutParams(WC, WC, Gravity.CENTER));
-        outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
+        final int raw = introRaw(true);
+        if (raw == 0) return;
         root.setAlpha(0f);
-        logo.setAlpha(0f);
-        logo.setScaleX(0.85f);
-        logo.setScaleY(0.85f);
-        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(600)
-                .setInterpolator(new DecelerateInterpolator()).start();
-        line.setPivotX(0f);
-        line.setScaleX(0f);
-        line.animate().scaleX(1f).setStartDelay(200).setDuration(650)
-                .setInterpolator(new DecelerateInterpolator()).start();
+        final FrameLayout[] holder = new FrameLayout[1];
         final FrameLayout o = outer;
-        sp.postDelayed(() -> sfx.play("boot"), 250);
-        sp.postDelayed(() -> {
-            sp.animate().alpha(0f).setDuration(380).withEndAction(() -> o.removeView(sp)).start();
+        holder[0] = playIntroVideo(raw, 6500, () -> {
+            final FrameLayout sp = holder[0];
+            if (sp != null) sp.animate().alpha(0f).setDuration(380).withEndAction(() -> o.removeView(sp)).start();
             root.setTranslationY(dp(18));
             root.animate().alpha(1f).translationY(0f).setDuration(420)
                     .setInterpolator(new DecelerateInterpolator()).start();
-        }, 1400);
+        });
+    }
+
+    /** pratinjau intro dari Pengaturan */
+    private void previewIntro(int raw) {
+        final FrameLayout[] holder = new FrameLayout[1];
+        final FrameLayout o = outer;
+        holder[0] = playIntroVideo(raw, 6500, () -> {
+            final FrameLayout sp = holder[0];
+            if (sp != null) sp.animate().alpha(0f).setDuration(250).withEndAction(() -> o.removeView(sp)).start();
+        });
     }
 
     private NotificationManager nm() {
@@ -3185,6 +3209,15 @@ public class MainActivity extends Activity {
         }));
         col.addView(label("Ukuran ikon"), lpm(WC, WC, 0, 20, 0, 0));
         col.addView(seek("Skala ikon dan kartu game", 60, 115, store.iconScale(), v -> store.setIconScale(v), "%"));
+
+        col.addView(label("Intro pembuka"), lpm(WC, WC, 0, 20, 0, 8));
+        col.addView(pillRow(new String[]{"Intro 1 (merah)", "Intro 2 (biru)", "Mati"}, store.introOpen(), i -> {
+            store.setIntroOpen(i);
+            refreshCustom();
+            int r = introRaw(true);
+            if (r != 0) previewIntro(r);
+        }));
+        col.addView(tv("Intro yang sama juga diputar saat game dimulai. Ketuk layar untuk melewati.", 12, muted, false), lpm(WC, WC, 0, 8, 0, 0));
 
         col.addView(label("Efek"), lpm(WC, WC, 0, 20, 0, 8));
         col.addView(segmented(new String[]{"Partikel hidup", "Partikel mati"}, store.particles() ? 0 : 1, i -> {
