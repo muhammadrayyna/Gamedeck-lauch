@@ -24,12 +24,12 @@ jobs:
         run: chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: gamedeck-apk
+          name: y4x-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Rilis APK supaya bisa diunduh langsung
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk gamedeck.apk
+          cp app/build/outputs/apk/debug/app-debug.apk y4x.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest gamedeck.apk --target "${{ github.sha }}" --title "Gamedeck APK" --notes "APK debug dari build otomatis. Unduh gamedeck.apk lalu pasang di HP."
+          gh release create latest y4x.apk --target "${{ github.sha }}" --title "Y4X APK" --notes "APK debug dari build otomatis. Unduh y4x.apk lalu pasang di HP."

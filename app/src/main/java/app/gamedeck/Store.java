@@ -152,7 +152,7 @@ public class Store {
     }
 
     // ---- tampilan
-    public int accent() { return p.getInt("accent", 0xFF4CC3FF); }
+    public int accent() { return p.getInt("accent", 0xFFFF2D4A); }
     public void setAccent(int v) { p.edit().putInt("accent", v).apply(); }
 
     public int cols() { return p.getInt("cols", 4); }
@@ -184,7 +184,7 @@ public class Store {
     public void setUi(int v) { p.edit().putInt("ui", v).apply(); }
 
     // "none", nama bawaan, atau "custom"
-    public String wall() { return p.getString("wall", "wave"); }
+    public String wall() { return p.getString("wall", "none"); }
     public void setWall(String v) { p.edit().putString("wall", v).apply(); }
 
     // persen redup 0..80
@@ -197,14 +197,14 @@ public class Store {
     public boolean sound() { return p.getBoolean("sound", true); }
     public void setSound(boolean v) { p.edit().putBoolean("sound", v).apply(); }
 
-    public boolean particles() { return p.getBoolean("particles", true); }
+    public boolean particles() { return p.getBoolean("particles", false); }
     public void setParticles(boolean v) { p.edit().putBoolean("particles", v).apply(); }
 
     public boolean frame() { return p.getBoolean("frame", true); }
     public void setFrame(boolean v) { p.edit().putBoolean("frame", v).apply(); }
 
     // 0 Gamer, 1 Bersih, 2 Retro, 3 Elegan, 4 Tebal
-    public int font() { return p.getInt("font", 0); }
+    public int font() { return p.getInt("font", 7); }
     public void setFont(int v) { p.edit().putInt("font", v).apply(); }
 
     // 0 kecil, 1 normal, 2 besar
@@ -253,6 +253,10 @@ public class Store {
     public void setClockStyle(int v) { p.edit().putInt("clockStyle", v).apply(); }
 
     // model tombol: 0 pil, 1 kaca, 2 garis, 3 solid, 4 ikon saja, 5 kotak
+    public int theme() { return p.getInt("theme", 0); }
+    public void setTheme(int v) { p.edit().putInt("theme", v).apply(); }
+    public int fxMode() { return p.getInt("fxMode", 1); }
+    public void setFxMode(int v) { p.edit().putInt("fxMode", v).apply(); }
     public int introOpen() { return p.getInt("introOpen", 0); }
     public void setIntroOpen(int v) { p.edit().putInt("introOpen", v).apply(); }
     public int btnStyle() { return p.getInt("btnStyle", 0); }

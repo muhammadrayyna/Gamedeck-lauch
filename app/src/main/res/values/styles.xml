@@ -6,9 +6,9 @@
     </style>
     <style name="GameDialog" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:windowBackground">@drawable/dialog_bg</item>
-        <item name="android:textColorPrimary">#F3E9DC</item>
-        <item name="android:textColorSecondary">#B9B0C8</item>
-        <item name="android:colorAccent">#4CC3FF</item>
+        <item name="android:textColorPrimary">#F2F3F7</item>
+        <item name="android:textColorSecondary">#8A8F9E</item>
+        <item name="android:colorAccent">#FF2D4A</item>
     </style>
     <style name="GameSheet" parent="android:Theme.Material.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
