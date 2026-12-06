@@ -1481,12 +1481,16 @@ public class MainActivity extends Activity {
         return press(k);
     }
 
+    private int bc() {
+        return store.barColor() != 0 ? store.barColor() : accent;
+    }
+
     private View hintBtn(String glyph, String label, View.OnClickListener cl) {
         int st = store.btnStyle();
         LinearLayout p = hbox();
         p.setGravity(Gravity.CENTER_VERTICAL);
         boolean iconOnly = st == 4;
-        p.setPadding(dp(5), dp(5), dp(iconOnly ? 5 : 16), dp(5));
+        p.setPadding(dp(5), dp(5), dp(iconOnly ? 5 : 13), dp(5));
         GradientDrawable bgd;
         switch (st) {
             case 1:
@@ -1495,10 +1499,10 @@ public class MainActivity extends Activity {
                 break;
             case 2:
                 bgd = rr(0x22000000, 24);
-                bgd.setStroke(dp(2), accent);
+                bgd.setStroke(dp(2), bc());
                 break;
             case 3:
-                bgd = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{accent, accent2()});
+                bgd = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{bc(), accent2()});
                 bgd.setCornerRadius(dp(24));
                 break;
             case 4:
@@ -1506,24 +1510,24 @@ public class MainActivity extends Activity {
                 break;
             case 5:
                 bgd = rr(panel, 6);
-                bgd.setStroke(dp(1), (accent & 0xFFFFFF) | 0x88000000);
+                bgd.setStroke(dp(1), (bc() & 0xFFFFFF) | 0x88000000);
                 break;
             default:
                 bgd = rr(panel, 24);
         }
         p.setBackground(bgd);
-        TextView g = tv(glyph, 13, 0xFFFFFFFF, true);
+        TextView g = tv(glyph, 13, store.barGlyph() == 1 ? 0xFF05060A : 0xFFFFFFFF, true);
         g.setGravity(Gravity.CENTER);
         GradientDrawable gd = new GradientDrawable();
         gd.setShape(st == 5 ? GradientDrawable.RECTANGLE : GradientDrawable.OVAL);
         if (st == 5) gd.setCornerRadius(dp(4));
-        gd.setColor(st == 3 ? 0x55000000 : glyphColor(glyph));
+        gd.setColor(st == 3 ? 0x55000000 : store.barGlyph() == 1 ? bc() : glyphColor(glyph));
         g.setBackground(gd);
         p.addView(g, lp(dp(iconOnly ? 32 : 28), dp(iconOnly ? 32 : 28)));
         if (!iconOnly) {
             TextView l = tv(label, 11, st == 3 ? 0xFF10131F : text, true);
             l.setTypeface(fLabel());
-            l.setLetterSpacing(0.14f);
+            l.setLetterSpacing(0.1f);
             l.setPadding(dp(10), 0, 0, 0);
             p.addView(l);
         }
@@ -1584,6 +1588,7 @@ public class MainActivity extends Activity {
         psScroll.setFillViewport(true);
         psRow = hbox();
         psRow.setClipChildren(false);
+        psRow.setClipToPadding(false);
         if (ui == 2) {
             // gaya Xbox: kartu besar di kiri, kisi ubin di kanan
             top.addView(makeClock(true), lpm(WC, WC, 12, 0, 0, 0));
@@ -1605,6 +1610,7 @@ public class MainActivity extends Activity {
             LinearLayout g2 = vbox();
             g2.setGravity(Gravity.CENTER_VERTICAL);
             g2.setClipChildren(false);
+            g2.setClipToPadding(false);
             psRow2 = hbox();
             psRow2.setClipChildren(false);
             g2.addView(psRow);
@@ -1676,20 +1682,39 @@ public class MainActivity extends Activity {
         // bar bawah: logo kiri, tombol bantuan kanan
         LinearLayout hint = hbox();
         hint.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo = tv("Y4X", 18, accent, true);
+        int bst = store.barStyle();
+        boolean boxed = bst == 1 || bst == 2;
+        if (bst == 1) {
+            GradientDrawable hg = rr(panel, 22);
+            hg.setStroke(dp(1), 0x26FFFFFF);
+            hint.setBackground(hg);
+        } else if (bst == 2) {
+            GradientDrawable hg = rr(0x30FFFFFF, 22);
+            hg.setStroke(dp(1), 0x55FFFFFF);
+            hint.setBackground(hg);
+        }
+        hint.setPadding(dp(boxed ? 10 : 4), dp(boxed ? 6 : 0), dp(boxed ? 10 : 6), dp(boxed ? 6 : 0));
+        TextView logo = tv("Y4X", 18, bc(), true);
         logo.setTypeface(fLabel());
         logo.setLetterSpacing(0.2f);
-        logo.setShadowLayer(10f, 0f, 0f, accent);
+        logo.setShadowLayer(10f, 0f, 0f, bc());
+        if (!store.barLogo()) logo.setVisibility(View.INVISIBLE);
         hint.addView(logo, lp(0, WC, 1f));
-        hint.addView(hintBtn("≡", "MENU", v -> sectionMenu()), lpm(WC, WC, 0, 0, 8, 0));
+        hint.addView(hintBtn("\u2261", "MENU", v -> sectionMenu()), lpm(WC, WC, 0, 0, 6, 0));
         hint.addView(hintBtn("X", "OPSI", v -> {
             if (psCurrent != null) gameMenu(psCurrent);
-        }), lpm(WC, WC, 0, 0, 8, 0));
-        hint.addView(hintBtn("Y", "MAIN ACAK", v -> playRandom()), lpm(WC, WC, 0, 0, 8, 0));
+        }), lpm(WC, WC, 0, 0, 6, 0));
+        hint.addView(hintBtn("Y", "MAIN ACAK", v -> playRandom()), lpm(WC, WC, 0, 0, 6, 0));
         hint.addView(hintBtn("A", "MAIN", v -> {
             if (psCurrent != null) launch(psCurrent);
         }));
-        col.addView(hint, lpm(MP, WC, 0, 4, 0, 0));
+        if (bst == 3) {
+            View bl = new View(this);
+            bl.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0x00000000, bc(), accent2(), 0x00000000}));
+            col.addView(bl, lpm(MP, dp(2), 0, 4, 0, 0));
+        }
+        col.addView(hint, lpm(MP, WC, 0, bst == 3 ? 6 : 4, 0, 0));
 
         refreshShelf();
         return col;
@@ -3327,12 +3352,33 @@ public class MainActivity extends Activity {
             store.setClockStyle(i);
             refreshCustom();
         }));
-        s4.addView(label("Model tombol"), lpm(WC, WC, 0, 14, 0, 8));
-        s4.addView(pillRow(new String[]{"Pil", "Kaca", "Garis", "Solid", "Ikon saja", "Kotak"}, store.btnStyle(), i -> {
+        custSection(col, contents, chevs, "\u25D4", "Model jam", "Digital, analog, besar", s4);
+
+        LinearLayout sb = vbox();
+        sb.addView(label("Model bar"), lpm(WC, WC, 0, 2, 0, 8));
+        sb.addView(pillRow(new String[]{"Transparan", "Panel", "Kaca", "Garis atas"}, store.barStyle(), i -> {
+            store.setBarStyle(i);
+            refreshCustom();
+        }));
+        sb.addView(label("Model tombol"), lpm(WC, WC, 0, 14, 0, 8));
+        sb.addView(pillRow(new String[]{"Pil", "Kaca", "Garis", "Solid", "Ikon saja", "Kotak"}, store.btnStyle(), i -> {
             store.setBtnStyle(i);
             refreshCustom();
         }));
-        custSection(col, contents, chevs, "◔", "Jam dan tombol", "Atur model jam dan tombol", s4);
+        sb.addView(label("Warna ikon tombol"), lpm(WC, WC, 0, 14, 0, 8));
+        sb.addView(segmented(new String[]{"Warna asli", "Seragam"}, store.barGlyph(), i -> {
+            store.setBarGlyph(i);
+            refreshCustom();
+        }));
+        sb.addView(swatchRow("Warna bar (logo, garis, tombol)", store.barColor(), c -> store.setBarColor(c)));
+        sb.addView(label("Logo Y4X"), lpm(WC, WC, 0, 14, 0, 8));
+        sb.addView(segmented(new String[]{"Tampil", "Sembunyi"}, store.barLogo() ? 0 : 1, i -> {
+            store.setBarLogo(i == 0);
+            refreshCustom();
+        }));
+        String[] barNames = {"Transparan", "Panel", "Kaca", "Garis atas"};
+        custSection(col, contents, chevs, "\u25AC", "Bar bawah", barNames[Math.max(0, Math.min(3, store.barStyle()))]
+                + "  \u00B7  " + (store.barColor() == 0 ? "warna aksen" : "warna sendiri"), sb);
 
         // ---- 5. intro dan suara
         LinearLayout s5 = vbox();
