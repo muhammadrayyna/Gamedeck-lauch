@@ -56,6 +56,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private String lastTapKey = "";
     private int taskH;
     private boolean startOpen;
+    /** jeda sebelum layar boot mulai, mis. menunggu video intro selesai */
+    private static boolean BOOTED = false;
+    private static boolean READY = false;
+    private static DesktopV3 CUR;
+    private Runnable pendingBoot;
 
     private final class Win {
         int page;
@@ -117,7 +122,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         area.addView(taskbar, taskParams());
         area.addView(overlay, new LayoutParams(-1, -1));
 
-        desk.post(this::buildDesktop);
+        if (!BOOTED) {
+            BOOTED = true;
+            boot(0);
+        } else {
+            desk.post(this::buildDesktop);
+        }
         // pulihkan jendela yang terbuka sebelum tema dibangun ulang
         post(() -> {
             List<Integer> keep = new ArrayList<>(KEEP);
@@ -191,6 +201,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     public void focusRandom(GameInfo g) {
         selPkg = g.pkg;
         buildDesktop();
+        android.widget.Toast.makeText(getContext(), g.label, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -242,21 +253,28 @@ final class DesktopV3 extends FrameLayout implements Shell {
             cell.setAlpha(0f);
             cell.setScaleX(0.85f);
             cell.setScaleY(0.85f);
-            cell.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(Math.min(500, 14L * n)).setDuration(260)
-                    .setInterpolator(new OvershootInterpolator(1.8f)).start();
+            if (animateDesk) {
+                cell.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(Math.min(500, 14L * n) + deskDelay).setDuration(260)
+                        .setInterpolator(new OvershootInterpolator(1.8f)).start();
+            } else {
+                cell.setAlpha(1f);
+                cell.setScaleX(1f);
+                cell.setScaleY(1f);
+            }
             n++;
         }
         desk.addView(cols, new LayoutParams(-2, -1));
+        animateDesk = false;
         // klik kanan (tekan lama) di ruang kosong
         desk.setOnLongClickListener(v -> {
             ctxMenu(u.dp(40), u.dp(40), new String[]{"Segarkan", "Ganti latar (Studio)", "Tampilan QXO (v2)", "Tema v1 (lama)"},
                     new Runnable[]{this::reload, () -> open(4), () -> switchDesign(1), () -> switchDesign(0)});
             return true;
         });
-        desk.setOnClickListener(v -> { selPkg = ""; refreshSel(); });
     }
 
-    private final List<View> selViews = new ArrayList<>();
+    private boolean animateDesk = true;
+    private long deskDelay = 0;
 
     private void refreshSel() { buildDesktop(); }
 
@@ -323,24 +341,87 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return c;
     }
 
-    /** satu ketukan memilih, ketukan kedua cepat membuka (seperti klik ganda) */
+    /** satu ketukan langsung membuka (layar sentuh); tekan lama untuk menu */
     private void tap(String key, Runnable open) {
-        long now = System.currentTimeMillis();
         host.tick();
-        if (key.equals(lastTapKey) && now - lastTap < 650) {
-            lastTapKey = "";
-            open.run();
-            return;
-        }
-        lastTapKey = key;
-        lastTap = now;
-        selPkg = key;
-        buildDesktop();
+        open.run();
     }
 
     private void switchDesign(int d) {
         store.setDesign(d);
         host.rebuild();
+    }
+
+
+    // ---------------------------------------------------------------- layar boot
+
+    private FrameLayout bootLayer;
+
+    /** dipanggil Activity saat video intro selesai (atau tidak ada), agar boot mulai sesudahnya */
+    static void bootReady() {
+        READY = true;
+        if (CUR != null && CUR.pendingBoot != null) {
+            Runnable r = CUR.pendingBoot;
+            CUR.pendingBoot = null;
+            r.run();
+        }
+    }
+
+    /** layar boot ala komputer: logo, titik berputar, pesan, lalu sambutan dan desktop muncul */
+    private void boot(long delay) {
+        closeAll();
+        closeOverlay();
+        if (bootLayer != null && bootLayer.getParent() != null) removeView(bootLayer);
+        bootLayer = new FrameLayout(getContext());
+        bootLayer.setBackgroundColor(0xFF000000);
+        bootLayer.setClickable(true);
+        final FrameLayout bl = bootLayer;
+        LinearLayout col = u.vbox();
+        col.setGravity(Gravity.CENTER);
+        TextView logo = u.tv("\u25C6", 34, 0xFF05060A, true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(u.rr(u.accent, 20));
+        col.addView(logo, new LinearLayout.LayoutParams(u.dp(70), u.dp(70)));
+        TextView name = u.tv("QXO", 20, 0xFFFFFFFF, true);
+        name.setLetterSpacing(0.35f);
+        col.addView(name, u.lpm(-2, -2, 0, 10, 0, 14));
+        col.addView(new BootView(getContext(), 0xFFFFFFFF), new LinearLayout.LayoutParams(u.dp(40), u.dp(40)));
+        final TextView msg = u.tv("Memuat pengaturan\u2026", 11, 0xFF8A90A4, false);
+        col.addView(msg, u.lpm(-2, -2, 0, 14, 0, 0));
+        bl.addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
+        addView(bl, new LayoutParams(-1, -1));
+        col.setAlpha(0f);
+        CUR = this;
+        Runnable go = () -> {
+        col.animate().alpha(1f).setDuration(500).start();
+        final android.os.Handler h = new android.os.Handler();
+        final String[] steps = {"Memuat pengaturan\u2026", "Memindai game\u2026", "Menyiapkan desktop\u2026"};
+        for (int i = 1; i < steps.length; i++) {
+            final int k = i;
+            h.postDelayed(() -> msg.setText(steps[k]), delay + 700L * i);
+        }
+        final Runnable welcome = () -> {
+            msg.setText("");
+            if (!(col.getChildAt(2) instanceof BootView)) return;
+            col.removeViewAt(2);
+            name.setText("Selamat datang");
+            name.setLetterSpacing(0.05f);
+            name.setTextSize(18);
+            msg.setText("Pemain");
+            msg.setTextColor(0xFFFFFFFF);
+            msg.setTextSize(13);
+        };
+        h.postDelayed(welcome, delay + 2100);
+        final Runnable reveal = () -> {
+            animateDesk = true;
+            deskDelay = 250;
+            buildDesktop();
+            bl.animate().alpha(0f).setDuration(450).withEndAction(() -> removeView(bl)).start();
+        };
+        h.postDelayed(reveal, delay + 3000);
+        };
+        if (READY) go.run();
+        else pendingBoot = go;
     }
 
     // ---------------------------------------------------------------- menu klik kanan
@@ -536,8 +617,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             int[] base = new int[2];
             overlay.getLocationInWindow(base);
             ctxMenu(Math.max(0, loc[0] - base[0] - u.dp(60)), Math.max(0, loc[1] - base[1] - u.dp(140)),
-                    new String[]{"Tampilan QXO (v2)", "Tema v1 (lama)", "Tutup semua jendela"},
-                    new Runnable[]{() -> switchDesign(1), () -> switchDesign(0), this::closeAll});
+                    new String[]{"Tampilan QXO (v2)", "Tema v1 (lama)", "Mulai ulang"},
+                    new Runnable[]{() -> switchDesign(1), () -> switchDesign(0), () -> boot(0)});
         });
         u.press(pw);
         foot.addView(pw);

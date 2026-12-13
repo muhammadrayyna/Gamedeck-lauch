@@ -205,6 +205,7 @@ public class MainActivity extends Activity {
         applyTheme();
         buildUi();
         if (savedInstanceState == null) playSplash();
+        else DesktopV3.bootReady();
         if (!store.setupDone()) outer.postDelayed(this::showWizard, introRaw(true) != 0 ? 6800 : 200);
     }
 
@@ -2713,11 +2714,15 @@ public class MainActivity extends Activity {
 
     private void playSplash() {
         final int raw = introRaw(true);
-        if (raw == 0) return;
+        if (raw == 0) {
+            DesktopV3.bootReady();
+            return;
+        }
         root.setAlpha(0f);
         final FrameLayout[] holder = new FrameLayout[1];
         final FrameLayout o = outer;
         holder[0] = playIntroVideo(raw, 6500, () -> {
+            DesktopV3.bootReady();
             final FrameLayout sp = holder[0];
             if (sp != null) sp.animate().alpha(0f).setDuration(380).withEndAction(() -> o.removeView(sp)).start();
             root.setTranslationY(dp(18));
