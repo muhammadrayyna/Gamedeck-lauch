@@ -72,8 +72,8 @@ final class HomeV2 extends FrameLayout {
     static int PAGE = 0;
     static boolean greeted = false;
     private static final String[] NAMES = {"Beranda", "Pustaka", "Statistik", "Fokus", "Studio", "Album"};
-    private static final String[] ICONS = {"⌂", "▦", "▲", "◎", "✦"};
-    private static final String[] LETTERS = {"B", "P", "S", "F", "S", "A"};
+    private static final String[] ICONS = {"⌂", "▦", "▲", "◎", "✦", "▣"};
+    private static final String[] LETTERS = {"B", "P", "S", "F", "T", "A"};
     private static final int[] BADGE = {0xFFFF4D6D, 0xFF3DA9FF, 0xFF2ED47A, 0xFFFFC145, 0xFF9B6BFF, 0xFF1FD1C1};
     private static final int[][] WALLS = {
             {0xFF12081F, 0xFF3B1450, 0xFF8A2F52},
