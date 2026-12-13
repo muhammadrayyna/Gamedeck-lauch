@@ -888,7 +888,7 @@ public class MainActivity extends Activity {
             insB = b;
             root.setPadding(l, t, r, b);
             if (v2 != null) {
-                int m = store.ledMode() == 6 ? 0 : dp(Math.min(26, store.ledInset() + store.ledRadius() * 0.6f));
+                int m = store.ledMode() == 6 ? 0 : dp((int) Math.min(26, store.ledInset() + store.ledRadius() * 0.6f));
                 v2.setPadding(l + m, t + m, r + m, b + m);
             }
             if (frameView != null) {
