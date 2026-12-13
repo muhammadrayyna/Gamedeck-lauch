@@ -37,7 +37,7 @@ import java.util.Set;
  * Desain baru (v2): bilah menu di atas, beranda dengan korsel game, pustaka, Studio kustom,
  * latar/banner yang bisa diganti, dan karakter pendamping.
  */
-final class HomeV2 extends FrameLayout {
+final class HomeV2 extends FrameLayout implements Shell {
     interface Host {
         List<GameInfo> games();
         List<GameInfo> others();
@@ -74,8 +74,8 @@ final class HomeV2 extends FrameLayout {
     private static final String[] NAMES = {"Beranda", "Pustaka", "Statistik", "Fokus", "Studio", "Album"};
     private static final String[] ICONS = {"⌂", "▦", "▲", "◎", "✦", "▣"};
     private static final String[] LETTERS = {"B", "P", "S", "F", "T", "A"};
-    private static final int[] BADGE = {0xFFFF4D6D, 0xFF3DA9FF, 0xFF2ED47A, 0xFFFFC145, 0xFF9B6BFF, 0xFF1FD1C1};
-    private static final int[][] WALLS = {
+    static final int[] BADGE = {0xFFFF4D6D, 0xFF3DA9FF, 0xFF2ED47A, 0xFFFFC145, 0xFF9B6BFF, 0xFF1FD1C1};
+    static final int[][] WALLS = {
             {0xFF12081F, 0xFF3B1450, 0xFF8A2F52},
             {0xFF04101F, 0xFF0A3558, 0xFF0F6B8A},
             {0xFF05140E, 0xFF0E3B2A, 0xFF2A7A4B},
@@ -147,7 +147,7 @@ final class HomeV2 extends FrameLayout {
     }
 
     /** jarak aman (poni, tombol sistem) ditambah ruang untuk bingkai LED */
-    void setInsets(int l, int t, int r, int b) {
+    public void setInsets(int l, int t, int r, int b) {
         int m = u.dp(12);
         content.setPadding(l + m, t + u.dp(8), r + m, b + u.dp(6));
     }
@@ -231,7 +231,7 @@ final class HomeV2 extends FrameLayout {
     }
 
     /** dipanggil dari Studio: segarkan latar, banner, bilah atas */
-    void look() {
+    public void look() {
         applyWall();
         applyKenBurns();
         buildTop();
@@ -344,7 +344,7 @@ final class HomeV2 extends FrameLayout {
         show(k);
     }
 
-    void show(int p) {
+    public void show(int p) {
         PAGE = p;
         buildTop();
         stage.removeAllViews();
@@ -375,7 +375,9 @@ final class HomeV2 extends FrameLayout {
         v.animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(new DecelerateInterpolator()).start();
     }
 
-    void reload() { show(PAGE); }
+    public void reload() { show(PAGE); }
+
+    public boolean back() { return false; }
 
     @Override
     protected void onDetachedFromWindow() {
@@ -716,7 +718,7 @@ final class HomeV2 extends FrameLayout {
     private java.util.function.IntConsumer selectScroll;
 
     /** tombol arah dan gamepad dari Activity; true bila dipakai */
-    boolean key(int code) {
+    public boolean key(int code) {
         if (code == android.view.KeyEvent.KEYCODE_BUTTON_R1) { go((PAGE + 1) % NAMES.length); return true; }
         if (code == android.view.KeyEvent.KEYCODE_BUTTON_L1) { go((PAGE + NAMES.length - 1) % NAMES.length); return true; }
         if (code == android.view.KeyEvent.KEYCODE_BUTTON_B && PAGE != 0) { go(0); return true; }
@@ -745,7 +747,7 @@ final class HomeV2 extends FrameLayout {
     }
 
     /** pilih game acak lalu tampilkan di beranda */
-    void focusRandom(GameInfo g) {
+    public void focusRandom(GameInfo g) {
         List<GameInfo> l = ordered();
         int k = l.indexOf(g);
         if (k < 0) return;

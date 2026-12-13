@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
     private Store store;
     private Sfx sfx;
     private FrameLayout outer, launchLayer;
-    private HomeV2 v2;
+    private Shell v2;
     private BackdropView backdrop;
     private NeonFrame frameView;
     private WebView fxWeb;
@@ -291,6 +291,7 @@ public class MainActivity extends Activity {
             if (top instanceof QuickMenu) { ((QuickMenu) top).dismiss(); return; }
             if (top instanceof SetupWizard) return;
         }
+        if (v2 != null && v2.back()) return;
         if (tab != 0) showTab(0);
     }
 
@@ -839,9 +840,9 @@ public class MainActivity extends Activity {
         }
         outer.addView(root, new FrameLayout.LayoutParams(MP, MP));
         v2 = null;
-        if (store.design() == 1) {
+        if (store.design() != 0) {
             root.setVisibility(View.GONE);
-            v2 = new HomeV2(this, newUi(), store, new HomeV2.Host() {
+            final HomeV2.Host hostImpl = new HomeV2.Host() {
                 public List<GameInfo> games() { return data.games; }
                 public List<GameInfo> others() { return data.others; }
                 public Drawable cover(GameInfo g) { return MainActivity.this.cover(g); }
@@ -900,8 +901,9 @@ public class MainActivity extends Activity {
                     store.setAccent(c);
                     rebuildTheme();
                 }
-            });
-            outer.addView(v2, new FrameLayout.LayoutParams(MP, MP));
+            };
+            v2 = store.design() == 2 ? new DesktopV3(this, newUi(), store, hostImpl) : new HomeV2(this, newUi(), store, hostImpl);
+            outer.addView((View) v2, new FrameLayout.LayoutParams(MP, MP));
         }
         applyLed();
         outer.setOnApplyWindowInsetsListener((v, ins) -> {

@@ -110,9 +110,9 @@ final class SettingsPanel extends FrameLayout {
 
     private void look() {
         sect("Desain antarmuka");
-        String[] dn = {"Tema v1 (lama)", "Desain baru (v2)"};
-        String[] ds = {"Tampilan QXO sebelumnya, rak dan tab bawah", "Rel ikon, korsel game besar, pustaka"};
-        for (int i = 1; i >= 0; i--) {
+        String[] dn = {"Tema v1 (lama)", "Desain baru (v2)", "Desktop PC"};
+        String[] ds = {"Tampilan QXO sebelumnya, rak dan tab bawah", "Menu atas, korsel game besar, Studio", "Tampilan komputer: desktop, bilah tugas, menu Start, jendela"};
+        for (int i = 2; i >= 0; i--) {
             final int k = i;
             LinearLayout r = u.choice("\u25C8", dn[i], ds[i], store.design() == i);
             r.setOnClickListener(v -> {
