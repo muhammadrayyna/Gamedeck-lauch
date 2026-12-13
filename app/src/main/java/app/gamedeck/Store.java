@@ -269,4 +269,18 @@ public class Store {
     public void setIntroOpen(int v) { p.edit().putInt("introOpen", v).apply(); }
     public int btnStyle() { return p.getInt("btnStyle", 0); }
     public void setBtnStyle(int v) { p.edit().putInt("btnStyle", v).apply(); }
+
+    // ---- wizard dan mode (tahap 1)
+    public boolean setupDone() { return p.getBoolean("setupDone", false); }
+    public void setSetupDone(boolean v) { p.edit().putBoolean("setupDone", v).apply(); }
+    // mode layar: 0 Jelajah, 1 Handheld, 2 Gamepad
+    public int screenMode() { return p.getInt("screenMode", 0); }
+    public void setScreenMode(int v) { p.edit().putInt("screenMode", v).apply(); }
+    // panel dalam game: 0 samping, 1 mengambang, 2 bawah
+    public int panelStyle() { return p.getInt("panelStyle", 0); }
+    public void setPanelStyle(int v) { p.edit().putInt("panelStyle", v).apply(); }
+    public boolean glass() { return p.getBoolean("glass", true); }
+    public void setGlass(boolean v) { p.edit().putBoolean("glass", v).apply(); }
+    public boolean panelOn() { return p.getBoolean("panelOn", true); }
+    public void setPanelOn(boolean v) { p.edit().putBoolean("panelOn", v).apply(); }
 }

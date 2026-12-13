@@ -1,0 +1,128 @@
+package app.gamedeck;
+
+import android.content.Context;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** pembantu tampilan kecil untuk wizard, menu cepat, dan pengaturan */
+final class Ui {
+    final Context c;
+    final float d;
+    final int accent, bg, panel, text, muted;
+
+    Ui(Context c, int accent, int bg, int panel, int text, int muted) {
+        this.c = c;
+        this.d = c.getResources().getDisplayMetrics().density;
+        this.accent = accent;
+        this.bg = bg;
+        this.panel = panel;
+        this.text = text;
+        this.muted = muted;
+    }
+
+    int dp(float v) { return Math.round(v * d); }
+
+    GradientDrawable rr(int color, float r) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(r));
+        return g;
+    }
+
+    TextView tv(String s, float sp, int color, boolean bold) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        return t;
+    }
+
+    LinearLayout vbox() {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    LinearLayout hbox() {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        return l;
+    }
+
+    LinearLayout.LayoutParams lp(int w, int h, float wt) {
+        return new LinearLayout.LayoutParams(w, h, wt);
+    }
+
+    LinearLayout.LayoutParams lpm(int w, int h, int l, int t, int r, int b) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        p.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return p;
+    }
+
+    /** tombol bulat: utama (aksen) atau biasa (panel) */
+    TextView button(String s, boolean primary) {
+        TextView t = tv(s, 14, primary ? 0xFF05060A : text, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(22), dp(11), dp(22), dp(11));
+        GradientDrawable g = rr(primary ? accent : panel, 22);
+        if (!primary) g.setStroke(dp(1), 0x33FFFFFF);
+        t.setBackground(g);
+        return t;
+    }
+
+    /** kartu pilihan: judul, deskripsi, tanda terpilih */
+    LinearLayout choice(String glyph, String title, String sub, boolean on) {
+        LinearLayout row = hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable g = rr(on ? (accent & 0xFFFFFF) | 0x26000000 : panel, 14);
+        g.setStroke(dp(on ? 2 : 1), on ? accent : 0x26FFFFFF);
+        row.setBackground(g);
+        TextView ic = tv(glyph, 18, on ? accent : muted, true);
+        ic.setGravity(Gravity.CENTER);
+        row.addView(ic, lpm(dp(36), dp(36), 0, 0, 12, 0));
+        LinearLayout tx = vbox();
+        tx.addView(tv(title, 14, text, true));
+        if (sub != null) tx.addView(tv(sub, 11, muted, false));
+        row.addView(tx, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(tv(on ? "●" : "○", 16, on ? accent : muted, true));
+        return row;
+    }
+
+    /** baris saklar (hidup/mati) */
+    LinearLayout toggle(String title, String sub, boolean on, final java.util.function.Consumer<Boolean> cb) {
+        final boolean[] st = {on};
+        LinearLayout row = hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable g = rr(panel, 14);
+        g.setStroke(dp(1), 0x26FFFFFF);
+        row.setBackground(g);
+        LinearLayout tx = vbox();
+        tx.addView(tv(title, 14, text, true));
+        if (sub != null) tx.addView(tv(sub, 11, muted, false));
+        row.addView(tx, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView sw = tv("", 12, 0xFF05060A, true);
+        sw.setGravity(Gravity.CENTER);
+        sw.setPadding(dp(14), dp(6), dp(14), dp(6));
+        final Runnable paint = () -> {
+            sw.setText(st[0] ? "HIDUP" : "MATI");
+            sw.setTextColor(st[0] ? 0xFF05060A : muted);
+            sw.setBackground(rr(st[0] ? accent : 0x22FFFFFF, 14));
+        };
+        paint.run();
+        row.setOnClickListener(v -> {
+            st[0] = !st[0];
+            paint.run();
+            cb.accept(st[0]);
+        });
+        row.addView(sw);
+        return row;
+    }
+}

@@ -197,6 +197,32 @@ public class MainActivity extends Activity {
         applyTheme();
         buildUi();
         if (savedInstanceState == null) playSplash();
+        if (!store.setupDone()) outer.postDelayed(this::showWizard, introRaw(true) != 0 ? 6800 : 200);
+    }
+
+    private Ui newUi() {
+        return new Ui(this, accent, bg, panel, text, muted);
+    }
+
+    private void showWizard() {
+        SetupWizard w = new SetupWizard(this, newUi(), store, sfx, () -> rebuildTheme());
+        outer.addView(w, new FrameLayout.LayoutParams(MP, MP));
+    }
+
+    private void showSettings() {
+        SettingsPanel sp = new SettingsPanel(this, newUi(), store, sfx, new SettingsPanel.Host() {
+            public void restartWizard() { store.setSetupDone(false); showWizard(); }
+            public void changed() { }
+        });
+        outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
+    }
+
+    private void showQuickMenu() {
+        QuickMenu q = new QuickMenu(this, newUi(), store, sfx, new QuickMenu.Host() {
+            public void openSettings() { showSettings(); }
+            public void changed() { }
+        });
+        outer.addView(q, new FrameLayout.LayoutParams(MP, MP));
     }
 
     @Override
@@ -222,6 +248,13 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         // sebagai launcher, tombol kembali tidak keluar dari layar utama
+        int n = outer.getChildCount();
+        if (n > 0) {
+            View top = outer.getChildAt(n - 1);
+            if (top instanceof SettingsPanel) { ((SettingsPanel) top).dismiss(); return; }
+            if (top instanceof QuickMenu) { ((QuickMenu) top).dismiss(); return; }
+            if (top instanceof SetupWizard) return;
+        }
         if (tab != 0) showTab(0);
     }
 
@@ -3190,6 +3223,14 @@ public class MainActivity extends Activity {
         col.setPadding(dp(16), dp(14), dp(16), dp(24));
         sv.addView(col);
         col.addView(heading("Kustom"), lpm(MP, WC, 0, 0, 0, 12));
+        LinearLayout quick = hbox();
+        TextView qm = pill("Menu cepat", false);
+        qm.setOnClickListener(v -> showQuickMenu());
+        TextView qs = pill("Pengaturan", true);
+        qs.setOnClickListener(v -> showSettings());
+        quick.addView(qm, lpm(WC, WC, 0, 0, 10, 0));
+        quick.addView(qs, lp(WC, WC));
+        col.addView(quick, lpm(MP, WC, 0, 0, 0, 12));
         final List<View> contents = new ArrayList<>();
         final List<TextView> chevs = new ArrayList<>();
 
