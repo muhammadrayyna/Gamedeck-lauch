@@ -209,6 +209,34 @@ public class MainActivity extends Activity {
         return new Ui(this, accent, bg, panel, text, muted);
     }
 
+    private boolean overlayOpen() {
+        for (int i = 0; i < outer.getChildCount(); i++) {
+            View c = outer.getChildAt(i);
+            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard) return true;
+        }
+        return false;
+    }
+
+    private void playRandomV2() {
+        if (data.games.isEmpty()) {
+            toast("Rak masih kosong.");
+            return;
+        }
+        GameInfo g = data.games.get(new Random().nextInt(data.games.size()));
+        sfx.play("ok");
+        if (v2 != null) v2.focusRandom(g);
+        toast("Acak: " + g.label);
+    }
+
+    private void startPanel() {
+        try {
+            if (store.panelOn() && Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) {
+                startService(new Intent(this, PanelService.class));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private void showWizard() {
         SetupWizard w = new SetupWizard(this, newUi(), store, sfx, () -> rebuildTheme());
         outer.addView(w, new FrameLayout.LayoutParams(MP, MP));
@@ -217,7 +245,8 @@ public class MainActivity extends Activity {
     private void showSettings() {
         SettingsPanel sp = new SettingsPanel(this, newUi(), store, sfx, new SettingsPanel.Host() {
             public void restartWizard() { store.setSetupDone(false); showWizard(); }
-            public void changed() { }
+            public void changed() { if (v2 != null) v2.reload(); }
+            public void rebuild() { rebuildTheme(); }
             public void designChanged() { rebuildTheme(); }
         });
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
@@ -226,7 +255,7 @@ public class MainActivity extends Activity {
     private void showQuickMenu() {
         QuickMenu q = new QuickMenu(this, newUi(), store, sfx, new QuickMenu.Host() {
             public void openSettings() { showSettings(); }
-            public void changed() { }
+            public void changed() { if (v2 != null) v2.reload(); }
         });
         outer.addView(q, new FrameLayout.LayoutParams(MP, MP));
     }
@@ -246,6 +275,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (fxWeb != null) fxWeb.onResume();
         launching = false;
+        stopService(new Intent(this, PanelService.class));
         clearLaunchLayer();
         endFocus();
         loadData();
@@ -822,6 +852,18 @@ public class MainActivity extends Activity {
                 public Set<String> favs() { return store.getSet("favs"); }
                 public void toggleFav(String pkg) { store.toggle("favs", pkg); }
                 public void tick() { sfx.play("tick"); }
+                public void random() { playRandomV2(); }
+                public boolean dnd() { return policyOk() && nm().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL; }
+                public void setDnd(boolean on) {
+                    if (!policyOk()) {
+                        toast("Aktifkan izin Jangan ganggu dulu.");
+                        try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); } catch (Exception ignored) { }
+                        return;
+                    }
+                    nm().setInterruptionFilter(on ? NotificationManager.INTERRUPTION_FILTER_NONE : NotificationManager.INTERRUPTION_FILTER_ALL);
+                }
+                public boolean hasUsageDnd() { return policyOk(); }
+                public void changed() { if (v2 != null) v2.reload(); }
             });
             outer.addView(v2, new FrameLayout.LayoutParams(MP, MP));
         }
@@ -845,7 +887,10 @@ public class MainActivity extends Activity {
             insR = r;
             insB = b;
             root.setPadding(l, t, r, b);
-            if (v2 != null) v2.setPadding(l, t, r, b);
+            if (v2 != null) {
+                int m = store.ledMode() == 6 ? 0 : dp(Math.min(26, store.ledInset() + store.ledRadius() * 0.6f));
+                v2.setPadding(l + m, t + m, r + m, b + m);
+            }
             if (frameView != null) {
                 int[] li = ledInsets();
                 frameView.setInsets(li[0], li[1], li[2], li[3]);
@@ -2433,6 +2478,7 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int k, KeyEvent e) {
+        if (v2 != null && !overlayOpen() && v2.key(k)) return true;
         if (tab == 0 && store.ui() != 0 && psCurrent != null) {
             if (store.ui() == 2) {
                 int cs = curSel();
@@ -2541,6 +2587,7 @@ public class MainActivity extends Activity {
         store.recordLaunch(g.pkg);
         final Runnable go = () -> {
             try {
+                startPanel();
                 startActivity(i);
                 overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
             } catch (Exception e) {

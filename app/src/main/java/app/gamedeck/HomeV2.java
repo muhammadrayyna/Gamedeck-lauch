@@ -14,6 +14,7 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
@@ -42,9 +43,15 @@ final class HomeV2 extends FrameLayout {
         Set<String> favs();
         void toggleFav(String pkg);
         void tick();
+        void random();
+        boolean dnd();
+        void setDnd(boolean on);
+        boolean hasUsageDnd();
+        void changed();
     }
 
     private static final String[] NAMES = {"Beranda", "Pustaka", "Statistik", "Fokus", "Kustom"};
+    private static final String[] MODES = {"Jelajah", "Handheld", "Gamepad"};
     private static final String[] ICONS = {"⌂", "▦", "▲", "◎", "✦"};
 
     private final Ui u;
@@ -71,6 +78,15 @@ final class HomeV2 extends FrameLayout {
         if (Build.VERSION.SDK_INT >= 31) {
             bgImg.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(48f, 48f, android.graphics.Shader.TileMode.CLAMP));
         }
+        bgImg.setScaleX(1.12f);
+        bgImg.setScaleY(1.12f);
+        android.animation.ObjectAnimator kb = android.animation.ObjectAnimator.ofPropertyValuesHolder(bgImg,
+                android.animation.PropertyValuesHolder.ofFloat("scaleX", 1.12f, 1.24f),
+                android.animation.PropertyValuesHolder.ofFloat("scaleY", 1.12f, 1.24f));
+        kb.setDuration(14000);
+        kb.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        kb.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        kb.start();
         addView(bgImg, new LayoutParams(-1, -1));
         View shade = new View(c);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
@@ -82,7 +98,7 @@ final class HomeV2 extends FrameLayout {
         rail = ui.vbox();
         rail.setGravity(Gravity.CENTER_HORIZONTAL);
         rail.setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12));
-        rail.setBackgroundColor((ui.panel & 0xFFFFFF) | 0xB0000000);
+        rail.setBackgroundColor((ui.panel & 0xFFFFFF) | (store.glass() ? 0x99000000 : 0xFF000000));
         row.addView(rail, ui.lp(ui.dp(76), -1, 0f));
         stage = new FrameLayout(c);
         row.addView(stage, ui.lp(0, -1, 1f));
@@ -121,7 +137,13 @@ final class HomeV2 extends FrameLayout {
             it.setGravity(Gravity.CENTER);
             it.setPadding(0, u.dp(8), 0, u.dp(8));
             if (on) it.setBackground(u.rr((u.accent & 0xFFFFFF) | 0x33000000, 14));
-            it.addView(u.tv(ICONS[i], 20, on ? u.accent : u.muted, true));
+            TextView ic = u.tv(ICONS[i], 20, on ? u.accent : u.muted, true);
+            it.addView(ic);
+            if (on) {
+                ic.setScaleX(0.5f);
+                ic.setScaleY(0.5f);
+                ic.animate().scaleX(1.15f).scaleY(1.15f).setDuration(380).setInterpolator(new OvershootInterpolator(3f)).start();
+            }
             TextView n = u.tv(NAMES[i], 9, on ? u.text : u.muted, true);
             n.setSingleLine(true);
             it.addView(n);
@@ -161,76 +183,92 @@ final class HomeV2 extends FrameLayout {
         }
         bgImg.setImageDrawable(d);
         bgImg.setAlpha(0f);
-        bgImg.animate().alpha(0.5f).setDuration(380).start();
+        bgImg.animate().alpha(store.glass() ? 0.5f : 0.3f).setDuration(380).start();
     }
 
     private View home() {
         final List<GameInfo> list = ordered();
         if (sel >= list.size()) sel = 0;
+        final int mode = store.screenMode();
         LinearLayout col = u.vbox();
-        col.setPadding(u.dp(22), u.dp(14), u.dp(22), u.dp(16));
+        col.setPadding(u.dp(14), u.dp(6), u.dp(14), u.dp(4));
 
-        // bar atas: waktu kiri, status kanan
+        // bar atas tipis: waktu + tanggal kiri, baterai kanan
         LinearLayout top = u.hbox();
         top.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout tl = u.vbox();
         TextClock tc = new TextClock(getContext());
         tc.setFormat24Hour("HH:mm");
         tc.setFormat12Hour("HH:mm");
-        tc.setTextSize(26);
+        tc.setTextSize(20);
         tc.setTextColor(u.text);
         tc.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        tl.addView(tc);
+        top.addView(tc, u.lpm(-2, -2, 0, 0, 10, 0));
         TextClock dc = new TextClock(getContext());
-        dc.setFormat24Hour("EEEE, d MMMM");
-        dc.setFormat12Hour("EEEE, d MMMM");
+        dc.setFormat24Hour("EEEE, d MMM");
+        dc.setFormat12Hour("EEEE, d MMM");
         dc.setTextSize(11);
         dc.setTextColor(u.muted);
-        tl.addView(dc);
-        top.addView(tl, u.lp(0, -2, 1f));
-        top.addView(u.tv(batteryText(), 13, u.text, true));
+        top.addView(dc, u.lp(0, -2, 1f));
+        top.addView(u.tv(MODES[mode] + "   " + batteryText(), 12, u.muted, true));
         col.addView(top, u.lpm(-1, -2, 0, 0, 0, 0));
 
-        col.addView(new View(getContext()), u.lp(1, 0, 1f));
-
         if (list.isEmpty()) {
+            col.addView(new View(getContext()), u.lp(1, 0, 1f));
             col.addView(u.tv("Rak masih kosong", 24, u.text, true));
             col.addView(u.tv("Buka Pustaka untuk memilih game dari aplikasi yang terpasang.", 13, u.muted, false), u.lpm(-2, -2, 0, 4, 0, 14));
             TextView b = u.button("Buka Pustaka", true);
             b.setOnClickListener(v -> show(1));
-            col.addView(b, u.lpm(-2, -2, 0, 0, 0, 0));
+            col.addView(b);
             col.addView(new View(getContext()), u.lp(1, 0, 1f));
             setBackdrop(null);
             return col;
         }
+        if (mode == 1) return handheld(col, list);
 
-        // korsel
+        // ---- korsel (Jelajah dan Gamepad)
+        LinearLayout body = u.hbox();
+        LinearLayout left = u.vbox();
         final HorizontalScrollView hs = new HorizontalScrollView(getContext());
         hs.setHorizontalScrollBarEnabled(false);
         hs.setClipToPadding(false);
         final LinearLayout strip = u.hbox();
         strip.setGravity(Gravity.CENTER_VERTICAL);
-        strip.setPadding(u.dp(8), u.dp(18), u.dp(8), u.dp(18));
-        hs.addView(strip);
-        final TextView title = u.tv("", 28, u.text, true);
+        strip.setPadding(u.dp(6), 0, u.dp(6), 0);
+        hs.addView(strip, new FrameLayout.LayoutParams(-2, -1));
+        hs.setFillViewport(true);
+        final TextView title = u.tv("", 22, u.text, true);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        final TextView sub = u.tv("", 12, u.muted, false);
+        final TextView sub = u.tv("", 11, u.muted, false);
         final TextView favBtn = u.button("", false);
+        favBtn.setPadding(u.dp(14), u.dp(8), u.dp(14), u.dp(8));
         final View[] cards = new View[list.size()];
+        cardsRef = cards;
         final Runnable[] apply = new Runnable[1];
         apply[0] = () -> {
             GameInfo g = list.get(sel);
             title.setText(g.label);
+            title.setAlpha(0f);
+            title.setTranslationY(u.dp(8));
+            title.animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(new DecelerateInterpolator()).start();
             long lt = store.lastPlayed(g.pkg);
-            sub.setText((lt > 0 ? "Terakhir " + Fmt.ago(lt) : "Belum pernah dimainkan") + "  ·  dibuka " + store.launchCount(g.pkg) + "x");
-            favBtn.setText(host.favs().contains(g.pkg) ? "★ Favorit" : "☆ Favorit");
+            sub.setText((lt > 0 ? "Terakhir " + Fmt.ago(lt) : "Belum pernah dimainkan") + "  \u00B7  dibuka " + store.launchCount(g.pkg) + "x");
+            favBtn.setText(host.favs().contains(g.pkg) ? "\u2605" : "\u2606");
             for (int i = 0; i < cards.length; i++) {
                 boolean on = i == sel;
-                cards[i].animate().scaleX(on ? 1.14f : 0.92f).scaleY(on ? 1.14f : 0.92f).alpha(on ? 1f : 0.7f).setDuration(180).start();
+                cards[i].animate().scaleX(on ? 1.12f : 0.9f).scaleY(on ? 1.12f : 0.9f).alpha(on ? 1f : 0.65f)
+                        .translationY(on ? -u.dp(4) : 0f).setDuration(320).setInterpolator(new OvershootInterpolator(1.6f)).start();
                 cards[i].setBackground(cardBg(on));
             }
             setBackdrop(g);
+        };
+        selectHook = apply[0];
+        selectScroll = k -> {
+            if (k < 0 || k >= cards.length) return;
+            sel = k;
+            host.tick();
+            apply[0].run();
+            hs.smoothScrollTo(Math.max(0, cards[k].getLeft() - (hs.getWidth() - cards[k].getWidth()) / 2), 0);
         };
         for (int i = 0; i < list.size(); i++) {
             final int k = i;
@@ -243,35 +281,218 @@ final class HomeV2 extends FrameLayout {
             cd.addView(iv, new LayoutParams(-1, -1));
             cd.setOnClickListener(v -> {
                 if (sel == k) { host.launch(g); return; }
-                sel = k;
-                host.tick();
-                apply[0].run();
-                int target = cd.getLeft() - (hs.getWidth() - cd.getWidth()) / 2;
-                hs.smoothScrollTo(Math.max(0, target), 0);
+                selectScroll.accept(k);
             });
+            cd.setAlpha(0f);
+            cd.setTranslationX(u.dp(40));
             cards[i] = cd;
-            strip.addView(cd, u.lpm(u.dp(104), u.dp(140), 0, 0, 14, 0));
+            strip.addView(cd, u.lpm(u.dp(80), u.dp(108), 0, 0, 12, 0));
         }
-        col.addView(hs, u.lpm(-1, -2, 0, 0, 0, 0));
-        col.addView(title, u.lpm(-1, -2, 4, 0, 0, 0));
-        col.addView(sub, u.lpm(-2, -2, 4, 2, 0, 12));
-
-        LinearLayout btns = u.hbox();
-        TextView play = u.button("▶  Main", true);
-        play.setOnClickListener(v -> host.launch(list.get(sel)));
-        btns.addView(play, u.lpm(-2, -2, 0, 0, 10, 0));
-        favBtn.setOnClickListener(v -> {
-            host.toggleFav(list.get(sel).pkg);
-            apply[0].run();
-        });
-        btns.addView(favBtn);
-        col.addView(btns);
-        col.addView(new View(getContext()), u.lp(1, 0, 0.6f));
-        apply[0].run();
+        // kartu menyesuaikan tinggi layar yang tersedia
         hs.post(() -> {
-            if (sel < cards.length) hs.scrollTo(Math.max(0, cards[sel].getLeft() - (hs.getWidth() - cards[sel].getWidth()) / 2), 0);
+            int h = hs.getHeight();
+            if (h <= 0) return;
+            int ch = (int) (h / 1.22f);
+            int cw = (int) (ch * 0.74f);
+            for (int i = 0; i < cards.length; i++) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) cards[i].getLayoutParams();
+                lp.width = cw;
+                lp.height = ch;
+                cards[i].setLayoutParams(lp);
+                cards[i].setPivotX(cw / 2f);
+                cards[i].setPivotY(ch / 2f);
+                cards[i].animate().alpha(i == sel ? 1f : 0.65f).translationX(0f).setStartDelay(40L * i)
+                        .setDuration(380).setInterpolator(new DecelerateInterpolator()).start();
+            }
+            hs.scrollTo(Math.max(0, sel * (cw + u.dp(12)) - (hs.getWidth() - cw) / 2), 0);
         });
+        hs.getViewTreeObserver().addOnScrollChangedListener(() -> bgImg.setTranslationX(-hs.getScrollX() * 0.08f));
+        left.addView(hs, u.lp(-1, 0, 1f));
+
+        LinearLayout row = u.hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout tx = u.vbox();
+        tx.addView(title);
+        tx.addView(sub);
+        row.addView(tx, u.lp(0, -2, 1f));
+        favBtn.setOnClickListener(v -> { host.toggleFav(list.get(sel).pkg); apply[0].run(); });
+        TextView rnd = u.button("\u2684", false);
+        rnd.setPadding(u.dp(14), u.dp(8), u.dp(14), u.dp(8));
+        rnd.setOnClickListener(v -> host.random());
+        TextView play = u.button("\u25B6  Main", true);
+        play.setPadding(u.dp(20), u.dp(8), u.dp(20), u.dp(8));
+        play.setOnClickListener(v -> host.launch(list.get(sel)));
+        row.addView(rnd, u.lpm(-2, -2, 0, 0, 8, 0));
+        row.addView(favBtn, u.lpm(-2, -2, 0, 0, 8, 0));
+        row.addView(play);
+        left.addView(row, u.lpm(-1, -2, 4, 2, 0, 2));
+        if (mode == 2) {
+            left.addView(u.tv("\u25C0 \u25B6 pilih     A  main     X  menu     Y  acak", 10, u.muted, false), u.lpm(-2, -2, 6, 2, 0, 0));
+        }
+        body.addView(left, u.lp(0, -1, 1f));
+
+        if (mode == 0) {
+            LinearLayout side = u.vbox();
+            side.setPadding(u.dp(8), u.dp(2), 0, 0);
+            side.addView(infoCard(), u.lpm(-1, -2, 0, 0, 0, 8));
+            side.addView(dndCard(), u.lpm(-1, -2, 0, 0, 0, 0));
+            body.addView(side, u.lp(u.dp(168), -1, 0f));
+        }
+        col.addView(body, u.lp(-1, 0, 1f));
+        apply[0].run();
         return col;
+    }
+
+    private LinearLayout glassCard() {
+        LinearLayout c = u.vbox();
+        c.setPadding(u.dp(12), u.dp(10), u.dp(12), u.dp(10));
+        GradientDrawable g = u.rr(store.glass() ? ((u.panel & 0xFFFFFF) | 0x99000000) : u.panel, 14);
+        g.setStroke(u.dp(1), 0x26FFFFFF);
+        c.setBackground(g);
+        return c;
+    }
+
+    private View infoCard() {
+        LinearLayout c = glassCard();
+        c.addView(u.tv("PERANGKAT", 10, u.muted, true));
+        c.addView(u.tv("Baterai  " + batteryText(), 13, u.text, true), u.lpm(-2, -2, 0, 4, 0, 0));
+        try {
+            android.os.StatFs sf = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+            long free = sf.getAvailableBytes();
+            long tot = sf.getTotalBytes();
+            c.addView(u.tv("Kosong  " + String.format(java.util.Locale.US, "%.1f", free / 1073741824.0) + " GB", 12, u.text, false), u.lpm(-2, -2, 0, 2, 0, 6));
+            android.widget.ProgressBar pb = new android.widget.ProgressBar(getContext(), null, android.R.attr.progressBarStyleHorizontal);
+            pb.setMax(1000);
+            pb.setProgress((int) (1000L * (tot - free) / Math.max(1, tot)));
+            pb.getProgressDrawable().setColorFilter(u.accent, android.graphics.PorterDuff.Mode.SRC_IN);
+            c.addView(pb, u.lp(-1, u.dp(6), 0f));
+        } catch (Exception ignored) {
+        }
+        return c;
+    }
+
+    private View dndCard() {
+        final LinearLayout c = glassCard();
+        c.addView(u.tv("PINTASAN", 10, u.muted, true));
+        c.addView(u.toggle("Jangan ganggu", host.hasUsageDnd() ? null : "Izin belum aktif", host.dnd(), b -> host.setDnd(b)),
+                u.lpm(-1, -2, 0, 6, 0, 6));
+        TextView rb = u.button("\u2684  Acak game", false);
+        rb.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
+        rb.setOnClickListener(v -> host.random());
+        c.addView(rb, u.lp(-1, -2, 0f));
+        return c;
+    }
+
+    // ---- Handheld: judul besar, tombol Mulai, sampul melayang di kanan
+    private View handheld(LinearLayout col, final List<GameInfo> list) {
+        final GameInfo g = list.get(sel);
+        setBackdrop(g);
+        bgImg.animate().alpha(0.75f).setStartDelay(400).setDuration(500).start();
+        LinearLayout body = u.hbox();
+        body.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout tx = u.vbox();
+        tx.setGravity(Gravity.CENTER_VERTICAL);
+        tx.addView(u.tv("SEDANG DIPILIH", 10, u.accent, true));
+        TextView t = u.tv(g.label, 32, u.text, true);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        tx.addView(t, u.lpm(-2, -2, 0, 2, 0, 2));
+        long lt = store.lastPlayed(g.pkg);
+        tx.addView(u.tv((lt > 0 ? "Terakhir " + Fmt.ago(lt) : "Belum pernah dimainkan") + "  \u00B7  dibuka " + store.launchCount(g.pkg) + "x", 12, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 14));
+        LinearLayout br = u.hbox();
+        TextView go = u.button("\u25B6   MULAI", true);
+        go.setTextSize(16);
+        go.setPadding(u.dp(34), u.dp(12), u.dp(34), u.dp(12));
+        go.setOnClickListener(v -> host.launch(g));
+        br.addView(go, u.lpm(-2, -2, 0, 0, 10, 0));
+        TextView nx = u.button("Game lain \u203A", false);
+        nx.setOnClickListener(v -> { sel = (sel + 1) % list.size(); host.tick(); show(0); });
+        br.addView(nx);
+        tx.addView(br);
+        body.addView(tx, u.lp(0, -2, 1f));
+
+        final ImageView big = new ImageView(getContext());
+        big.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        big.setImageDrawable(host.cover(g));
+        final float rad = u.dp(22);
+        big.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View vw, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), rad);
+            }
+        });
+        big.setClipToOutline(true);
+        big.setElevation(u.dp(10));
+        body.addView(big, u.lpm(u.dp(150), u.dp(150), 10, 0, 16, 0));
+        android.animation.ObjectAnimator bob = android.animation.ObjectAnimator.ofFloat(big, "translationY", -u.dp(6), u.dp(6));
+        bob.setDuration(2400);
+        bob.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        bob.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        bob.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        bob.start();
+        big.setOnClickListener(v -> host.launch(g));
+        col.addView(body, u.lp(-1, 0, 1f));
+
+        // deretan mini
+        LinearLayout mini = u.hbox();
+        mini.setGravity(Gravity.CENTER_VERTICAL);
+        int n = Math.min(10, list.size());
+        for (int i = 0; i < n; i++) {
+            final int k = i;
+            ImageView iv = new ImageView(getContext());
+            iv.setImageDrawable(host.cover(list.get(i)));
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(cardBg(i == sel));
+            iv.setPadding(u.dp(2), u.dp(2), u.dp(2), u.dp(2));
+            iv.setAlpha(i == sel ? 1f : 0.6f);
+            iv.setOnClickListener(v -> { sel = k; host.tick(); show(0); });
+            mini.addView(iv, u.lpm(u.dp(40), u.dp(40), 0, 0, 8, 0));
+        }
+        HorizontalScrollView mh = new HorizontalScrollView(getContext());
+        mh.setHorizontalScrollBarEnabled(false);
+        mh.addView(mini);
+        col.addView(mh, u.lpm(-1, -2, 0, 0, 0, 2));
+        return col;
+    }
+
+    private Runnable selectHook;
+    private java.util.function.IntConsumer selectScroll;
+    private View[] cardsRef;
+
+    /** tombol arah dan gamepad dari Activity; true bila dipakai */
+    boolean key(int code) {
+        if (page != 0) return false;
+        List<GameInfo> list = ordered();
+        if (list.isEmpty()) return false;
+        int mode = store.screenMode();
+        if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (mode == 1) { sel = (sel + 1) % list.size(); host.tick(); show(0); }
+            else if (selectScroll != null) selectScroll.accept(Math.min(list.size() - 1, sel + 1));
+            return true;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
+            if (mode == 1) { sel = (sel - 1 + list.size()) % list.size(); host.tick(); show(0); }
+            else if (selectScroll != null) selectScroll.accept(Math.max(0, sel - 1));
+            return true;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_A || code == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                || code == android.view.KeyEvent.KEYCODE_ENTER) {
+            host.launch(list.get(Math.min(sel, list.size() - 1)));
+            return true;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_Y) { host.random(); return true; }
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_X) { host.quick(); return true; }
+        return false;
+    }
+
+    /** pilih game acak lalu tampilkan di beranda */
+    void focusRandom(GameInfo g) {
+        List<GameInfo> l = ordered();
+        int k = l.indexOf(g);
+        if (k < 0) return;
+        sel = k;
+        if (page != 0) { show(0); return; }
+        if (store.screenMode() == 1) show(0);
+        else if (selectScroll != null) selectScroll.accept(k);
     }
 
     private Drawable cardBg(boolean on) {

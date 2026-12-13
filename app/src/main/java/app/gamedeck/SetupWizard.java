@@ -147,11 +147,14 @@ final class SetupWizard extends FrameLayout {
                 body.addView(u.tv("• Tanpa root dan tanpa aplikasi tambahan\n• Semua pengaturan tersimpan di perangkat ini\n• Bisa diubah kapan saja di Pengaturan", 13, u.text, false));
                 break;
             case 1:
-                head("◉", "Izin (pilihan)", "Dua izin ini hanya dipakai untuk statistik dan mode jangan ganggu. Boleh dilewati.");
+                head("◉", "Izin (pilihan)", "Dipakai untuk statistik, jangan ganggu, dan panel saat bermain. Boleh dilewati.");
                 permRow("Akses penggunaan", "Untuk menampilkan waktu main di Statistik", usageOk(),
                         () -> getContext().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
                 permRow("Jangan ganggu", "Untuk membisukan notifikasi saat Fokus", dndOk(),
                         () -> getContext().startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));
+                permRow("Tampil di atas aplikasi", "Untuk panel melayang saat bermain", android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(getContext()),
+                        () -> getContext().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.parse("package:" + getContext().getPackageName()))));
                 break;
             case 2:
                 head("◐", "Efek kaca", "Panel dan bar semi-transparan seperti kaca buram.");

@@ -65,6 +65,22 @@ final class Ui {
         return p;
     }
 
+    /** umpan balik sentuh: mengecil sedikit lalu memantul kembali (tidak menelan klik) */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    <T extends View> T press(T v) {
+        v.setOnTouchListener((x, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) {
+                x.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start();
+            } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                x.animate().scaleX(1f).scaleY(1f).setDuration(280)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
+            }
+            return false;
+        });
+        return v;
+    }
+
     /** tombol bulat: utama (aksen) atau biasa (panel) */
     TextView button(String s, boolean primary) {
         TextView t = tv(s, 14, primary ? 0xFF05060A : text, true);
@@ -73,7 +89,7 @@ final class Ui {
         GradientDrawable g = rr(primary ? accent : panel, 22);
         if (!primary) g.setStroke(dp(1), 0x33FFFFFF);
         t.setBackground(g);
-        return t;
+        return press(t);
     }
 
     /** kartu pilihan: judul, deskripsi, tanda terpilih */
@@ -92,7 +108,7 @@ final class Ui {
         if (sub != null) tx.addView(tv(sub, 11, muted, false));
         row.addView(tx, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(tv(on ? "●" : "○", 16, on ? accent : muted, true));
-        return row;
+        return press(row);
     }
 
     /** baris saklar (hidup/mati) */
@@ -123,6 +139,6 @@ final class Ui {
             cb.accept(st[0]);
         });
         row.addView(sw);
-        return row;
+        return press(row);
     }
 }
