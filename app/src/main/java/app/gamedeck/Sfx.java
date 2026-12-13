@@ -37,7 +37,7 @@ public class Sfx {
     public void play(String name) {
         if (pool == null || !store.sound()) return;
         Integer id = ids.get(name);
-        if (id != null) pool.play(id, 0.6f, 0.6f, 1, 0, 1f);
+        if (id != null) pool.play(id, 0.45f, 0.45f, 1, 0, 1f);
     }
 
     public void release() {

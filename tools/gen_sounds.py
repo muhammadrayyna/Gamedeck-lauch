@@ -10,10 +10,18 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "asset
 os.makedirs(OUT, exist_ok=True)
 
 
-def tone(freq, dur, decay=18.0, harm=(1.0, 0.3, 0.1)):
+def tone(freq, dur, decay=18.0, harm=(1.0,), glide=0.0, atk=0.008):
+    """nada sinus lembut: serangan halus 8 ms, peluruhan eksponensial, opsional meluncur turun"""
     t = np.arange(int(SR * dur)) / SR
-    y = sum(a * np.sin(2 * np.pi * freq * (i + 1) * t) for i, a in enumerate(harm))
-    return y * np.exp(-decay * t) * np.minimum(1, t * 600)
+    f = freq * (1 + glide * np.exp(-t * 40))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    y = sum(a * np.sin(ph * (i + 1)) for i, a in enumerate(harm))
+    return y * np.exp(-decay * t) * np.minimum(1, t / atk) * np.minimum(1, (dur - t) / 0.02)
+
+
+def smooth(y, n=24):
+    k = np.ones(n) / n  # pelembut sederhana (low-pass) supaya tidak tajam
+    return np.convolve(y, k, mode="same")
 
 
 def save(name, y, gain=0.6):
@@ -26,27 +34,24 @@ def save(name, y, gain=0.6):
     print("ok", name)
 
 
-# tick: klik lembut saat berpindah pilihan
-t1 = tone(1760, 0.07, 55, (1, 0.25, 0))
-t2 = 0.4 * tone(2640, 0.05, 70, (1, 0, 0))
-t1[:len(t2)] += t2
-save("tick", t1, 0.45)
+# tick: gelembung kecil yang lembut
+save("tick", smooth(tone(880, 0.09, 38, (1, 0.12), glide=0.25)), 0.35)
 
-# ok: dua nada naik saat game dibuka
-a = tone(660, 0.25, 9)
-b = tone(990, 0.35, 7)
-y = np.zeros(int(SR * 0.6))
+# ok: dua nada turun-naik pelan, seperti lonceng halus
+a = tone(523.25, 0.4, 9, (1, 0.15))
+b = tone(784.0, 0.5, 7, (1, 0.15))
+y = np.zeros(int(SR * 0.7))
 y[:len(a)] += a
-y[int(SR * 0.09):int(SR * 0.09) + len(b)] += b
-save("ok", y, 0.6)
+y[int(SR * 0.10):int(SR * 0.10) + len(b)] += b
+save("ok", smooth(y, 12), 0.42)
 
-# boot: arpeggio berkilau saat gamedeckV dibuka
-seq = [523.25, 659.25, 783.99, 1046.5]
-y = np.zeros(int(SR * 1.6))
+# boot: arpeggio lembut dengan pad rendah
+seq = [392.0, 523.25, 659.25, 784.0]
+y = np.zeros(int(SR * 1.8))
 for i, f in enumerate(seq):
-    n = tone(f, 1.0, 3.2, (1, 0.35, 0.12))
-    o = int(SR * 0.12 * i)
-    y[o:o + len(n)] += n * (0.6 + 0.15 * i)
-pad = tone(261.63, 1.5, 2.2, (1, 0.5, 0.25)) * 0.35
+    n = tone(f, 1.2, 3.0, (1, 0.18), atk=0.03)
+    o = int(SR * 0.14 * i)
+    y[o:o + len(n)] += n * (0.6 + 0.12 * i)
+pad = tone(196.0, 1.7, 1.8, (1, 0.3), atk=0.12) * 0.3
 y[:len(pad)] += pad
-save("boot", y, 0.55)
+save("boot", smooth(y, 10), 0.4)

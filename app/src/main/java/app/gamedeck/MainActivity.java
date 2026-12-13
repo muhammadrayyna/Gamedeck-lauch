@@ -8,6 +8,10 @@ import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
+import java.util.Locale;
+import android.widget.ProgressBar;
+import android.os.BatteryManager;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -273,7 +277,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 data = r;
                 if (tab == 0) refreshShelf();
-                else if (tab == 1 || tab == 2) showTab(tab);
+                else if (tab == 1 || tab == 2 || tab == 4) showTab(tab);
             });
         }).start();
     }
@@ -749,7 +753,7 @@ public class MainActivity extends Activity {
         navBar = hbox();
         navBar.setBackgroundColor(panel);
         navBar.setPadding(dp(8), dp(5), dp(8), dp(5));
-        String[] names = {"\u25A3  Rak", "\u25B2  Statistik", "\u25CE  Fokus", "\u2726  Kustom"};
+        String[] names = {"\u25A3  Rak", "\u25B2  Statistik", "\u25CE  Fokus", "\u2726  Kustom", "\u25C8  Jelajah"};
         for (int i = 0; i < names.length; i++) {
             final int idx = i;
             TextView t = tv(names[i], 13, muted, true);
@@ -1102,6 +1106,7 @@ public class MainActivity extends Activity {
         if (t == 0) v = buildShelf();
         else if (t == 1) v = buildStats();
         else if (t == 2) v = buildFocus();
+        else if (t == 4) v = buildExplore();
         else v = buildCustom();
         content.addView(v, new FrameLayout.LayoutParams(MP, MP));
         if (!first && t != old) {
@@ -3461,6 +3466,182 @@ public class MainActivity extends Activity {
         });
         s7.addView(hb, lp(WC, WC));
         custSection(col, contents, chevs, "⌂", "Layar utama", "Jadikan Y4X launcher", s7);
+        return sv;
+    }
+
+    // ------------------------------------------------------------ tab Jelajah (beranda berkartu)
+
+    private LinearLayout xcard() {
+        LinearLayout c = vbox();
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        int fill = store.glass() ? ((panel & 0xFFFFFF) | 0x99000000) : panel;
+        GradientDrawable g = rr(fill, 16);
+        g.setStroke(dp(1), store.glass() ? 0x33FFFFFF : 0x26FFFFFF);
+        c.setBackground(g);
+        return c;
+    }
+
+    private void xin(View v, int order) {
+        v.setAlpha(0f);
+        v.setTranslationY(dp(14));
+        v.animate().alpha(1f).translationY(0f).setStartDelay(60L * order).setDuration(320)
+                .setInterpolator(new DecelerateInterpolator()).start();
+    }
+
+    private View shortcut(String glyph, String name, Runnable r) {
+        LinearLayout b = vbox();
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(6), dp(10), dp(6), dp(10));
+        b.setBackground(rr((accent & 0xFFFFFF) | 0x1F000000, 12));
+        b.addView(tv(glyph, 20, accent, true));
+        TextView n = tv(name, 11, text, true);
+        n.setGravity(Gravity.CENTER);
+        b.addView(n);
+        b.setOnClickListener(v -> {
+            sfx.play("tick");
+            r.run();
+        });
+        return press(b);
+    }
+
+    private View buildExplore() {
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout col = vbox();
+        col.setPadding(dp(16), dp(14), dp(16), dp(24));
+        sv.addView(col);
+        col.addView(heading("Jelajah"), lpm(MP, WC, 0, 0, 0, 12));
+        int order = 0;
+
+        // terakhir dimainkan
+        GameInfo last = null;
+        long lt = 0;
+        for (GameInfo g : data.games) {
+            long t = store.lastPlayed(g.pkg);
+            if (t > lt) {
+                lt = t;
+                last = g;
+            }
+        }
+        final GameInfo lg = last;
+        LinearLayout hero = xcard();
+        hero.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout hr = hbox();
+        hr.setGravity(Gravity.CENTER_VERTICAL);
+        if (lg != null) {
+            hr.addView(iconView(lg, dp(72)), lpm(dp(72), dp(72), 0, 0, 14, 0));
+            LinearLayout tx = vbox();
+            tx.addView(label("Lanjut bermain"));
+            TextView nm = tv(lg.label, 20, text, true);
+            nm.setTypeface(fTitle());
+            nm.setSingleLine(true);
+            nm.setEllipsize(TextUtils.TruncateAt.END);
+            tx.addView(nm);
+            tx.addView(tv("Terakhir " + Fmt.ago(lt) + "  \u00B7  dibuka " + store.launchCount(lg.pkg) + "x", 12, muted, false));
+            hr.addView(tx, lp(0, WC, 1f));
+            TextView go = pill("Main", true);
+            go.setOnClickListener(v -> launch(lg));
+            hr.addView(go);
+        } else {
+            LinearLayout tx = vbox();
+            tx.addView(label("Lanjut bermain"));
+            tx.addView(tv(data.games.isEmpty() ? "Rak masih kosong. Tambahkan game dari tab Rak." : "Belum ada game yang dimainkan dari sini.", 14, text, true));
+            hr.addView(tx, lp(0, WC, 1f));
+            TextView go = pill("Buka Rak", true);
+            go.setOnClickListener(v -> showTab(0));
+            hr.addView(go);
+        }
+        hero.addView(hr);
+        col.addView(hero, lpm(MP, WC, 0, 0, 0, 12));
+        xin(hero, order++);
+
+        // jam + perangkat
+        LinearLayout two = hbox();
+        LinearLayout clk = xcard();
+        clk.addView(label("Waktu"));
+        android.widget.TextClock tc = new android.widget.TextClock(this);
+        tc.setFormat24Hour("HH:mm");
+        tc.setFormat12Hour("HH:mm");
+        tc.setTextSize(34 * scale());
+        tc.setTextColor(text);
+        tc.setTypeface(fTitle());
+        clk.addView(tc);
+        android.widget.TextClock dc = new android.widget.TextClock(this);
+        dc.setFormat24Hour("EEEE, d MMM");
+        dc.setFormat12Hour("EEEE, d MMM");
+        dc.setTextSize(12 * scale());
+        dc.setTextColor(muted);
+        clk.addView(dc);
+        two.addView(clk, lpm(0, MP, 0, 0, 6, 0));
+        ((LinearLayout.LayoutParams) clk.getLayoutParams()).weight = 1f;
+
+        LinearLayout dev = xcard();
+        dev.addView(label("Perangkat"));
+        Intent bi = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        int pct = -1;
+        boolean chg = false;
+        if (bi != null) {
+            int lv = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int sc = bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            if (lv >= 0 && sc > 0) pct = lv * 100 / sc;
+            int st = bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            chg = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+        }
+        dev.addView(tv("Baterai  " + (pct < 0 ? "-" : pct + "%") + (chg ? "  \u26A1" : ""), 15, text, true), lpm(WC, WC, 0, 6, 0, 0));
+        try {
+            android.os.StatFs sf = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+            long free = sf.getAvailableBytes();
+            long tot = sf.getTotalBytes();
+            dev.addView(tv("Ruang kosong  " + String.format(Locale.US, "%.1f", free / 1073741824.0) + " GB", 13, text, false), lpm(WC, WC, 0, 4, 0, 6));
+            ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            pb.setMax(1000);
+            pb.setProgress((int) (1000L * (tot - free) / Math.max(1, tot)));
+            pb.getProgressDrawable().setColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN);
+            dev.addView(pb, lp(MP, dp(8)));
+        } catch (Exception ignored) {
+        }
+        two.addView(dev, lpm(0, MP, 6, 0, 0, 0));
+        ((LinearLayout.LayoutParams) dev.getLayoutParams()).weight = 1f;
+        col.addView(two, lpm(MP, WC, 0, 0, 0, 12));
+        xin(two, order++);
+
+        // koleksi
+        LinearLayout kol = xcard();
+        kol.addView(label("Koleksi"));
+        long tl = 0;
+        for (GameInfo g : data.games) tl += store.launchCount(g.pkg);
+        kol.addView(tv(data.games.size() + " game di rak  \u00B7  " + tl + "x dibuka", 14, text, true), lpm(WC, WC, 0, 6, 0, 8));
+        List<GameInfo> rec = new ArrayList<>(data.games);
+        java.util.Collections.sort(rec, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+        LinearLayout strip = hbox();
+        int n = Math.min(8, rec.size());
+        for (int i = 0; i < n; i++) {
+            final GameInfo g = rec.get(i);
+            View c = vCard(g, dp(64), dp(90));
+            c.setOnClickListener(v -> launch(g));
+            strip.addView(c, lpm(dp(64), dp(90), 0, 0, 10, 0));
+        }
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(strip);
+        if (n > 0) kol.addView(hs);
+        col.addView(kol, lpm(MP, WC, 0, 0, 0, 12));
+        xin(kol, order++);
+
+        // pintasan
+        LinearLayout sc = xcard();
+        sc.addView(label("Pintasan"));
+        LinearLayout sr = hbox();
+        sr.addView(shortcut("\u25A3", "Rak", () -> showTab(0)), lpm(0, WC, 0, 8, 6, 0));
+        sr.addView(shortcut("\u25B2", "Statistik", () -> showTab(1)), lpm(0, WC, 0, 8, 6, 0));
+        sr.addView(shortcut("\u25CE", "Fokus", () -> showTab(2)), lpm(0, WC, 0, 8, 6, 0));
+        sr.addView(shortcut("\u2726", "Kustom", () -> showTab(3)), lpm(0, WC, 0, 8, 6, 0));
+        sr.addView(shortcut("\u2630", "Menu cepat", this::showQuickMenu), lpm(0, WC, 0, 8, 6, 0));
+        sr.addView(shortcut("\u2699", "Pengaturan", this::showSettings), lpm(0, WC, 0, 8, 0, 0));
+        for (int i = 0; i < sr.getChildCount(); i++) ((LinearLayout.LayoutParams) sr.getChildAt(i).getLayoutParams()).weight = 1f;
+        sc.addView(sr);
+        col.addView(sc, lpm(MP, WC, 0, 0, 0, 0));
+        xin(sc, order++);
         return sv;
     }
 

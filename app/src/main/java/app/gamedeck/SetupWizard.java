@@ -74,7 +74,7 @@ final class SetupWizard extends FrameLayout {
     private void go(int s) {
         if (s < 0 || s >= STEPS) return;
         step = s;
-        if (store.sound()) sfx.play("ok");
+        sfx.play(s == STEPS - 1 ? "ok" : "tick");
         render();
     }
 
