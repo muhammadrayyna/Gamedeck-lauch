@@ -86,6 +86,8 @@ public class MainActivity extends Activity {
     private static final int REQ_COVER = 2001;
     private static final int REQ_WALL = 2002;
     private static final int REQ_BANNER = 2003;
+    private static final int REQ_BANNER_G = 2005;
+    private static final int REQ_CHAR = 2006;
     private static final int MP = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WC = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int[] ACCENTS = {
@@ -228,15 +230,6 @@ public class MainActivity extends Activity {
         toast("Acak: " + g.label);
     }
 
-    private void startPanel() {
-        try {
-            if (store.panelOn() && Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(this)) {
-                startService(new Intent(this, PanelService.class));
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
     private void showWizard() {
         SetupWizard w = new SetupWizard(this, newUi(), store, sfx, () -> rebuildTheme());
         outer.addView(w, new FrameLayout.LayoutParams(MP, MP));
@@ -247,6 +240,7 @@ public class MainActivity extends Activity {
             public void restartWizard() { store.setSetupDone(false); showWizard(); }
             public void changed() { if (v2 != null) v2.reload(); }
             public void rebuild() { rebuildTheme(); }
+            public void openStudio() { if (v2 != null) v2.show(4); }
             public void designChanged() { rebuildTheme(); }
         });
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
@@ -275,7 +269,6 @@ public class MainActivity extends Activity {
         super.onResume();
         if (fxWeb != null) fxWeb.onResume();
         launching = false;
-        stopService(new Intent(this, PanelService.class));
         clearLaunchLayer();
         endFocus();
         loadData();
@@ -845,8 +838,17 @@ public class MainActivity extends Activity {
                 public List<GameInfo> games() { return data.games; }
                 public List<GameInfo> others() { return data.others; }
                 public Drawable cover(GameInfo g) { return MainActivity.this.cover(g); }
+                public Drawable banner(GameInfo g) {
+                    Bitmap b = MainActivity.this.banner(g.pkg);
+                    return b == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), b);
+                }
                 public void launch(GameInfo g) { MainActivity.this.launch(g); }
-                public View page(int t) { return t == 1 ? buildStats() : t == 2 ? buildFocus() : buildCustom(); }
+                public void gameMenu(GameInfo g) {
+                    favCache = store.getSet("favs");
+                    MainActivity.this.gameMenu(g);
+                }
+                public View page(int t) { return t == 1 ? buildStats() : buildFocus(); }
+                public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
                 public void quick() { showQuickMenu(); }
                 public Set<String> favs() { return store.getSet("favs"); }
@@ -862,8 +864,27 @@ public class MainActivity extends Activity {
                     }
                     nm().setInterruptionFilter(on ? NotificationManager.INTERRUPTION_FILTER_NONE : NotificationManager.INTERRUPTION_FILTER_ALL);
                 }
-                public boolean hasUsageDnd() { return policyOk(); }
-                public void changed() { if (v2 != null) v2.reload(); }
+                public boolean policyOk() { return MainActivity.this.policyOk(); }
+                public void pick(int kind) { pickImage(kind); }
+                public void removeImage(int kind) { removeImg(kind); }
+                public void rebuild() { rebuildTheme(); }
+                public String[] themeNames() { return THEME_NAMES; }
+                public int[] themeColors() {
+                    int[] c = new int[THEMES.length];
+                    for (int i = 0; i < c.length; i++) c[i] = THEMES[i][0];
+                    return c;
+                }
+                public int themeIndex() { return Math.max(0, Math.min(THEMES.length - 1, store.theme())); }
+                public void setTheme(int i) {
+                    store.setTheme(i);
+                    store.setAccent(THEMES[i][0]);
+                    rebuildTheme();
+                }
+                public int[] accents() { return ACCENTS; }
+                public void setAccent(int c) {
+                    store.setAccent(c);
+                    rebuildTheme();
+                }
             });
             outer.addView(v2, new FrameLayout.LayoutParams(MP, MP));
         }
@@ -887,10 +908,7 @@ public class MainActivity extends Activity {
             insR = r;
             insB = b;
             root.setPadding(l, t, r, b);
-            if (v2 != null) {
-                int m = store.ledMode() == 6 ? 0 : dp((int) Math.min(26, store.ledInset() + store.ledRadius() * 0.6f));
-                v2.setPadding(l + m, t + m, r + m, b + m);
-            }
+            if (v2 != null) v2.setInsets(l, t, r, b);
             if (frameView != null) {
                 int[] li = ledInsets();
                 frameView.setInsets(li[0], li[1], li[2], li[3]);
@@ -2587,7 +2605,6 @@ public class MainActivity extends Activity {
         store.recordLaunch(g.pkg);
         final Runnable go = () -> {
             try {
-                startPanel();
                 startActivity(i);
                 overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
             } catch (Exception e) {
@@ -2795,6 +2812,7 @@ public class MainActivity extends Activity {
                         bannerFile(g.pkg).delete();
                         bannerCache.remove(g.pkg);
                         updateBackdrop(true);
+                        if (v2 != null) v2.reload();
                     } else if (s.equals("Atur kategori")) {
                         categoryDialog(g);
                     } else if (s.equals("Keluarkan dari rak")) {
@@ -2911,6 +2929,10 @@ public class MainActivity extends Activity {
             saveBanner(pendingBannerPkg, d.getData());
         } else if (requestCode == REQ_WALL && resultCode == RESULT_OK && d != null && d.getData() != null) {
             saveWall(d.getData());
+        } else if (requestCode == REQ_BANNER_G && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            saveGlobalImage(d.getData(), "banner_g.jpg", 1600, false);
+        } else if (requestCode == REQ_CHAR && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            saveGlobalImage(d.getData(), "char.png", 700, true);
         }
     }
 
@@ -2947,6 +2969,7 @@ public class MainActivity extends Activity {
             out.close();
             bannerCache.remove(pkg);
             if (psCurrent != null && psCurrent.pkg.equals(pkg)) updateBackdrop(true);
+            if (v2 != null) v2.reload();
             toast("Banner disimpan.");
         } catch (Exception e) {
             toast("Gambar tidak bisa dibaca.");
@@ -2982,6 +3005,7 @@ public class MainActivity extends Activity {
             crop.compress(Bitmap.CompressFormat.JPEG, 90, out);
             out.close();
             store.setWall("custom");
+            store.puti("v2wall", 3);
             rebuildTheme();
             toast("Wallpaper diganti.");
         } catch (Exception e) {
@@ -3717,6 +3741,68 @@ public class MainActivity extends Activity {
         col.addView(sc, lpm(MP, WC, 0, 0, 0, 0));
         xin(sc, order++);
         return sv;
+    }
+
+    private void pickImage(int kind) {
+        if (kind == 0) {
+            pickWallPhoto();
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("image/*");
+        startActivityForResult(i, kind == 1 ? REQ_BANNER_G : REQ_CHAR);
+    }
+
+    private void removeImg(int kind) {
+        if (kind == 0) {
+            new File(getFilesDir(), "wall.jpg").delete();
+            store.setWall("none");
+            store.puti("v2wall", 0);
+        } else if (kind == 1) {
+            new File(getFilesDir(), "banner_g.jpg").delete();
+            store.puti("bnMode", 1);
+        } else {
+            new File(getFilesDir(), "char.png").delete();
+        }
+    }
+
+    /** simpan gambar pilihan (banner atau karakter) dengan ukuran dibatasi */
+    private void saveGlobalImage(Uri uri, String name, int max, boolean png) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            InputStream in = getContentResolver().openInputStream(uri);
+            BitmapFactory.decodeStream(in, null, o);
+            if (in != null) in.close();
+            int sm = 1;
+            while (o.outWidth / sm > max * 2 || o.outHeight / sm > max * 2) sm *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sm;
+            in = getContentResolver().openInputStream(uri);
+            Bitmap b = BitmapFactory.decodeStream(in, null, o2);
+            if (in != null) in.close();
+            if (b == null) throw new IOException("decode");
+            int big = Math.max(b.getWidth(), b.getHeight());
+            if (big > max) {
+                float k = (float) max / big;
+                b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+            }
+            FileOutputStream out = new FileOutputStream(new File(getFilesDir(), name));
+            if (png) b.compress(Bitmap.CompressFormat.PNG, 100, out);
+            else b.compress(Bitmap.CompressFormat.JPEG, 88, out);
+            out.close();
+            if (png) {
+                store.puti("charKind", 4);
+                store.puts("charName", "Teman");
+            } else {
+                store.puti("bnMode", 2);
+            }
+            if (v2 != null) v2.look();
+            toast(png ? "Karakter disimpan." : "Banner disimpan.");
+        } catch (Exception e) {
+            toast("Gambar tidak bisa dibaca.");
+        }
     }
 
     private void pickWallPhoto() {

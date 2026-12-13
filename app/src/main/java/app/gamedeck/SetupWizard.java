@@ -147,14 +147,11 @@ final class SetupWizard extends FrameLayout {
                 body.addView(u.tv("• Tanpa root dan tanpa aplikasi tambahan\n• Semua pengaturan tersimpan di perangkat ini\n• Bisa diubah kapan saja di Pengaturan", 13, u.text, false));
                 break;
             case 1:
-                head("◉", "Izin (pilihan)", "Dipakai untuk statistik, jangan ganggu, dan panel saat bermain. Boleh dilewati.");
+                head("◉", "Izin (pilihan)", "Dipakai untuk statistik dan mode jangan ganggu. Boleh dilewati.");
                 permRow("Akses penggunaan", "Untuk menampilkan waktu main di Statistik", usageOk(),
                         () -> getContext().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
                 permRow("Jangan ganggu", "Untuk membisukan notifikasi saat Fokus", dndOk(),
                         () -> getContext().startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));
-                permRow("Tampil di atas aplikasi", "Untuk panel melayang saat bermain", android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(getContext()),
-                        () -> getContext().startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                android.net.Uri.parse("package:" + getContext().getPackageName()))));
                 break;
             case 2:
                 head("◐", "Efek kaca", "Panel dan bar semi-transparan seperti kaca buram.");
@@ -166,10 +163,9 @@ final class SetupWizard extends FrameLayout {
                 body.addView(u.tv("Kamu bisa menghapus semuanya dengan membersihkan data aplikasi dari Pengaturan sistem.", 12, u.muted, false));
                 break;
             case 4:
-                head("▥", "Panel saat bermain", "Pilih gaya menu cepat yang nanti muncul di dalam game.");
-                String[] pn = {"Samping", "Mengambang", "Bawah"};
-                String[] ps = {"Menempel di tepi kiri", "Gelembung kecil yang bisa digeser", "Bar di bawah layar"};
-                for (int i = 0; i < 3; i++) body.addView(panelRow(i, pn[i], ps[i]));
+                head("\u263A", "Pilih karakter", "Pendamping kecil di beranda. Bisa diganti atau dimatikan di Studio.");
+                String[] cn = {"Nova (robot)", "Kiko (kucing)", "Bolt (kotak)", "Pudding (agar-agar)"};
+                for (int i = 0; i < 4; i++) body.addView(charRow(i, cn[i]));
                 break;
             case 5:
                 head("▭", "Mode layar", "Pilih tata letak utama. Bisa diganti lagi lewat menu.");
@@ -178,7 +174,7 @@ final class SetupWizard extends FrameLayout {
                 for (int i = 0; i < 3; i++) body.addView(modeRow(i, mn[i], ms[i]));
                 break;
             default:
-                head("✓", "Siap dipakai", "Pengaturanmu tersimpan. Menu cepat dan Pengaturan ada di tab Kustom.");
+                head("✓", "Siap dipakai", "Pengaturanmu tersimpan. Semua tampilan bisa diubah di menu Studio.");
                 break;
         }
     }
@@ -191,9 +187,9 @@ final class SetupWizard extends FrameLayout {
         return r;
     }
 
-    private View panelRow(final int i, String t, String s) {
-        LinearLayout r = u.choice("▥", t, s, store.panelStyle() == i);
-        r.setOnClickListener(v -> { store.setPanelStyle(i); render(); });
+    private View charRow(final int i, String t) {
+        LinearLayout r = u.choice("\u263A", t, null, store.geti("charKind", 0) == i);
+        r.setOnClickListener(v -> { store.puti("charKind", i); store.puts("charName", new String[]{"Nova", "Kiko", "Bolt", "Pudding"}[i]); render(); });
         r.setLayoutParams(u.lpm(-1, -2, 0, 0, 0, 10));
         return r;
     }

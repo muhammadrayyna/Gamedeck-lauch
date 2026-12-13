@@ -287,4 +287,12 @@ public class Store {
     // desain antarmuka: 0 Tema v1 (lama), 1 desain baru (v2)
     public int design() { return p.getInt("design", 1); }
     public void setDesign(int v) { p.edit().putInt("design", v).apply(); }
+
+    // ---- akses umum untuk pengaturan desain baru
+    public int geti(String k, int d) { return p.getInt(k, d); }
+    public void puti(String k, int v) { p.edit().putInt(k, v).apply(); }
+    public boolean getb(String k, boolean d) { return p.getBoolean(k, d); }
+    public void putb(String k, boolean v) { p.edit().putBoolean(k, v).apply(); }
+    public String gets(String k, String d) { return p.getString(k, d); }
+    public void puts(String k, String v) { p.edit().putString(k, v).apply(); }
 }

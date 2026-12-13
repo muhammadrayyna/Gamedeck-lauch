@@ -23,7 +23,7 @@ final class QuickMenu extends FrameLayout {
         card.setBackground(u.rr((u.panel & 0xFFFFFF) | 0xF2000000, 18));
         card.setClickable(true);
         card.addView(u.tv("Menu cepat", 16, u.text, true), u.lpm(-2, -2, 2, 0, 0, 10));
-        card.addView(u.toggle("Panel saat bermain", null, store.panelOn(), b -> store.setPanelOn(b)), u.lpm(-1, -2, 0, 0, 0, 8));
+        card.addView(u.toggle("Karakter pendamping", null, store.getb("charOn", true), b -> { store.putb("charOn", b); host.changed(); }), u.lpm(-1, -2, 0, 0, 0, 8));
         card.addView(u.toggle("Efek suara", null, store.sound(), b -> {
             store.setSound(b);
             if (b) sfx.play("ok");

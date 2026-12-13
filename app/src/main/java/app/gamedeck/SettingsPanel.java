@@ -16,10 +16,11 @@ final class SettingsPanel extends FrameLayout {
         void changed();
         void designChanged();
         void rebuild();
+        void openStudio();
     }
 
-    private static final String[] CATS = {"Umum", "Tampilan", "Panel game", "Tentang"};
-    private static final String[] ICONS = {"⚙", "◐", "▥", "ⓘ"};
+    private static final String[] CATS = {"Umum", "Tampilan", "Tentang"};
+    private static final String[] ICONS = {"⚙", "◐", "ⓘ"};
     private final Ui u;
     private final Store store;
     private final Sfx sfx;
@@ -81,7 +82,6 @@ final class SettingsPanel extends FrameLayout {
         switch (cat) {
             case 0: general(); break;
             case 1: look(); break;
-            case 2: panel(); break;
             default: about(); break;
         }
     }
@@ -99,7 +99,7 @@ final class SettingsPanel extends FrameLayout {
             r.setOnClickListener(v -> { store.setScreenMode(k); host.changed(); render(); });
             add(r);
         }
-        pane.addView(u.tv("Jelajah: korsel + kartu info. Handheld: judul besar dan tombol Mulai. Gamepad: korsel penuh dengan petunjuk tombol. Berlaku di desain baru (v2).", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 14));
+        pane.addView(u.tv("Jelajah: korsel dan kartu info. Handheld: judul besar dan tombol Mulai. Gamepad: korsel penuh dengan petunjuk tombol.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 14));
         sect("Suara");
         add(u.toggle("Efek suara menu", "Bunyi saat menekan tombol", store.sound(), b -> {
             store.setSound(b);
@@ -123,33 +123,14 @@ final class SettingsPanel extends FrameLayout {
             });
             add(r);
         }
+        TextView st = u.button("Buka Studio kustom  \u203A", true);
+        st.setOnClickListener(v -> { dismiss(); host.openStudio(); });
+        add(st);
+        pane.addView(u.tv("Latar, banner, ikon menu, bentuk kartu, dan karakter diatur di Studio.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 10));
         sect("Efek");
         add(u.toggle("Efek kaca", "Panel semi-transparan", store.glass(), b -> { store.setGlass(b); host.rebuild(); }));
         add(u.toggle("Partikel latar", "Titik cahaya halus di latar", store.particles(), b -> { store.setParticles(b); host.rebuild(); }));
         pane.addView(u.tv("Tema, warna, font, dan latar lengkap ada di tab Kustom.", 11, u.muted, false), u.lpm(-2, -2, 2, 4, 0, 0));
-    }
-
-    private void panel() {
-        sect("Panel saat bermain");
-        add(u.toggle("Aktifkan panel", "Menu cepat di dalam game", store.panelOn(), b -> store.setPanelOn(b)));
-        boolean ov = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(getContext());
-        TextView perm = u.button(ov ? "Izin tampil di atas aplikasi: aktif \u2713" : "Beri izin tampil di atas aplikasi", !ov);
-        if (!ov) perm.setOnClickListener(v -> {
-            try {
-                getContext().startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        android.net.Uri.parse("package:" + getContext().getPackageName())));
-            } catch (Exception ignored) { }
-        });
-        add(perm);
-        sect("Gaya");
-        String[] pn = {"Samping", "Mengambang", "Bawah"};
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            LinearLayout r = u.choice("▥", pn[i], null, store.panelStyle() == i);
-            r.setOnClickListener(v -> { store.setPanelStyle(k); render(); });
-            add(r);
-        }
-        pane.addView(u.tv("Panel muncul saat game dibuka dari Y4X: waktu main, baterai, tombol kembali, dan jangan ganggu. Hilang saat kamu kembali ke Y4X. Perlu izin tampil di atas aplikasi; tanpa root.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 0));
     }
 
     private void about() {

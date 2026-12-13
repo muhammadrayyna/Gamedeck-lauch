@@ -141,4 +141,92 @@ final class Ui {
         row.addView(sw);
         return press(row);
     }
+
+    // ---------------------------------------------------------- kontrol kompak untuk Studio
+
+    /** judul bagian kecil */
+    TextView sec(String s) {
+        TextView t = tv(s.toUpperCase(), 10, muted, true);
+        t.setLetterSpacing(0.08f);
+        t.setPadding(dp(2), dp(10), 0, dp(5));
+        return t;
+    }
+
+    /** deretan chip pilihan tunggal */
+    android.widget.HorizontalScrollView chips(final String[] labels, int sel, final java.util.function.IntConsumer cb) {
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(c);
+        hs.setHorizontalScrollBarEnabled(false);
+        final LinearLayout row = hbox();
+        hs.addView(row);
+        final int[] cur = {sel};
+        final Runnable paint = () -> {
+            for (int i = 0; i < row.getChildCount(); i++) {
+                TextView t = (TextView) row.getChildAt(i);
+                boolean on = i == cur[0];
+                t.setTextColor(on ? 0xFF05060A : text);
+                GradientDrawable g = rr(on ? accent : panel, 16);
+                if (!on) g.setStroke(dp(1), 0x26FFFFFF);
+                t.setBackground(g);
+            }
+        };
+        for (int i = 0; i < labels.length; i++) {
+            final int k = i;
+            TextView t = tv(labels[i], 12, text, true);
+            t.setPadding(dp(14), dp(7), dp(14), dp(7));
+            t.setOnClickListener(v -> {
+                cur[0] = k;
+                paint.run();
+                cb.accept(k);
+            });
+            press(t);
+            row.addView(t, lpm(-2, -2, 0, 0, 8, 0));
+        }
+        paint.run();
+        return hs;
+    }
+
+    /** penggeser dengan label dan nilai */
+    LinearLayout slider(String label, final int min, int max, int val, final String unit, final java.util.function.IntConsumer cb) {
+        LinearLayout box = vbox();
+        LinearLayout top = hbox();
+        top.addView(tv(label, 12, text, true), lp(0, -2, 1f));
+        final TextView vt = tv(val + unit, 12, muted, true);
+        top.addView(vt);
+        box.addView(top);
+        android.widget.SeekBar sb = new android.widget.SeekBar(c);
+        sb.setMax(max - min);
+        sb.setProgress(val - min);
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean user) {
+                vt.setText((p + min) + unit);
+                if (user) cb.accept(p + min);
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar s) { }
+            public void onStopTrackingTouch(android.widget.SeekBar s) { }
+        });
+        box.addView(sb, lpm(-1, -2, 0, 0, 0, 0));
+        return box;
+    }
+
+    /** bulatan warna */
+    android.widget.HorizontalScrollView swatches(final int[] cols, int selColor, final java.util.function.IntConsumer cb) {
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(c);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = hbox();
+        hs.addView(row);
+        for (final int col : cols) {
+            View v = new View(c);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(col);
+            if (col == selColor) g.setStroke(dp(3), text);
+            v.setBackground(g);
+            v.setOnClickListener(x -> cb.accept(col));
+            press(v);
+            row.addView(v, lpm(dp(32), dp(32), 0, 0, 10, 0));
+        }
+        return hs;
+    }
 }
