@@ -10,11 +10,24 @@ android {
         applicationId "app.gamedeck"
         minSdk 26
         targetSdk 34
-        versionCode 1
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ? System.getenv('GITHUB_RUN_NUMBER').toInteger() : 1)
         versionName "1.0"
     }
 
+    // kunci tetap (khusus uji coba) supaya APK baru bisa menimpa yang lama tanpa hapus dulu
+    signingConfigs {
+        y4x {
+            storeFile file('y4x-debug.jks')
+            storePassword 'y4xdebug'
+            keyAlias 'y4x'
+            keyPassword 'y4xdebug'
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig signingConfigs.y4x
+        }
         release {
             minifyEnabled false
         }
