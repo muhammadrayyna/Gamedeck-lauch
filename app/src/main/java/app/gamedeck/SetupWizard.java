@@ -143,7 +143,7 @@ final class SetupWizard extends FrameLayout {
 
         switch (step) {
             case 0:
-                head("◈", "Selamat datang di Y4X", "Peluncur game pribadimu. Atur tampilan, rak game, dan menu sesuai gayamu. Panduan singkat ini hanya sekali.");
+                head("◈", "Selamat datang di QXO", "Peluncur game pribadimu. Atur tampilan, rak game, dan menu sesuai gayamu. Panduan singkat ini hanya sekali.");
                 body.addView(u.tv("• Tanpa root dan tanpa aplikasi tambahan\n• Semua pengaturan tersimpan di perangkat ini\n• Bisa diubah kapan saja di Pengaturan", 13, u.text, false));
                 break;
             case 1:

@@ -19,7 +19,6 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.GridLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -60,6 +59,8 @@ final class HomeV2 extends FrameLayout {
         void pick(int kind);
         void removeImage(int kind);
         void rebuild();
+        boolean mediaGranted();
+        void askMedia();
         String[] themeNames();
         int[] themeColors();
         int themeIndex();
@@ -70,10 +71,10 @@ final class HomeV2 extends FrameLayout {
 
     static int PAGE = 0;
     static boolean greeted = false;
-    private static final String[] NAMES = {"Beranda", "Pustaka", "Statistik", "Fokus", "Studio"};
+    private static final String[] NAMES = {"Beranda", "Pustaka", "Statistik", "Fokus", "Studio", "Album"};
     private static final String[] ICONS = {"⌂", "▦", "▲", "◎", "✦"};
-    private static final String[] LETTERS = {"B", "P", "S", "F", "K"};
-    private static final int[] BADGE = {0xFFFF4D6D, 0xFF3DA9FF, 0xFF2ED47A, 0xFFFFC145, 0xFF9B6BFF};
+    private static final String[] LETTERS = {"B", "P", "S", "F", "S", "A"};
+    private static final int[] BADGE = {0xFFFF4D6D, 0xFF3DA9FF, 0xFF2ED47A, 0xFFFFC145, 0xFF9B6BFF, 0xFF1FD1C1};
     private static final int[][] WALLS = {
             {0xFF12081F, 0xFF3B1450, 0xFF8A2F52},
             {0xFF04101F, 0xFF0A3558, 0xFF0F6B8A},
@@ -241,7 +242,7 @@ final class HomeV2 extends FrameLayout {
 
     private void buildTop() {
         topBar.removeAllViews();
-        TextView logo = u.tv("Y4X", 14, u.accent, true);
+        TextView logo = u.tv("QXO", 14, u.accent, true);
         logo.setLetterSpacing(0.2f);
         topBar.addView(logo, u.lpm(-2, -2, 2, 0, 12, 0));
         HorizontalScrollView hs = new HorizontalScrollView(getContext());
@@ -356,6 +357,13 @@ final class HomeV2 extends FrameLayout {
             case 1: v = library(); break;
             case 2: v = host.page(1); break;
             case 3: v = host.page(2); break;
+            case 5:
+                setBackdrop(curGame);
+                v = new AlbumPage(getContext(), u, new AlbumPage.Host() {
+                    public boolean granted() { return host.mediaGranted(); }
+                    public void ask() { host.askMedia(); }
+                });
+                break;
             default:
                 setBackdrop(curGame);
                 v = new StudioPage(getContext(), u, store, studioHost());
@@ -416,6 +424,15 @@ final class HomeV2 extends FrameLayout {
     private Drawable cardBg(boolean on) {
         GradientDrawable g = u.rr(u.panel, store.geti("cardRound", 14));
         g.setStroke(u.dp(on ? 3 : 1), on ? u.accent : 0x33FFFFFF);
+        return g;
+    }
+
+    /** cincin pilihan tipis yang mengikuti bentuk ikon, tanpa bingkai tebal */
+    private Drawable ring(boolean on, float radDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x00000000);
+        g.setCornerRadius(u.dp(radDp));
+        if (on) g.setStroke(u.dp(2), u.accent);
         return g;
     }
 
@@ -499,7 +516,7 @@ final class HomeV2 extends FrameLayout {
                     boolean on = i == sel;
                     cards[i].animate().scaleX(on ? 1.1f : 0.9f).scaleY(on ? 1.1f : 0.9f).alpha(on ? 1f : 0.65f)
                             .translationY(on ? -u.dp(3) : 0f).setDuration(320).setInterpolator(new OvershootInterpolator(1.6f)).start();
-                    cards[i].setBackground(cardBg(on));
+                    ((FrameLayout) cards[i]).setForeground(ring(on, store.geti("cardRound", 14)));
                 }
                 setBackdrop(g);
             }
@@ -520,7 +537,7 @@ final class HomeV2 extends FrameLayout {
             ImageView iv = new ImageView(getContext());
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setImageDrawable(host.cover(g));
-            iv.setPadding(u.dp(3), u.dp(3), u.dp(3), u.dp(3));
+            cd.setBackground(u.rr(0xFF0B0C12, rad));
             cd.addView(iv, new LayoutParams(-1, -1));
             roundClip(cd, rad);
             cd.setOnClickListener(v -> {
@@ -680,9 +697,12 @@ final class HomeV2 extends FrameLayout {
             ImageView iv = new ImageView(getContext());
             iv.setImageDrawable(host.cover(list.get(i)));
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackground(cardBg(i == sel));
-            iv.setPadding(u.dp(2), u.dp(2), u.dp(2), u.dp(2));
-            iv.setAlpha(i == sel ? 1f : 0.6f);
+            iv.setBackground(u.rr(0xFF0B0C12, 10));
+            roundClip(iv, 10);
+            iv.setForeground(ring(i == sel, 10));
+            iv.setScaleX(i == sel ? 1.12f : 0.92f);
+            iv.setScaleY(i == sel ? 1.12f : 0.92f);
+            iv.setAlpha(i == sel ? 1f : 0.65f);
             iv.setOnClickListener(v -> { sel = k; host.tick(); show(0); });
             mini.addView(iv, u.lpm(u.dp(36), u.dp(36), 0, 0, 8, 0));
         }
@@ -697,6 +717,9 @@ final class HomeV2 extends FrameLayout {
 
     /** tombol arah dan gamepad dari Activity; true bila dipakai */
     boolean key(int code) {
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_R1) { go((PAGE + 1) % NAMES.length); return true; }
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_L1) { go((PAGE + NAMES.length - 1) % NAMES.length); return true; }
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_B && PAGE != 0) { go(0); return true; }
         if (PAGE != 0) return false;
         List<GameInfo> list = ordered();
         if (list.isEmpty()) return false;
@@ -822,9 +845,9 @@ final class HomeV2 extends FrameLayout {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         final String[] fl = {"Game", "Favorit", "Semua aplikasi"};
         final LinearLayout chips = u.hbox();
-        final GridLayout grid = new GridLayout(getContext());
-        final int cols = 7;
-        grid.setColumnCount(cols);
+        final LinearLayout grid = u.vbox();
+        grid.setPadding(0, u.dp(4), 0, u.dp(10));
+        final int cols = Math.max(4, (getResources().getDisplayMetrics().widthPixels - u.dp(70)) / u.dp(88));
         final Runnable[] fill = new Runnable[1];
         final Runnable[] paintChips = new Runnable[1];
         paintChips[0] = () -> {
@@ -852,13 +875,19 @@ final class HomeV2 extends FrameLayout {
             int shape = store.shape();
             int isz = Math.round(56 * store.iconScale() / 100f);
             int n = 0;
+            LinearLayout rowL = null;
             for (final GameInfo g : src) {
                 if (!q.isEmpty() && !g.label.toLowerCase().contains(q)) continue;
+                if (n % cols == 0) {
+                    rowL = u.hbox();
+                    grid.addView(rowL, u.lpm(-1, -2, 0, 0, 0, 4));
+                }
                 LinearLayout cell = u.vbox();
                 cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setPadding(u.dp(4), u.dp(6), u.dp(4), u.dp(6));
+                cell.setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4));
                 ImageView iv = new ImageView(getContext());
                 iv.setImageDrawable(host.cover(g));
+                iv.setBackground(u.rr(0xFF0B0C12, 12));
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 final float rad = u.dp(isz) * (shape == 0 ? 0.5f : shape == 1 ? 0.24f : 0.06f);
                 iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -878,7 +907,7 @@ final class HomeV2 extends FrameLayout {
                 u.press(cell);
                 cell.setAlpha(0f);
                 cell.animate().alpha(1f).setStartDelay(Math.min(400, 18L * n++)).setDuration(220).start();
-                grid.addView(cell);
+                rowL.addView(cell, new LinearLayout.LayoutParams(u.dp(84), -2));
             }
         };
         paintChips[0].run();

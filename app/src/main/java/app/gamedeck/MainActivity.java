@@ -8,6 +8,7 @@ import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import java.util.Locale;
 import android.widget.ProgressBar;
 import android.os.BatteryManager;
@@ -102,7 +103,7 @@ public class MainActivity extends Activity {
             {0xFF2EE6A6, 0xFF2DC8FF, 0xFF030908, 0xFF0D1614, 0xFFEFFAF6, 0xFF7F9A92},
             {0xFFFFB020, 0xFFFF5A3D, 0xFF080602, 0xFF17120A, 0xFFFFF6E6, 0xFFA39274}
     };
-    private static final String[] THEME_NAMES = {"Y4X Merah", "Y4X Biru", "Mono", "Violet", "Mint", "Amber"};
+    private static final String[] THEME_NAMES = {"QXO Merah", "QXO Biru", "Mono", "Violet", "Mint", "Amber"};
     private static final String[] FX_NAMES = {"Mati", "Gelombang", "Piksel", "Hujan", "Blok", "Glitch", "Grid"};
 
     private Store store;
@@ -209,6 +210,12 @@ public class MainActivity extends Activity {
 
     private Ui newUi() {
         return new Ui(this, accent, bg, panel, text, muted);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 77 && v2 != null) v2.reload();
     }
 
     private boolean overlayOpen() {
@@ -868,6 +875,14 @@ public class MainActivity extends Activity {
                 public void pick(int kind) { pickImage(kind); }
                 public void removeImage(int kind) { removeImg(kind); }
                 public void rebuild() { rebuildTheme(); }
+                public boolean mediaGranted() {
+                    if (Build.VERSION.SDK_INT >= 33) return checkSelfPermission("android.permission.READ_MEDIA_IMAGES") == PackageManager.PERMISSION_GRANTED;
+                    return checkSelfPermission("android.permission.READ_EXTERNAL_STORAGE") == PackageManager.PERMISSION_GRANTED;
+                }
+                public void askMedia() {
+                    if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO"}, 77);
+                    else requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE"}, 77);
+                }
                 public String[] themeNames() { return THEME_NAMES; }
                 public int[] themeColors() {
                     int[] c = new int[THEMES.length];
@@ -1821,7 +1836,7 @@ public class MainActivity extends Activity {
             hint.setBackground(hg);
         }
         hint.setPadding(dp(boxed ? 10 : 4), dp(boxed ? 6 : 0), dp(boxed ? 10 : 6), dp(boxed ? 6 : 0));
-        TextView logo = tv("Y4X", 18, bc(), true);
+        TextView logo = tv("QXO", 18, bc(), true);
         logo.setTypeface(fLabel());
         logo.setLetterSpacing(0.2f);
         logo.setShadowLayer(10f, 0f, 0f, bc());
@@ -3062,7 +3077,7 @@ public class MainActivity extends Activity {
         if (!hasUsageAccess()) {
             LinearLayout c = card();
             c.addView(tv("Butuh izin akses penggunaan", 16, text, true));
-            TextView d = tv("Android menyimpan lama pemakaian tiap aplikasi. Beri izin supaya Y4X bisa menghitung lama kamu bermain. Datanya hanya dibaca di HP ini.", 13, muted, false);
+            TextView d = tv("Android menyimpan lama pemakaian tiap aplikasi. Beri izin supaya QXO bisa menghitung lama kamu bermain. Datanya hanya dibaca di HP ini.", 13, muted, false);
             d.setPadding(0, dp(6), 0, dp(14));
             c.addView(d);
             TextView b = pill("Beri izin", true);
@@ -3204,7 +3219,7 @@ public class MainActivity extends Activity {
         col.setPadding(dp(16), dp(14), dp(16), dp(24));
         sv.addView(col);
         col.addView(heading("Mode Fokus"));
-        TextView d = tv("Saat aktif, Gamedeck menyalakan mode Jangan Ganggu ketika kamu membuka game dari sini, lalu mengembalikannya begitu kamu kembali ke Y4X. Notifikasi tidak muncul di tengah permainan.", 13, muted, false);
+        TextView d = tv("Saat aktif, QXO menyalakan mode Jangan Ganggu ketika kamu membuka game dari sini, lalu mengembalikannya begitu kamu kembali ke QXO. Notifikasi tidak muncul di tengah permainan.", 13, muted, false);
         d.setPadding(0, dp(8), 0, 0);
         col.addView(d);
 
@@ -3263,7 +3278,7 @@ public class MainActivity extends Activity {
     private void askPolicy() {
         new AlertDialog.Builder(this, R.style.GameDialog)
                 .setTitle("Izin Jangan Ganggu dibutuhkan")
-                .setMessage("Android meminta kamu memberi izin ini secara manual. Cari Y4X di daftar lalu aktifkan.")
+                .setMessage("Android meminta kamu memberi izin ini secara manual. Cari QXO di daftar lalu aktifkan.")
                 .setPositiveButton("Buka pengaturan", (d, w) ->
                         startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)))
                 .setNegativeButton("Nanti", null)
@@ -3478,7 +3493,7 @@ public class MainActivity extends Activity {
             store.setTextScale(i);
             rebuildTheme();
         }));
-        TextView sample = tv("Y4X  ·  Contoh teks 123", 14, text, true);
+        TextView sample = tv("QXO  ·  Contoh teks 123", 14, text, true);
         sample.setPadding(0, dp(10), 0, 0);
         sample.setTypeface(fLabel());
         s3.addView(sample);
@@ -3515,7 +3530,7 @@ public class MainActivity extends Activity {
             refreshCustom();
         }));
         sb.addView(swatchRow("Warna bar (logo, garis, tombol)", store.barColor(), c -> store.setBarColor(c)));
-        sb.addView(label("Logo Y4X"), lpm(WC, WC, 0, 14, 0, 8));
+        sb.addView(label("Logo QXO"), lpm(WC, WC, 0, 14, 0, 8));
         sb.addView(segmented(new String[]{"Tampil", "Sembunyi"}, store.barLogo() ? 0 : 1, i -> {
             store.setBarLogo(i == 0);
             refreshCustom();
@@ -3551,7 +3566,7 @@ public class MainActivity extends Activity {
 
         // ---- 7. layar utama
         LinearLayout s7 = vbox();
-        TextView hd = tv("Pilih Y4X sebagai aplikasi layar utama supaya langsung terbuka saat menekan tombol Home.", 12, muted, false);
+        TextView hd = tv("Pilih QXO sebagai aplikasi layar utama supaya langsung terbuka saat menekan tombol Home.", 12, muted, false);
         hd.setPadding(0, dp(2), 0, dp(12));
         s7.addView(hd);
         TextView hb = pill("Buka pengaturan", true);
@@ -3563,7 +3578,7 @@ public class MainActivity extends Activity {
             }
         });
         s7.addView(hb, lp(WC, WC));
-        custSection(col, contents, chevs, "⌂", "Layar utama", "Jadikan Y4X launcher", s7);
+        custSection(col, contents, chevs, "⌂", "Layar utama", "Jadikan QXO launcher", s7);
         return sv;
     }
 

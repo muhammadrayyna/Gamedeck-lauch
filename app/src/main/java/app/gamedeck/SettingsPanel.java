@@ -111,7 +111,7 @@ final class SettingsPanel extends FrameLayout {
     private void look() {
         sect("Desain antarmuka");
         String[] dn = {"Tema v1 (lama)", "Desain baru (v2)"};
-        String[] ds = {"Tampilan Y4X sebelumnya, rak dan tab bawah", "Rel ikon, korsel game besar, pustaka"};
+        String[] ds = {"Tampilan QXO sebelumnya, rak dan tab bawah", "Rel ikon, korsel game besar, pustaka"};
         for (int i = 1; i >= 0; i--) {
             final int k = i;
             LinearLayout r = u.choice("\u25C8", dn[i], ds[i], store.design() == i);
@@ -134,7 +134,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void about() {
-        add(u.tv("Y4X Launcher", 16, u.text, true));
+        add(u.tv("QXO Launcher", 16, u.text, true));
         pane.addView(u.tv("Tanpa root, tanpa Shizuku. Semua data tersimpan lokal.", 12, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 16));
         TextView b = u.button("Ulangi panduan awal", false);
         b.setOnClickListener(v -> { dismiss(); host.restartWizard(); });

@@ -51,6 +51,7 @@ public class GameRepo {
                 g.icon = ri.loadIcon(pm);
                 r.games.add(g);
             } else {
+                g.icon = ri.loadIcon(pm);
                 r.others.add(g);
             }
         }
