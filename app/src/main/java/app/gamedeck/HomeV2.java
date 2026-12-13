@@ -74,7 +74,6 @@ final class HomeV2 extends FrameLayout {
     private static final String[] ICONS = {"⌂", "▦", "▲", "◎", "✦"};
     private static final String[] LETTERS = {"B", "P", "S", "F", "K"};
     private static final int[] BADGE = {0xFFFF4D6D, 0xFF3DA9FF, 0xFF2ED47A, 0xFFFFC145, 0xFF9B6BFF};
-    private static final String[] MODES = {"Jelajah", "Handheld", "Gamepad"};
     private static final int[][] WALLS = {
             {0xFF12081F, 0xFF3B1450, 0xFF8A2F52},
             {0xFF04101F, 0xFF0A3558, 0xFF0F6B8A},
@@ -92,7 +91,6 @@ final class HomeV2 extends FrameLayout {
     private final LinearLayout content;
     private final LinearLayout topBar;
     private final FrameLayout stage;
-    private int insL, insT, insR, insB;
     private int sel = 0;
     private int libFilter = 0;
     private String query = "";
@@ -149,12 +147,9 @@ final class HomeV2 extends FrameLayout {
 
     /** jarak aman (poni, tombol sistem) ditambah ruang untuk bingkai LED */
     void setInsets(int l, int t, int r, int b) {
-        insL = l; insT = t; insR = r; insB = b;
         int m = u.dp(12);
         content.setPadding(l + m, t + u.dp(8), r + m, b + u.dp(6));
     }
-
-    int currentPage() { return PAGE; }
 
     // ---------------------------------------------------------------- latar dan banner
 
@@ -267,8 +262,6 @@ final class HomeV2 extends FrameLayout {
             if (iconStyle != 3 && labelStyle != 2) {
                 View ic = navIcon(i, on, iconStyle);
                 t.addView(ic, u.lpm(-2, -2, 0, 0, labelStyle == 0 ? 6 : 0, 0));
-            } else if (iconStyle != 3 && labelStyle == 2) {
-                // teks saja tetap tanpa ikon
             }
             if (labelStyle != 1 || iconStyle == 3) {
                 t.addView(u.tv(NAMES[i], 12, on ? u.text : u.muted, true));
@@ -765,10 +758,6 @@ final class HomeV2 extends FrameLayout {
         col.addView(chv, new LinearLayout.LayoutParams(size, size));
         col.setPadding(u.dp(4), 0, u.dp(4), 0);
         return col;
-    }
-
-    void refreshCharacter() {
-        if (PAGE == 0) show(0);
     }
 
     private String greeting() {

@@ -88,7 +88,7 @@ final class CharacterView extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(col);
         rf.set(cx - rx, cy - ry, cx + rx, cy + ry);
-        Canvasref.drawOval(rf, p);
+        canvas.drawOval(rf, p);
     }
 
     private void ring(float cx, float cy, float rx, float ry, int col, float w) {
@@ -96,7 +96,7 @@ final class CharacterView extends View {
         p.setStrokeWidth(w);
         p.setColor(col);
         rf.set(cx - rx, cy - ry, cx + rx, cy + ry);
-        Canvasref.drawOval(rf, p);
+        canvas.drawOval(rf, p);
         p.setStyle(Paint.Style.FILL);
     }
 
@@ -104,7 +104,7 @@ final class CharacterView extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(col);
         rf.set(l, t, r, b);
-        Canvasref.drawRoundRect(rf, rad, rad, p);
+        canvas.drawRoundRect(rf, rad, rad, p);
     }
 
     private void line(float x1, float y1, float x2, float y2, int col, float w) {
@@ -112,11 +112,11 @@ final class CharacterView extends View {
         p.setStrokeWidth(w);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setColor(col);
-        Canvasref.drawLine(x1, y1, x2, y2, p);
+        canvas.drawLine(x1, y1, x2, y2, p);
         p.setStyle(Paint.Style.FILL);
     }
 
-    private Canvas Canvasref;
+    private Canvas canvas;
     private float blink = 1f;
 
     private void eye(float cx, float cy, float r, int col) {
@@ -127,7 +127,7 @@ final class CharacterView extends View {
 
     @Override
     protected void onDraw(Canvas cv) {
-        Canvasref = cv;
+        canvas = cv;
         long now = SystemClock.uptimeMillis();
         // kedip
         if (now > nextBlink) {
@@ -181,7 +181,7 @@ final class CharacterView extends View {
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setColor(col);
             rf.set(cx - w * 0.5f, cy - 2.5f, cx + w * 0.5f, cy + 3f);
-            Canvasref.drawArc(rf, 20, 140, false, p);
+            canvas.drawArc(rf, 20, 140, false, p);
             p.setStyle(Paint.Style.FILL);
         }
     }
@@ -213,7 +213,7 @@ final class CharacterView extends View {
         p.setStrokeWidth(7);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setColor(fur);
-        Canvasref.drawPath(path, p);
+        canvas.drawPath(path, p);
         p.setStyle(Paint.Style.FILL);
         oval(0, 28, 22, 18, fur);
         oval(-9, 44, 7, 4, fur);
@@ -226,14 +226,14 @@ final class CharacterView extends View {
             path.lineTo(sd * 7, -30);
             path.close();
             p.setColor(fur);
-            Canvasref.drawPath(path, p);
+            canvas.drawPath(path, p);
             path.reset();
             path.moveTo(sd * 25, -19);
             path.lineTo(sd * 22, -37);
             path.lineTo(sd * 11, -28);
             path.close();
             p.setColor((accent & 0xFFFFFF) | 0xAA000000);
-            Canvasref.drawPath(path, p);
+            canvas.drawPath(path, p);
         }
         oval(0, -4, 31, 27, fur);
         eye(-11, -5, 4.2f, 0xFF1B1D2A);
@@ -246,7 +246,7 @@ final class CharacterView extends View {
         path.lineTo(0, 5);
         path.close();
         p.setColor(accent);
-        Canvasref.drawPath(path, p);
+        canvas.drawPath(path, p);
         mouth(0, 9, 8, 0xFF1B1D2A);
         for (int sd = -1; sd <= 1; sd += 2) {
             line(sd * 22, 2, sd * 36, -1, 0x66000000, 1f);
@@ -270,13 +270,13 @@ final class CharacterView extends View {
         path.close();
         p.setColor(accent);
         p.setStyle(Paint.Style.FILL);
-        Canvasref.drawPath(path, p);
+        canvas.drawPath(path, p);
         rr(-30, -31, 30, 19, 12, shell);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2.6f);
         p.setColor(accent);
         rf.set(-30, -31, 30, 19);
-        Canvasref.drawRoundRect(rf, 12, 12, p);
+        canvas.drawRoundRect(rf, 12, 12, p);
         p.setStyle(Paint.Style.FILL);
         rr(-23, -24, 23, 12, 7, 0xFF0D0F18);
         float eh = 7f * blink;
@@ -312,7 +312,7 @@ final class CharacterView extends View {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFFFFFFFF);
         p.setFilterBitmap(true);
-        Canvasref.drawBitmap(custom, null, rf, p);
+        canvas.drawBitmap(custom, null, rf, p);
     }
 
     private static int blend(int a, int b, float t) {
