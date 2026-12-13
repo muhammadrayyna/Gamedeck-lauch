@@ -106,6 +106,7 @@ public class MainActivity extends Activity {
     private Store store;
     private Sfx sfx;
     private FrameLayout outer, launchLayer;
+    private HomeV2 v2;
     private BackdropView backdrop;
     private NeonFrame frameView;
     private WebView fxWeb;
@@ -217,6 +218,7 @@ public class MainActivity extends Activity {
         SettingsPanel sp = new SettingsPanel(this, newUi(), store, sfx, new SettingsPanel.Host() {
             public void restartWizard() { store.setSetupDone(false); showWizard(); }
             public void changed() { }
+            public void designChanged() { rebuildTheme(); }
         });
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
     }
@@ -276,7 +278,8 @@ public class MainActivity extends Activity {
             final GameRepo.Result r = GameRepo.load(MainActivity.this, store);
             runOnUiThread(() -> {
                 data = r;
-                if (tab == 0) refreshShelf();
+                if (v2 != null) v2.reload();
+                else if (tab == 0) refreshShelf();
                 else if (tab == 1 || tab == 2 || tab == 4) showTab(tab);
             });
         }).start();
@@ -805,6 +808,23 @@ public class MainActivity extends Activity {
             outer.addView(pv, new FrameLayout.LayoutParams(MP, MP));
         }
         outer.addView(root, new FrameLayout.LayoutParams(MP, MP));
+        v2 = null;
+        if (store.design() == 1) {
+            root.setVisibility(View.GONE);
+            v2 = new HomeV2(this, newUi(), store, new HomeV2.Host() {
+                public List<GameInfo> games() { return data.games; }
+                public List<GameInfo> others() { return data.others; }
+                public Drawable cover(GameInfo g) { return MainActivity.this.cover(g); }
+                public void launch(GameInfo g) { MainActivity.this.launch(g); }
+                public View page(int t) { return t == 1 ? buildStats() : t == 2 ? buildFocus() : buildCustom(); }
+                public void settings() { showSettings(); }
+                public void quick() { showQuickMenu(); }
+                public Set<String> favs() { return store.getSet("favs"); }
+                public void toggleFav(String pkg) { store.toggle("favs", pkg); }
+                public void tick() { sfx.play("tick"); }
+            });
+            outer.addView(v2, new FrameLayout.LayoutParams(MP, MP));
+        }
         applyLed();
         outer.setOnApplyWindowInsetsListener((v, ins) -> {
             int l = ins.getSystemWindowInsetLeft();
@@ -825,6 +845,7 @@ public class MainActivity extends Activity {
             insR = r;
             insB = b;
             root.setPadding(l, t, r, b);
+            if (v2 != null) v2.setPadding(l, t, r, b);
             if (frameView != null) {
                 int[] li = ledInsets();
                 frameView.setInsets(li[0], li[1], li[2], li[3]);
@@ -1098,6 +1119,11 @@ public class MainActivity extends Activity {
     }
 
     private void showTab(int t) {
+        if (v2 != null) {
+            tab = t;
+            v2.show(t == 0 || t == 4 ? 0 : t + 1);
+            return;
+        }
         boolean first = content.getChildCount() == 0;
         int old = tab;
         tab = t;
@@ -2456,6 +2482,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshShelf() {
+        if (v2 != null) { v2.reload(); return; }
         if (tab != 0) return;
         favCache = store.getSet("favs");
         if (store.ui() != 0) {

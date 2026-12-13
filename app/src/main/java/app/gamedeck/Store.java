@@ -283,4 +283,8 @@ public class Store {
     public void setGlass(boolean v) { p.edit().putBoolean("glass", v).apply(); }
     public boolean panelOn() { return p.getBoolean("panelOn", true); }
     public void setPanelOn(boolean v) { p.edit().putBoolean("panelOn", v).apply(); }
+
+    // desain antarmuka: 0 Tema v1 (lama), 1 desain baru (v2)
+    public int design() { return p.getInt("design", 1); }
+    public void setDesign(int v) { p.edit().putInt("design", v).apply(); }
 }

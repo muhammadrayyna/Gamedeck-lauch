@@ -14,6 +14,7 @@ final class SettingsPanel extends FrameLayout {
     interface Host {
         void restartWizard();
         void changed();
+        void designChanged();
     }
 
     private static final String[] CATS = {"Umum", "Tampilan", "Panel game", "Tentang"};
@@ -107,6 +108,20 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void look() {
+        sect("Desain antarmuka");
+        String[] dn = {"Tema v1 (lama)", "Desain baru (v2)"};
+        String[] ds = {"Tampilan Y4X sebelumnya, rak dan tab bawah", "Rel ikon, korsel game besar, pustaka"};
+        for (int i = 1; i >= 0; i--) {
+            final int k = i;
+            LinearLayout r = u.choice("\u25C8", dn[i], ds[i], store.design() == i);
+            r.setOnClickListener(v -> {
+                if (store.design() == k) return;
+                store.setDesign(k);
+                dismiss();
+                host.designChanged();
+            });
+            add(r);
+        }
         sect("Efek");
         add(u.toggle("Efek kaca", "Panel semi-transparan", store.glass(), b -> { store.setGlass(b); host.changed(); }));
         add(u.toggle("Partikel latar", "Titik cahaya halus di latar", store.particles(), b -> { store.setParticles(b); host.changed(); }));
