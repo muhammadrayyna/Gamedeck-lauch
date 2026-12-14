@@ -89,7 +89,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         WinFrame frame;
         FrameLayout body;
         View titleBar;
-        View grip;
+        TextView grip;
         boolean min, max;
         int x, y, w, h;
     }
