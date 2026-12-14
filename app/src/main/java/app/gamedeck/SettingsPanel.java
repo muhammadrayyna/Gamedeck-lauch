@@ -123,6 +123,21 @@ final class SettingsPanel extends FrameLayout {
             });
             add(r);
         }
+        if (store.design() == 2) {
+            sect("Gaya desktop");
+            String[] sd = {"Bilah tugas, menu Start, ikon di tengah", "Menu atas, dock yang membesar, Launchpad", "Panel atas, dock kiri, Aktivitas", "Rak bawah, peluncur gelembung", "Bilah abu-abu bertepi timbul, gaya lawas"};
+            for (int i = 0; i < DesktopV3.STYLES.length; i++) {
+                final int k = i;
+                LinearLayout r = u.choice("\u25A2", DesktopV3.STYLES[i], sd[i], store.geti("osStyle", 0) == i);
+                r.setOnClickListener(v -> {
+                    if (store.geti("osStyle", 0) == k) return;
+                    store.puti("osStyle", k);
+                    dismiss();
+                    host.rebuild();
+                });
+                add(r);
+            }
+        }
         TextView st = u.button("Buka Studio kustom  \u203A", true);
         st.setOnClickListener(v -> { dismiss(); host.openStudio(); });
         add(st);
