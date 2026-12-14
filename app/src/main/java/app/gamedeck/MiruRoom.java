@@ -233,7 +233,7 @@ final class MiruRoom extends FrameLayout {
             return;
         }
         final String prov = store.gets("aiProv", "gemini");
-        final String model = store.gets("aiModel", prov.equals("claude") ? "claude-haiku-5-5" : "gemini-2.5-flash");
+        final String model = store.gets("aiModel", prov.equals("claude") ? "claude-haiku-5-5" : "gemini-flash-latest");
         hist.add(new String[]{"user", q});
         while (hist.size() > 10) hist.remove(0);
         final List<String[]> snap = new ArrayList<>(hist);
@@ -306,10 +306,18 @@ final class MiruRoom extends FrameLayout {
                     .put("parts", new JSONArray().put(new JSONObject().put("text", m[1]))));
         }
         body.put("contents", cs);
+        body.put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
         String r = http("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
                 new String[][]{{"x-goog-api-key", key}}, body.toString());
         JSONObject j = new JSONObject(r);
-        JSONArray parts = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
+        JSONArray cands = j.optJSONArray("candidates");
+        if (cands == null || cands.length() == 0) {
+            String why = j.optJSONObject("promptFeedback") != null ? j.optJSONObject("promptFeedback").optString("blockReason", "") : "";
+            return "Gagal: tidak ada jawaban" + (why.isEmpty() ? "." : " (diblokir: " + why + ").");
+        }
+        JSONObject cont = cands.getJSONObject(0).optJSONObject("content");
+        JSONArray parts = cont == null ? null : cont.optJSONArray("parts");
+        if (parts == null) return "Gagal: jawaban kosong (" + cands.getJSONObject(0).optString("finishReason", "?") + ").";
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < parts.length(); i++) sb.append(parts.getJSONObject(i).optString("text"));
         String t = sb.toString().trim();
@@ -348,6 +356,7 @@ final class MiruRoom extends FrameLayout {
         final LinearLayout pr = u.hbox();
         final EditText model = new EditText(getContext());
         final Runnable[] paint = new Runnable[1];
+        final Runnable[] refresh = new Runnable[1];
         paint[0] = () -> {
             pr.removeAllViews();
             String[][] ps = {{"gemini", "Google Gemini"}, {"claude", "Claude (Anthropic)"}};
@@ -358,8 +367,9 @@ final class MiruRoom extends FrameLayout {
                 t.setBackground(u.rr(on ? u.accent : 0x22FFFFFF, 14));
                 t.setOnClickListener(v -> {
                     prov[0] = p[0];
-                    model.setText(p[0].equals("claude") ? "claude-haiku-5-5" : "gemini-2.5-flash");
+                    model.setText(p[0].equals("claude") ? "claude-haiku-5-5" : "gemini-flash-latest");
                     paint[0].run();
+                    if (refresh[0] != null) refresh[0].run();
                 });
                 pr.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
             }
@@ -377,7 +387,7 @@ final class MiruRoom extends FrameLayout {
         key.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
         key.setBackground(u.rr(0x22FFFFFF, 12));
         card.addView(key, u.lpm(-1, -2, 0, 0, 0, 6));
-        model.setText(store.gets("aiModel", prov[0].equals("claude") ? "claude-haiku-5-5" : "gemini-2.5-flash"));
+        model.setText(store.gets("aiModel", prov[0].equals("claude") ? "claude-haiku-5-5" : "gemini-flash-latest"));
         model.setHint("Nama model");
         model.setHintTextColor(u.muted);
         model.setTextColor(u.text);
@@ -385,7 +395,91 @@ final class MiruRoom extends FrameLayout {
         model.setSingleLine(true);
         model.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
         model.setBackground(u.rr(0x22FFFFFF, 12));
-        card.addView(model, u.lpm(-1, -2, 0, 0, 0, 10));
+        card.addView(model, u.lpm(-1, -2, 0, 0, 0, 6));
+
+        // pilihan model: daftar bawaan atau diambil langsung dari akun
+        final android.widget.HorizontalScrollView mh = new android.widget.HorizontalScrollView(getContext());
+        mh.setHorizontalScrollBarEnabled(false);
+        final LinearLayout mrow = u.hbox();
+        mh.addView(mrow);
+        final List<String> fetched = new ArrayList<>();
+        refresh[0] = () -> {
+            mrow.removeAllViews();
+            String[] base = prov[0].equals("claude")
+                    ? new String[]{"claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"}
+                    : new String[]{"gemini-flash-latest", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash",
+                    "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"};
+            List<String> all = new ArrayList<>();
+            if (prov[0].equals("gemini")) all.addAll(fetched);
+            for (String b : base) if (!all.contains(b)) all.add(b);
+            for (final String m : all) {
+                TextView t = u.tv(m, 11, u.text, false);
+                t.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(5));
+                t.setBackground(u.rr(m.equals(model.getText().toString().trim()) ? 0x55FFFFFF : 0x22FFFFFF, 12));
+                t.setOnClickListener(v -> { model.setText(m); refresh[0].run(); });
+                mrow.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
+            }
+        };
+        refresh[0].run();
+        card.addView(mh, u.lpm(-1, -2, 0, 0, 0, 6));
+        final TextView fetchBtn = u.tv("Ambil daftar model dari akun Gemini", 11, u.text, true);
+        fetchBtn.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
+        fetchBtn.setBackground(u.rr(0x22FFFFFF, 12));
+        fetchBtn.setOnClickListener(v -> {
+            final String k = key.getText().toString().trim();
+            if (!prov[0].equals("gemini")) { fetchBtn.setText("Fitur ini hanya untuk Gemini"); return; }
+            if (k.isEmpty()) { fetchBtn.setText("Isi kunci API dulu"); return; }
+            fetchBtn.setText("Mengambil daftar\u2026");
+            new Thread(() -> {
+                String msg;
+                List<String> got = new ArrayList<>();
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection();
+                    c.setConnectTimeout(12000);
+                    c.setReadTimeout(20000);
+                    c.setRequestProperty("x-goog-api-key", k);
+                    int code = c.getResponseCode();
+                    InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while (is != null && (n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                    String txt = bo.toString("UTF-8");
+                    if (code >= 400) {
+                        String m = txt;
+                        try { m = new JSONObject(txt).getJSONObject("error").optString("message", txt); } catch (Exception ignored) { }
+                        msg = "Gagal (" + code + "): " + (m.length() > 90 ? m.substring(0, 90) : m);
+                    } else {
+                        JSONArray ms = new JSONObject(txt).optJSONArray("models");
+                        for (int i = 0; ms != null && i < ms.length(); i++) {
+                            JSONObject o = ms.getJSONObject(i);
+                            String nm = o.optString("name").replace("models/", "");
+                            String low = nm.toLowerCase(java.util.Locale.ROOT);
+                            JSONArray me = o.optJSONArray("supportedGenerationMethods");
+                            boolean gen = false;
+                            for (int j = 0; me != null && j < me.length(); j++) if ("generateContent".equals(me.getString(j))) gen = true;
+                            if (gen && low.startsWith("gemini") && !low.contains("tts") && !low.contains("live") && !low.contains("image")
+                                    && !low.contains("embed") && !low.contains("audio") && !low.contains("omni") && !low.contains("robotics")
+                                    && !low.contains("computer") && !low.contains("thinking-exp") && !low.contains("vision")) got.add(nm);
+                        }
+                        java.util.Collections.sort(got, java.util.Collections.reverseOrder());
+                        msg = got.isEmpty() ? "Tidak ada model yang cocok." : "Ditemukan " + got.size() + " model. Pilih salah satu di atas.";
+                    }
+                } catch (Exception e) {
+                    msg = "Gagal: " + e.getMessage();
+                }
+                final String fm = msg;
+                final List<String> fg = got;
+                post(() -> {
+                    fetched.clear();
+                    fetched.addAll(fg);
+                    fetchBtn.setText(fm);
+                    refresh[0].run();
+                });
+            }).start();
+        });
+        u.press(fetchBtn);
+        card.addView(fetchBtn, u.lpm(-2, -2, 0, 0, 0, 10));
         LinearLayout btn = u.hbox();
         TextView save = u.tv("Simpan", 12, 0xFF05060A, true);
         save.setPadding(u.dp(16), u.dp(7), u.dp(16), u.dp(7));
@@ -393,7 +487,7 @@ final class MiruRoom extends FrameLayout {
         save.setOnClickListener(v -> {
             store.puts("aiProv", prov[0]);
             store.puts("aiKey", key.getText().toString().trim());
-            store.puts("aiModel", model.getText().toString().trim());
+            store.puts("aiModel", model.getText().toString().trim().replace("models/", ""));
             removeView(dim);
             bot(key.getText().toString().trim().isEmpty() ? "Kunci AI dihapus. Aku tidak bisa ngobrol sebelum kunci diisi." : "Siap! Sekarang kita bisa ngobrol.");
         });
