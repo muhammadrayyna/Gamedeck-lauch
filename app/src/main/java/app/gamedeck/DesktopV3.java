@@ -76,12 +76,20 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private long deskDelay = 0;
     private Runnable pendingBoot;
     private FrameLayout bootLayer;
+    private FrameLayout charBox;
+    private CharacterView chv;
+    private TextView bubble;
+    private final android.os.Handler hd = new android.os.Handler();
+    private final java.util.Random rnd = new java.util.Random();
+    private int deskRows = 1, deskTotal = 0, selIdx = -1;
+    private static final int[] SYSORD = {1, 2, 3, 5, 4, 6};
 
     private final class Win {
         int page;
         WinFrame frame;
         FrameLayout body;
         View titleBar;
+        View grip;
         boolean min, max;
         int x, y, w, h;
     }
@@ -150,6 +158,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         addView(area, new LayoutParams(-1, -1));
         desk = new FrameLayout(c);
         area.addView(desk, new LayoutParams(-1, -1));
+        charBox = new FrameLayout(c);
+        charBox.setClipChildren(false);
+        area.addView(charBox, new LayoutParams(-1, -1));
         winLayer = new FrameLayout(c);
         winLayer.setClipChildren(false);
         area.addView(winLayer, new LayoutParams(-1, -1));
@@ -168,6 +179,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         buildChrome();
         applyLayout();
         addView(overlay, new LayoutParams(-1, -1));
+        buildChar();
 
         if (!BOOTED) {
             BOOTED = true;
@@ -196,6 +208,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int m = style == CLS || style == UBU || style == MAC ? 0 : u.dp(10);
         area.setPadding(insL + m, insT, insR + m, insB);
         setMargins(desk, leftW, topH + u.dp(6), 0, botH + u.dp(4));
+        setMargins(charBox, leftW, topH + u.dp(6), 0, botH + u.dp(4));
         setMargins(winLayer, leftW + u.dp(4), topH + u.dp(4), u.dp(4), botH + u.dp(4));
         // bilah penuh lebar ditempel di tepi aman
         for (View v : chrome) {
@@ -260,6 +273,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     @Override
     public void reload() {
         buildDesktop();
+        buildChar();
         buildChromeContent();
         for (Win w : new ArrayList<>(wins)) if (w.page == 1 || w.page == 2 || w.page == 3 || w.page == 5) fill(w);
     }
@@ -270,7 +284,153 @@ final class DesktopV3 extends FrameLayout implements Shell {
         open(p);
     }
 
-    @Override public boolean key(int code) { return false; }
+    @Override
+    public boolean key(int code) {
+        if (bootLayer != null && bootLayer.getParent() == this) return false;
+        boolean open = overlay.getVisibility() == VISIBLE;
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_B) return back();
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_START) { host.tick(); if (open) closeOverlay(); else showApps(); return true; }
+        if (open) return false;
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_Y) { host.random(); return true; }
+        if (code == android.view.KeyEvent.KEYCODE_BUTTON_X) { host.quick(); return true; }
+        if ((code == android.view.KeyEvent.KEYCODE_BUTTON_R1 || code == android.view.KeyEvent.KEYCODE_BUTTON_L1) && !wins.isEmpty()) {
+            int i = wins.indexOf(focused);
+            int d = code == android.view.KeyEvent.KEYCODE_BUTTON_R1 ? 1 : -1;
+            Win n = wins.get(((i < 0 ? 0 : i) + d + wins.size()) % wins.size());
+            host.tick();
+            if (n.min) restore(n); else focus(n);
+            return true;
+        }
+        if (focused != null && !focused.min) return false;
+        boolean mac = style == MAC;
+        int step = 0;
+        switch (code) {
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: step = 1; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: step = -1; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: step = mac ? -deskRows : deskRows; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: step = mac ? deskRows : -deskRows; break;
+            case android.view.KeyEvent.KEYCODE_BUTTON_A:
+            case android.view.KeyEvent.KEYCODE_DPAD_CENTER:
+            case android.view.KeyEvent.KEYCODE_ENTER:
+                if (selIdx < 0 || selIdx >= deskTotal) { selectIdx(0); return true; }
+                host.tick();
+                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) host.settings(); else open(pg); }
+                else { List<GameInfo> g = deskGames(); int k = selIdx - SYSORD.length; if (k < g.size()) host.launch(g.get(k)); }
+                return true;
+            default: return false;
+        }
+        if (selIdx < 0) { selectIdx(0); return true; }
+        if (Math.abs(step) == 1) {
+            int r = selIdx % deskRows;
+            if ((step == 1 && r == deskRows - 1) || (step == -1 && r == 0)) return true;
+        }
+        int n = selIdx + step;
+        if (n >= 0 && n < deskTotal) selectIdx(n);
+        return true;
+    }
+
+    private void selectIdx(int i) {
+        selIdx = i;
+        if (i < SYSORD.length) selPkg = "sys" + SYSORD[i];
+        else {
+            List<GameInfo> g = deskGames();
+            int k = i - SYSORD.length;
+            selPkg = k < g.size() ? g.get(k).pkg : "";
+        }
+        host.tick();
+        buildDesktop();
+    }
+
+    // ---- karakter pendamping (skrip dialog, tanpa AI online)
+    private final Runnable autoTalk = new Runnable() {
+        @Override public void run() {
+            int t = store.geti("charTalk", 1);
+            if (chv != null && chv.isAttachedToWindow() && t > 0) say(null);
+            hd.postDelayed(this, t == 2 ? 12000 + rnd.nextInt(8000) : 28000 + rnd.nextInt(20000));
+        }
+    };
+    private final Runnable hideBubble = () -> {
+        if (bubble != null) bubble.animate().alpha(0f).setDuration(220).withEndAction(() -> bubble.setVisibility(GONE)).start();
+        if (chv != null) chv.setTalking(false);
+    };
+
+    private void buildChar() {
+        hd.removeCallbacks(autoTalk);
+        charBox.removeAllViews();
+        chv = null;
+        bubble = null;
+        if (!store.getb("charOn", true)) return;
+        int kind = store.geti("charKind", 0);
+        android.graphics.Bitmap custom = null;
+        if (kind == 4) {
+            File f = new File(getContext().getFilesDir(), "char.png");
+            if (f.exists()) custom = BitmapFactory.decodeFile(f.getAbsolutePath());
+            if (custom == null) kind = 0;
+        }
+        LinearLayout col = u.vbox();
+        col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        int size = u.dp(Math.round(72 * store.geti("charSize", 100) / 100f));
+        bubble = u.tv("", 11, u.text, true);
+        bubble.setMaxWidth(u.dp(150));
+        bubble.setPadding(u.dp(10), u.dp(6), u.dp(10), u.dp(6));
+        GradientDrawable bg = u.rr((u.panel & 0xFFFFFF) | 0xEE000000, 12);
+        bg.setStroke(u.dp(1), u.accent);
+        bubble.setBackground(bg);
+        bubble.setVisibility(GONE);
+        col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
+        chv = new CharacterView(getContext());
+        chv.set(kind, custom, u.accent);
+        chv.setOnTapListener(() -> { host.tick(); say(null); });
+        col.addView(chv, new LinearLayout.LayoutParams(size, size));
+        boolean right = store.geti("charSide", 1) != 0;
+        if (style == MAC) right = !right;
+        LayoutParams lp = new LayoutParams(-2, -2);
+        lp.gravity = Gravity.BOTTOM | (right ? Gravity.END : Gravity.START);
+        lp.leftMargin = u.dp(6);
+        lp.rightMargin = u.dp(6);
+        charBox.addView(col, lp);
+        if (store.geti("charTalk", 1) > 0) hd.postDelayed(autoTalk, 20000);
+    }
+
+    private void say(String msg) {
+        if (bubble == null || chv == null) return;
+        String s = msg != null ? msg : phrase();
+        bubble.setText(s);
+        bubble.setVisibility(VISIBLE);
+        bubble.setAlpha(0f);
+        bubble.animate().alpha(1f).setDuration(200).start();
+        chv.setTalking(true);
+        hd.removeCallbacks(hideBubble);
+        hd.postDelayed(hideBubble, 4500);
+    }
+
+    private String phrase() {
+        List<String> m = new ArrayList<>();
+        String nm = store.gets("charName", "Nova");
+        Intent bi = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (bi != null) {
+            int lv = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int sc = bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int st = bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            boolean chg = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+            int pct = lv * 100 / Math.max(1, sc);
+            if (lv >= 0 && pct <= 20 && !chg) m.add("Baterai tinggal " + pct + "%. Colok dulu ya.");
+            if (chg) m.add("Lagi mengisi daya. Santai dulu.");
+        }
+        List<GameInfo> g = new ArrayList<>(host.games());
+        if (!g.isEmpty()) {
+            Collections.sort(g, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+            if (store.lastPlayed(g.get(0).pkg) > 0) m.add("Lanjut main " + g.get(0).label + "?");
+            m.add("Ada " + g.size() + " game di desktopmu.");
+        }
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        if (h >= 23 || h < 4) m.add("Sudah larut. Jangan lupa istirahat.");
+        m.add("Tarik pojok kanan bawah jendela untuk mengubah ukuran.");
+        m.add("Ketuk dua kali bilah judul untuk memaksimalkan jendela.");
+        m.add("Tekan lama desktop untuk ganti gaya OS.");
+        m.add("Halo! Aku " + nm + ".");
+        return m.get(rnd.nextInt(m.size()));
+    }
 
     @Override
     public void focusRandom(GameInfo g) {
@@ -291,6 +451,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     @Override
     protected void onDetachedFromWindow() {
+        hd.removeCallbacksAndMessages(null);
         KEEP.clear();
         for (Win w : wins) KEEP.add(w.page);
         KEEP_FOCUS = focused != null ? focused.page : -1;
@@ -319,12 +480,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (h <= 0) { desk.post(this::buildDesktop); return; }
         int cellH = u.dp(74);
         int rows = Math.max(1, h / cellH);
+        deskRows = rows;
         LinearLayout cols = u.hbox();
         LinearLayout colL = null;
         int n = 0;
         int[] sys = {1, 2, 3, 5, 4, 6};
         List<GameInfo> games = deskGames();
         int total = sys.length + Math.min(60, games.size());
+        deskTotal = total;
         for (int i = 0; i < total; i++) {
             if (n % rows == 0) {
                 colL = u.vbox();
@@ -1496,6 +1659,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         bl.topMargin = th + inset;
         bl.leftMargin = inset; bl.rightMargin = inset; bl.bottomMargin = inset;
         f.addView(w.body, bl);
+        w.grip = u.tv("\u25E2", 14, u.muted, true);
+        w.grip.setGravity(Gravity.END | Gravity.BOTTOM);
+        w.grip.setPadding(0, 0, u.dp(2), 0);
+        w.grip.setVisibility(w.max ? GONE : VISIBLE);
+        f.addView(w.grip, new LayoutParams(u.dp(28), u.dp(28), Gravity.BOTTOM | Gravity.END));
+        resizeGrip(w);
         w.frame = f;
         wins.add(w);
         winLayer.addView(f, frameParams(w));
@@ -1642,6 +1811,35 @@ final class DesktopV3 extends FrameLayout implements Shell {
         });
     }
 
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void resizeGrip(final Win w) {
+        final float[] st = new float[4];
+        w.grip.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    st[0] = e.getRawX(); st[1] = e.getRawY(); st[2] = w.w; st[3] = w.h;
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    int aw = winLayer.getWidth(), ah = winLayer.getHeight();
+                    w.w = (int) Math.max(u.dp(220), Math.min(aw - w.x, st[2] + e.getRawX() - st[0]));
+                    w.h = (int) Math.max(u.dp(140), Math.min(ah - w.y, st[3] + e.getRawY() - st[1]));
+                    LayoutParams lp = (LayoutParams) w.frame.getLayoutParams();
+                    lp.width = w.w;
+                    lp.height = w.h;
+                    w.frame.setLayoutParams(lp);
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    fill(w);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+    }
+
     private void fill(Win w) {
         w.body.removeAllViews();
         View v;
@@ -1700,6 +1898,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void toggleMax(Win w) {
         w.max = !w.max;
+        if (w.grip != null) w.grip.setVisibility(w.max ? GONE : VISIBLE);
         w.frame.setLayoutParams(frameParams(w));
         fill(w);
     }
