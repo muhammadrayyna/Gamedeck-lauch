@@ -380,7 +380,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
         chv = new CharacterView(getContext());
         chv.set(kind, custom, u.accent);
-        chv.setOnTapListener(() -> { host.tick(); say(null); });
+        chv.setOnTapListener(() -> { host.tick(); host.assistant(); });
         col.addView(chv, new LinearLayout.LayoutParams(size, size));
         boolean right = store.geti("charSide", 1) != 0;
         if (style == MAC) right = !right;

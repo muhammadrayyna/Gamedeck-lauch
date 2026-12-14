@@ -254,6 +254,34 @@ public class MainActivity extends Activity {
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
     }
 
+    private void showAssistant() {
+        for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof AssistantPanel) return;
+        AssistantPanel ap = new AssistantPanel(this, newUi(), store, new AssistantPanel.Host() {
+            public List<GameInfo> games() { return data.games; }
+            public void launch(GameInfo g) { MainActivity.this.launch(g); }
+            public void open(int page) { if (v2 != null) v2.show(page); }
+            public void settings() { showSettings(); }
+            public void quick() { showQuickMenu(); }
+            public void random() { playRandomV2(); }
+            public boolean dnd() { return policyOk() && nm().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL; }
+            public void setDnd(boolean on) {
+                if (!policyOk()) {
+                    toast("Aktifkan izin Jangan ganggu dulu.");
+                    try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); } catch (Exception ignored) { }
+                    return;
+                }
+                nm().setInterruptionFilter(on ? NotificationManager.INTERRUPTION_FILTER_NONE : NotificationManager.INTERRUPTION_FILTER_ALL);
+            }
+            public String[] themeNames() { return THEME_NAMES; }
+            public void setTheme(int i) { store.setTheme(i); store.setAccent(THEMES[i][0]); rebuildTheme(); }
+            public int[] accents() { return ACCENTS; }
+            public void setAccent(int c) { store.setAccent(c); rebuildTheme(); }
+            public void rebuild() { rebuildTheme(); }
+            public void tick() { sfx.play("tick"); }
+        });
+        outer.addView(ap, new FrameLayout.LayoutParams(MP, MP));
+    }
+
     private void showQuickMenu() {
         QuickMenu q = new QuickMenu(this, newUi(), store, sfx, new QuickMenu.Host() {
             public void openSettings() { showSettings(); }
@@ -290,6 +318,7 @@ public class MainActivity extends Activity {
             View top = outer.getChildAt(n - 1);
             if (top instanceof SettingsPanel) { ((SettingsPanel) top).dismiss(); return; }
             if (top instanceof QuickMenu) { ((QuickMenu) top).dismiss(); return; }
+            if (top instanceof AssistantPanel) { ((AssistantPanel) top).dismiss(); return; }
             if (top instanceof SetupWizard) return;
         }
         if (v2 != null && v2.back()) return;
@@ -860,6 +889,7 @@ public class MainActivity extends Activity {
                 public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
                 public void quick() { showQuickMenu(); }
+                public void assistant() { showAssistant(); }
                 public Set<String> favs() { return store.getSet("favs"); }
                 public void toggleFav(String pkg) { store.toggle("favs", pkg); }
                 public void tick() { sfx.play("tick"); }

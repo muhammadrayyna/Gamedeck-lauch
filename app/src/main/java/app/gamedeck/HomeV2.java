@@ -67,6 +67,7 @@ final class HomeV2 extends FrameLayout implements Shell {
         void setTheme(int i);
         int[] accents();
         void setAccent(int c);
+        void assistant();
     }
 
     static int PAGE = 0;
@@ -779,7 +780,7 @@ final class HomeV2 extends FrameLayout implements Shell {
         col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
         chv = new CharacterView(getContext());
         chv.set(kind, custom, u.accent);
-        chv.setOnTapListener(() -> { host.tick(); say(null); });
+        chv.setOnTapListener(() -> { host.tick(); host.assistant(); });
         col.addView(chv, new LinearLayout.LayoutParams(size, size));
         col.setPadding(u.dp(4), 0, u.dp(4), 0);
         return col;
