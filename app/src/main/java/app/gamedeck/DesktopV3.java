@@ -82,7 +82,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final android.os.Handler hd = new android.os.Handler();
     private final java.util.Random rnd = new java.util.Random();
     private int deskRows = 1, deskTotal = 0, selIdx = -1;
-    private static final int[] SYSORD = {1, 2, 3, 5, 4, 6};
+    private static final int[] SYSORD = {1, 2, 3, 5, 4, 6, 7};
+    private static android.graphics.Bitmap FACE;
 
     private final class Win {
         int page;
@@ -314,7 +315,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case android.view.KeyEvent.KEYCODE_ENTER:
                 if (selIdx < 0 || selIdx >= deskTotal) { selectIdx(0); return true; }
                 host.tick();
-                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) host.settings(); else open(pg); }
+                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) host.settings(); else if (pg == 7) host.miru(); else open(pg); }
                 else { List<GameInfo> g = deskGames(); int k = selIdx - SYSORD.length; if (k < g.size()) host.launch(g.get(k)); }
                 return true;
             default: return false;
@@ -359,7 +360,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         charBox.removeAllViews();
         chv = null;
         bubble = null;
-        if (!store.getb("charOn", true)) return;
+        // karakter tidak ditampilkan di Desktop: Miru dibuka lewat ikon kecil
+        if (true) return;
         LinearLayout col = u.vbox();
         col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         int size = u.dp(Math.round(72 * store.geti("charSize", 100) / 100f));
@@ -480,7 +482,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout cols = u.hbox();
         LinearLayout colL = null;
         int n = 0;
-        int[] sys = {1, 2, 3, 5, 4, 6};
+        int[] sys = SYSORD;
         List<GameInfo> games = deskGames();
         int total = sys.length + Math.min(60, games.size());
         deskTotal = total;
@@ -559,9 +561,35 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return g;
     }
 
+    /** ikon kecil Miru: wajah dari frame pertama klip idle; cadangan berupa tile hati */
+    private View miruFace() {
+        if (FACE == null && android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                android.graphics.ImageDecoder.Source s = android.graphics.ImageDecoder.createSource(getContext().getAssets(), "emo/idle.webp");
+                android.graphics.Bitmap b = android.graphics.ImageDecoder.decodeBitmap(s, (d, i, sr) -> {
+                    d.setTargetSize(216, 384);
+                    d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+                FACE = android.graphics.Bitmap.createBitmap(b, 20, 12, 176, 176);
+            } catch (Exception ignored) { }
+        }
+        if (FACE == null) {
+            TextView t = u.tv("\u2665", 20, 0xFF05060A, true);
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(u.rr(0xFFFF7BAC, 10));
+            return t;
+        }
+        ImageView iv = new ImageView(getContext());
+        iv.setImageBitmap(FACE);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(u.rr(0xFF2A1638, 10));
+        roundClip(iv, 10);
+        return iv;
+    }
+
     private View sysIcon(final int page) {
-        TextView g = sysTile(page, 20);
-        final String name = page == 6 ? "Pengaturan" : TITLES[page];
+        View g = page == 7 ? miruFace() : sysTile(page, 20);
+        final String name = page == 6 ? "Pengaturan" : page == 7 ? "Miru" : TITLES[page];
         LinearLayout c = u.vbox();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(u.dp(3), u.dp(5), u.dp(3), u.dp(3));
@@ -575,7 +603,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         t.setGravity(Gravity.CENTER);
         t.setShadowLayer(u.dp(2), 0, u.dp(1), 0xCC000000);
         c.addView(t, u.lpm(-1, -2, 0, 3, 0, 0));
-        c.setOnClickListener(v -> { host.tick(); if (page == 6) host.settings(); else open(page); });
+        c.setOnClickListener(v -> { host.tick(); if (page == 6) host.settings(); else if (page == 7) host.miru(); else open(page); });
         u.press(c);
         return c;
     }

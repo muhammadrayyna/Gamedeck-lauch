@@ -51,7 +51,7 @@ final class MiruRoom extends FrameLayout {
         // karakter di tengah
         chv = AvatarFactory.make(c, store, ui.accent);
         chv.setOnTapListener(() -> tick.run());
-        addView(chv.view(), new LayoutParams(ui.dp(120), ui.dp(200), Gravity.CENTER_HORIZONTAL | Gravity.TOP));
+        addView(chv.view(), new LayoutParams(ui.dp(160), ui.dp(280), Gravity.CENTER_HORIZONTAL | Gravity.TOP));
 
         // kiri: riwayat obrolan
         logScroll = new ScrollView(c);
@@ -141,13 +141,12 @@ final class MiruRoom extends FrameLayout {
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
         if (h <= 0) return;
-        int ch = Math.max(u.dp(140), h - u.dp(70));
-        int[] sz = chv.size(Math.round(ch / (chv instanceof EmotionView ? 1.45f : 1f)));
-        if (!(chv instanceof EmotionView)) sz = new int[]{ch, ch};
+        // karakter memenuhi layar dari atas ke bawah; badan menyatu dengan tepi bawah layar
+        int[] sz = chv instanceof EmotionView ? new int[]{Math.round(h * 9f / 16f), h} : new int[]{Math.min(h, w), Math.min(h, w)};
         LayoutParams lp = (LayoutParams) chv.view().getLayoutParams();
         lp.width = sz[0];
         lp.height = sz[1];
-        lp.topMargin = u.dp(26);
+        lp.topMargin = 0;
         chv.view().setLayoutParams(lp);
     }
 
