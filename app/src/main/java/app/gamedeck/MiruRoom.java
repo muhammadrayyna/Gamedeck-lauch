@@ -38,7 +38,8 @@ final class MiruRoom extends FrameLayout {
     private final android.os.Handler hd = new android.os.Handler();
     private final List<String[]> hist = HIST;
     private TextView thinking;
-    private boolean laidOut;
+    private android.widget.HorizontalScrollView chipsH;
+    private int sideMax = 0;
 
     MiruRoom(Context c, Ui ui, Store store, Runnable tick) {
         super(c);
@@ -48,50 +49,51 @@ final class MiruRoom extends FrameLayout {
         setClickable(true);
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0B0D18, 0xFF1A1230, 0xFF2A1638}));
 
-        // karakter di tengah
+        // karakter di tengah, setinggi layar (dasar klip menempel di tepi bawah)
         chv = AvatarFactory.make(c, store, ui.accent);
         chv.setOnTapListener(() -> tick.run());
-        addView(chv.view(), new LayoutParams(ui.dp(160), ui.dp(280), Gravity.CENTER_HORIZONTAL | Gravity.TOP));
+        addView(chv.view(), new LayoutParams(ui.dp(154), ui.dp(274), Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
-        // kiri: riwayat obrolan
+        // riwayat obrolan seluruh lebar: pesan Miru di kiri, pesan kita di kanan
         logScroll = new ScrollView(c);
         logScroll.setVerticalScrollBarEnabled(false);
         log = ui.vbox();
         log.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
         logScroll.addView(log);
-        LayoutParams llp = new LayoutParams(ui.dp(230), -1, Gravity.START);
+        LayoutParams llp = new LayoutParams(-1, -1);
         llp.leftMargin = ui.dp(14);
+        llp.rightMargin = ui.dp(14);
         llp.topMargin = ui.dp(44);
-        llp.bottomMargin = ui.dp(60);
+        llp.bottomMargin = ui.dp(96);
         addView(logScroll, llp);
 
-        // kanan: pesan cepat
-        LinearLayout chips = ui.vbox();
-        chips.setGravity(Gravity.END);
+        // pesan cepat: baris kecil di kiri bawah
+        chipsH = new android.widget.HorizontalScrollView(c);
+        chipsH.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = ui.hbox();
         String[] cs = {"Halo Miru!", "Aku capek", "Semangati aku", "Ceritakan lelucon", "Kamu lagi apa?"};
         for (final String s : cs) {
             TextView t = ui.tv(s, 11, ui.text, false);
             t.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
-            t.setBackground(ui.rr(0x2AFFFFFF, 14));
+            t.setBackground(ui.rr(0x44000000, 14));
             t.setOnClickListener(v -> send(s));
             ui.press(t);
-            chips.addView(t, ui.lpm(-2, -2, 0, 0, 0, 6));
+            chips.addView(t, ui.lpm(-2, -2, 0, 0, 6, 0));
         }
-        LayoutParams clp = new LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL);
-        clp.rightMargin = ui.dp(14);
-        addView(chips, clp);
+        chipsH.addView(chips);
+        LayoutParams clp = new LayoutParams(ui.dp(220), -2, Gravity.START | Gravity.BOTTOM);
+        clp.leftMargin = ui.dp(14);
+        clp.bottomMargin = ui.dp(54);
+        addView(chipsH, clp);
 
-        // atas: kembali, nama, atur AI
-        TextView back = ui.tv("\u2039  Kembali", 13, ui.text, true);
+        // atas: kembali dan atur AI
+        TextView back = ui.tv("\u2039  Miru", 14, ui.text, true);
         back.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(6));
         back.setOnClickListener(v -> dismiss());
         addView(back, new LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
-        TextView nm = ui.tv("Miru", 14, ui.text, true);
-        nm.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(6));
-        addView(nm, new LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL | Gravity.TOP));
         TextView cfg = ui.tv("\u2699  Atur AI", 11, ui.text, true);
         cfg.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
-        cfg.setBackground(ui.rr(0x2AFFFFFF, 12));
+        cfg.setBackground(ui.rr(0x44000000, 12));
         cfg.setOnClickListener(v -> { tick.run(); aiSetup(); });
         ui.press(cfg);
         LayoutParams cfl = new LayoutParams(-2, -2, Gravity.END | Gravity.TOP);
@@ -110,7 +112,7 @@ final class MiruRoom extends FrameLayout {
         input.setSingleLine(true);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
         input.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
-        input.setBackground(ui.rr(0x2AFFFFFF, 20));
+        input.setBackground(ui.rr(0x88141420, 20));
         input.setOnEditorActionListener((v, a, e) -> { send(input.getText().toString()); return true; });
         row.addView(input, ui.lp(0, -2, 1f));
         TextView go = ui.tv("Kirim", 12, 0xFF05060A, true);
@@ -121,8 +123,8 @@ final class MiruRoom extends FrameLayout {
         ui.press(go);
         row.addView(go, ui.lpm(-2, -2, 6, 0, 0, 0));
         LayoutParams rlp = new LayoutParams(-1, -2, Gravity.BOTTOM);
-        rlp.leftMargin = ui.dp(60);
-        rlp.rightMargin = ui.dp(60);
+        rlp.leftMargin = ui.dp(14);
+        rlp.rightMargin = ui.dp(14);
         rlp.bottomMargin = ui.dp(8);
         addView(row, rlp);
 
@@ -140,14 +142,23 @@ final class MiruRoom extends FrameLayout {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        if (h <= 0) return;
-        // karakter memenuhi layar dari atas ke bawah; badan menyatu dengan tepi bawah layar
-        int[] sz = chv instanceof EmotionView ? new int[]{Math.round(h * 9f / 16f), h} : new int[]{Math.min(h, w), Math.min(h, w)};
+        if (h <= 0 || w <= 0) return;
+        boolean clip = chv instanceof EmotionView;
+        int cw = clip ? Math.round(h * 9f / 16f) : Math.min(h, w / 2);
+        int chh = clip ? h : cw;
         LayoutParams lp = (LayoutParams) chv.view().getLayoutParams();
-        lp.width = sz[0];
-        lp.height = sz[1];
-        lp.topMargin = 0;
+        lp.width = cw;
+        lp.height = chh;
         chv.view().setLayoutParams(lp);
+        // gelembung tidak boleh menutupi karakter di tengah
+        sideMax = Math.max(u.dp(120), (w - cw) / 2 - u.dp(30));
+        for (int i = 0; i < log.getChildCount(); i++) {
+            View v = log.getChildAt(i);
+            if (v instanceof TextView) ((TextView) v).setMaxWidth(sideMax);
+        }
+        LayoutParams cl = (LayoutParams) chipsH.getLayoutParams();
+        cl.width = sideMax;
+        chipsH.setLayoutParams(cl);
     }
 
     private String greeting() {
@@ -166,8 +177,8 @@ final class MiruRoom extends FrameLayout {
     private void bubble(String s, boolean me) {
         TextView t = u.tv(s, 12, me ? 0xFF05060A : u.text, false);
         t.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
-        t.setMaxWidth(u.dp(220));
-        t.setBackground(u.rr(me ? u.accent : 0x33FFFFFF, 14));
+        t.setMaxWidth(sideMax > 0 ? sideMax : u.dp(200));
+        t.setBackground(u.rr(me ? u.accent : 0x55000000, 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.gravity = me ? Gravity.END : Gravity.START;
         lp.bottomMargin = u.dp(6);

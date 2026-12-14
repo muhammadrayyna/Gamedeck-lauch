@@ -360,32 +360,33 @@ final class DesktopV3 extends FrameLayout implements Shell {
         charBox.removeAllViews();
         chv = null;
         bubble = null;
-        // karakter tidak ditampilkan di Desktop: Miru dibuka lewat ikon kecil
-        if (true) return;
-        LinearLayout col = u.vbox();
-        col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        int size = u.dp(Math.round(72 * store.geti("charSize", 100) / 100f));
-        bubble = u.tv("", 11, u.text, true);
-        bubble.setMaxWidth(u.dp(150));
-        bubble.setPadding(u.dp(10), u.dp(6), u.dp(10), u.dp(6));
-        GradientDrawable bg = u.rr((u.panel & 0xFFFFFF) | 0xEE000000, 12);
-        bg.setStroke(u.dp(1), u.accent);
-        bubble.setBackground(bg);
-        bubble.setVisibility(GONE);
-        col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
-        chv = AvatarFactory.make(getContext(), store, u.accent);
-        chv.setOnTapListener(() -> { host.tick(); host.miru(); });
-        chv.setOnLongListener(() -> { host.tick(); host.assistant(); });
-        int[] csz = chv.size(size);
-        col.addView(chv.view(), new LinearLayout.LayoutParams(csz[0], csz[1]));
+        if (!store.getb("charOn", true)) return;
+        // di Desktop hanya ikon Miru kecil: ketuk membuka obrolan, tekan lama membuka asisten offline
+        ImageView ic = new ImageView(getContext());
+        try (java.io.InputStream is = getContext().getAssets().open("emo/miru_icon.png")) {
+            ic.setImageBitmap(BitmapFactory.decodeStream(is));
+        } catch (Exception ignored) { ic.setBackgroundColor(u.accent); }
+        ic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        roundClip(ic, 22);
+        GradientDrawable ring = u.rr(0x00000000, 22);
+        ring.setStroke(u.dp(2), u.accent);
+        FrameLayout box = new FrameLayout(getContext());
+        box.addView(ic, new LayoutParams(-1, -1));
+        View rv = new View(getContext());
+        rv.setBackground(ring);
+        box.addView(rv, new LayoutParams(-1, -1));
+        box.setElevation(u.dp(6));
+        box.setOnClickListener(v -> { host.tick(); host.miru(); });
+        box.setOnLongClickListener(v -> { host.tick(); host.assistant(); return true; });
+        u.press(box);
         boolean right = store.geti("charSide", 1) != 0;
         if (style == MAC) right = !right;
-        LayoutParams lp = new LayoutParams(-2, -2);
+        LayoutParams lp = new LayoutParams(u.dp(44), u.dp(44));
         lp.gravity = Gravity.BOTTOM | (right ? Gravity.END : Gravity.START);
-        lp.leftMargin = u.dp(6);
-        lp.rightMargin = u.dp(6);
-        charBox.addView(col, lp);
-        if (store.geti("charTalk", 1) > 0) hd.postDelayed(autoTalk, 20000);
+        lp.leftMargin = u.dp(8);
+        lp.rightMargin = u.dp(8);
+        lp.bottomMargin = u.dp(4);
+        charBox.addView(box, lp);
     }
 
     private void say(String msg) {
