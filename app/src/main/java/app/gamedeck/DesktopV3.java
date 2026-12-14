@@ -372,7 +372,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         bubble.setVisibility(GONE);
         col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
         chv = AvatarFactory.make(getContext(), store, u.accent);
-        chv.setOnTapListener(() -> { host.tick(); host.assistant(); });
+        chv.setOnTapListener(() -> { host.tick(); host.miru(); });
+        chv.setOnLongListener(() -> { host.tick(); host.assistant(); });
         int[] csz = chv.size(size);
         col.addView(chv.view(), new LinearLayout.LayoutParams(csz[0], csz[1]));
         boolean right = store.geti("charSide", 1) != 0;
@@ -1528,6 +1529,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         rnd.setOnClickListener(v -> { closeOverlay(); host.random(); });
         u.press(rnd);
         nav.addView(rnd, u.lpm(-1, -2, 0, 0, 0, 2));
+        TextView miru = u.tv("♥  Miru (AI)", 12, u.text, true);
+        miru.setPadding(u.dp(10), u.dp(7), u.dp(10), u.dp(7));
+        miru.setOnClickListener(v -> { closeOverlay(); host.miru(); });
+        u.press(miru);
+        nav.addView(miru, u.lpm(-1, -2, 0, 0, 0, 2));
+        TextView bot = u.tv("⌘  Asisten offline", 12, u.text, true);
+        bot.setPadding(u.dp(10), u.dp(7), u.dp(10), u.dp(7));
+        bot.setOnClickListener(v -> { closeOverlay(); host.assistant(); });
+        u.press(bot);
+        nav.addView(bot, u.lpm(-1, -2, 0, 0, 0, 2));
         TextView set = u.tv("⚙  Pengaturan", 12, u.text, true);
         set.setPadding(u.dp(10), u.dp(7), u.dp(10), u.dp(7));
         set.setOnClickListener(v -> { closeOverlay(); host.settings(); });

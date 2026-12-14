@@ -68,6 +68,7 @@ final class HomeV2 extends FrameLayout implements Shell {
         int[] accents();
         void setAccent(int c);
         void assistant();
+        void miru();
     }
 
     static int PAGE = 0;
@@ -773,7 +774,8 @@ final class HomeV2 extends FrameLayout implements Shell {
         bubble.setVisibility(View.GONE);
         col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
         chv = AvatarFactory.make(getContext(), store, u.accent);
-        chv.setOnTapListener(() -> { host.tick(); host.assistant(); });
+        chv.setOnTapListener(() -> { host.tick(); host.miru(); });
+        chv.setOnLongListener(() -> { host.tick(); host.assistant(); });
         int[] csz = chv.size(size);
         col.addView(chv.view(), new LinearLayout.LayoutParams(csz[0], csz[1]));
         col.setPadding(u.dp(4), 0, u.dp(4), 0);

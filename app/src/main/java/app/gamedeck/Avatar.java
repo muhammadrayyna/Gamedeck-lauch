@@ -7,6 +7,7 @@ interface Avatar {
     View view();
     void setTalking(boolean t);
     void setOnTapListener(Runnable r);
+    void setOnLongListener(Runnable r);
     void bounce();
     /** emosi sesaat: netral, senang, sedih, marah, kaget, malu, lelah, kepanasan, berpikir */
     void emote(String e);

@@ -33,6 +33,8 @@ final class CharacterView extends View implements Avatar {
     private boolean talking;
     private ValueAnimator anim;
     private Runnable onTap;
+    private boolean longDone;
+    private final Runnable longTap = () -> { longDone = true; performLongClick(); };
 
     CharacterView(Context c) {
         super(c);
@@ -52,15 +54,25 @@ final class CharacterView extends View implements Avatar {
     @Override public int[] size(int base) { return new int[]{base, base}; }
 
     @Override public void setOnTapListener(Runnable r) { onTap = r; }
+    @Override public void setOnLongListener(Runnable r) { setOnLongClickListener(r == null ? null : v -> { r.run(); return true; }); }
 
     @Override public void bounce() { tapAt = SystemClock.uptimeMillis(); }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-            bounce();
-            if (onTap != null) onTap.run();
-            performClick();
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            longDone = false;
+            if (hasOnClickListeners() || isLongClickable()) postDelayed(longTap, 550);
+        } else if (a == MotionEvent.ACTION_CANCEL) {
+            removeCallbacks(longTap);
+        } else if (a == MotionEvent.ACTION_UP) {
+            removeCallbacks(longTap);
+            if (!longDone) {
+                bounce();
+                if (onTap != null) onTap.run();
+                performClick();
+            }
         }
         return true;
     }

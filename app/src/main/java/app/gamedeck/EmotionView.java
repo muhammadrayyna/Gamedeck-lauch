@@ -20,7 +20,7 @@ import java.util.List;
  */
 final class EmotionView extends FrameLayout implements Avatar {
     private static final List<String> CLIPS = Arrays.asList(
-            "idle", "senang", "sedih", "marah", "kepanasan", "lelah", "kaget", "malu");
+            "idle", "senang", "sedih", "marah", "kepanasan", "lelah", "kaget", "malu", "mengantuk", "berpikir");
 
     static boolean available(Context c) {
         if (Build.VERSION.SDK_INT < 28) return false;
@@ -36,7 +36,9 @@ final class EmotionView extends FrameLayout implements Avatar {
     private ImageView front, back;
     private String cur = "";
     private String mood = null;
-    private Runnable onTap;
+    private Runnable onTap, onLong;
+    private boolean longFired;
+    private final Runnable longRun = () -> { longFired = true; if (onLong != null) onLong.run(); };
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             setMood(EmotionEngine.mood(getContext()));
@@ -59,6 +61,7 @@ final class EmotionView extends FrameLayout implements Avatar {
     @Override public View view() { return this; }
     @Override public void setTalking(boolean t) { }
     @Override public void setOnTapListener(Runnable r) { onTap = r; }
+    @Override public void setOnLongListener(Runnable r) { onLong = r; }
     @Override public int[] size(int base) {
         int h = Math.round(base * 1.45f);
         return new int[]{Math.round(h * 9f / 16f), h};
@@ -72,19 +75,31 @@ final class EmotionView extends FrameLayout implements Avatar {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-            bounce();
-            if (onTap != null) onTap.run();
-            performClick();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                longFired = false;
+                if (onLong != null) hd.postDelayed(longRun, 550);
+                return true;
+            case MotionEvent.ACTION_UP:
+                hd.removeCallbacks(longRun);
+                if (!longFired) {
+                    bounce();
+                    if (onTap != null) onTap.run();
+                    performClick();
+                }
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                hd.removeCallbacks(longRun);
+                return true;
+            default:
+                return true;
         }
-        return true;
     }
 
     private static String norm(String e) {
         if (e == null) return "idle";
         switch (e) {
-            case "mengantuk": return "lelah";
-            case "netral": case "berpikir": case "bicara": return "idle";
+            case "netral": case "bicara": return "idle";
             default: return CLIPS.contains(e) ? e : "idle";
         }
     }

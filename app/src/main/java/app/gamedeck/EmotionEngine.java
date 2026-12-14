@@ -26,7 +26,7 @@ final class EmotionEngine {
             if (pct <= 15 && !chg) return "lelah";
         }
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        if (h >= 0 && h < 4) return "lelah";
+        if (h >= 0 && h < 4) return "mengantuk";
         return null;
     }
 
@@ -43,7 +43,9 @@ final class EmotionEngine {
         if (has(q, "marah", "kesal", "sebel", "sebal", "benci", "bodoh", "jelek", "nyebelin", "kampret")) return "marah";
         if (has(q, "cantik", "manis", "imut", "sayang", "cinta", "suka kamu", "pacar", "malu")) return "malu";
         if (has(q, "sedih", "kecewa", "maaf", "gagal", "kalah", "menyesal", "nangis", "kehilangan")) return "sedih";
-        if (has(q, "capek", "lelah", "ngantuk", "mengantuk", "lemas", "baterai tinggal", "colok", "larut", "istirahat")) return "lelah";
+        if (has(q, "ngantuk", "mengantuk", "tidur", "larut", "begadang")) return "mengantuk";
+        if (has(q, "capek", "lelah", "lemas", "baterai tinggal", "colok", "istirahat")) return "lelah";
+        if (has(q, "mikir", "bingung", "hmm", "kenapa", "bagaimana", "gimana", "apa ya", "menurutmu")) return "berpikir";
         if (has(q, "kaget", "astaga", "wow", "serius", "hah", "tidak mungkin", "masa")) return "kaget";
         if (has(q, "makasih", "terima kasih", "hebat", "keren", "bagus", "mantap", "senang", "asik", "asyik", "yey", "haha", "wkwk", "selamat", "menang", "halo", "hai")) return "senang";
         return null;

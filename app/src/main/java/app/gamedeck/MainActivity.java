@@ -254,6 +254,11 @@ public class MainActivity extends Activity {
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
     }
 
+    private void showMiru() {
+        for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof MiruRoom) return;
+        outer.addView(new MiruRoom(this, newUi(), store, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
+    }
+
     private void showAssistant() {
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof AssistantPanel) return;
         AssistantPanel ap = new AssistantPanel(this, newUi(), store, new AssistantPanel.Host() {
@@ -319,6 +324,7 @@ public class MainActivity extends Activity {
             if (top instanceof SettingsPanel) { ((SettingsPanel) top).dismiss(); return; }
             if (top instanceof QuickMenu) { ((QuickMenu) top).dismiss(); return; }
             if (top instanceof AssistantPanel) { ((AssistantPanel) top).dismiss(); return; }
+            if (top instanceof MiruRoom) { ((MiruRoom) top).dismiss(); return; }
             if (top instanceof SetupWizard) return;
         }
         if (v2 != null && v2.back()) return;
@@ -890,6 +896,7 @@ public class MainActivity extends Activity {
                 public void settings() { showSettings(); }
                 public void quick() { showQuickMenu(); }
                 public void assistant() { showAssistant(); }
+                public void miru() { showMiru(); }
                 public Set<String> favs() { return store.getSet("favs"); }
                 public void toggleFav(String pkg) { store.toggle("favs", pkg); }
                 public void tick() { sfx.play("tick"); }
