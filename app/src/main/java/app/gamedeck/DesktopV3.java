@@ -77,7 +77,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private Runnable pendingBoot;
     private FrameLayout bootLayer;
     private FrameLayout charBox;
-    private CharacterView chv;
+    private Avatar chv;
     private TextView bubble;
     private final android.os.Handler hd = new android.os.Handler();
     private final java.util.Random rnd = new java.util.Random();
@@ -345,7 +345,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final Runnable autoTalk = new Runnable() {
         @Override public void run() {
             int t = store.geti("charTalk", 1);
-            if (chv != null && chv.isAttachedToWindow() && t > 0) say(null);
+            if (chv != null && chv.view().isAttachedToWindow() && t > 0) say(null);
             hd.postDelayed(this, t == 2 ? 12000 + rnd.nextInt(8000) : 28000 + rnd.nextInt(20000));
         }
     };
@@ -360,13 +360,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         chv = null;
         bubble = null;
         if (!store.getb("charOn", true)) return;
-        int kind = store.geti("charKind", 0);
-        android.graphics.Bitmap custom = null;
-        if (kind == 4) {
-            File f = new File(getContext().getFilesDir(), "char.png");
-            if (f.exists()) custom = BitmapFactory.decodeFile(f.getAbsolutePath());
-            if (custom == null) kind = 0;
-        }
         LinearLayout col = u.vbox();
         col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         int size = u.dp(Math.round(72 * store.geti("charSize", 100) / 100f));
@@ -378,10 +371,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         bubble.setBackground(bg);
         bubble.setVisibility(GONE);
         col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
-        chv = new CharacterView(getContext());
-        chv.set(kind, custom, u.accent);
+        chv = AvatarFactory.make(getContext(), store, u.accent);
         chv.setOnTapListener(() -> { host.tick(); host.assistant(); });
-        col.addView(chv, new LinearLayout.LayoutParams(size, size));
+        int[] csz = chv.size(size);
+        col.addView(chv.view(), new LinearLayout.LayoutParams(csz[0], csz[1]));
         boolean right = store.geti("charSide", 1) != 0;
         if (style == MAC) right = !right;
         LayoutParams lp = new LayoutParams(-2, -2);
@@ -396,6 +389,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (bubble == null || chv == null) return;
         String s = msg != null ? msg : phrase();
         bubble.setText(s);
+        String em = EmotionEngine.fromText(s);
+        if (em != null) chv.emote(em);
         bubble.setVisibility(VISIBLE);
         bubble.setAlpha(0f);
         bubble.animate().alpha(1f).setDuration(200).start();

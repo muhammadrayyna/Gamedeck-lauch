@@ -60,7 +60,7 @@ final class AssistantPanel extends FrameLayout {
     private final Host host;
     private final LinearLayout log;
     private final ScrollView logScroll;
-    private final CharacterView chv;
+    private final Avatar chv;
     private final EditText input;
     private final android.os.Handler hd = new android.os.Handler();
     private final List<String[]> hist = new ArrayList<>();
@@ -85,17 +85,10 @@ final class AssistantPanel extends FrameLayout {
         back.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4));
         back.setOnClickListener(v -> dismiss());
         left.addView(back, ui.lpm(-2, -2, 0, 0, 0, 6));
-        chv = new CharacterView(c);
-        int kind = store.geti("charKind", 0);
-        Bitmap custom = null;
-        if (kind == 4) {
-            File f = new File(c.getFilesDir(), "char.png");
-            if (f.exists()) custom = BitmapFactory.decodeFile(f.getAbsolutePath());
-            if (custom == null) kind = 0;
-        }
-        chv.set(kind, custom, ui.accent);
+        chv = AvatarFactory.make(c, store, ui.accent);
         chv.setOnTapListener(() -> host.tick());
-        left.addView(chv, new LinearLayout.LayoutParams(ui.dp(110), ui.dp(110)));
+        int[] csz = chv.size(ui.dp(chv instanceof EmotionView ? 72 : 110));
+        left.addView(chv.view(), new LinearLayout.LayoutParams(csz[0], csz[1]));
         left.addView(ui.tv(store.gets("charName", "Nova"), 14, ui.text, true), ui.lpm(-2, -2, 0, 4, 0, 0));
         left.addView(ui.tv(store.gets("aiKey", "").isEmpty() ? "Asisten lokal" : "AI online", 10, ui.muted, false));
         TextView cfg = ui.tv("\u2699  Atur AI", 11, ui.text, true);
@@ -193,8 +186,15 @@ final class AssistantPanel extends FrameLayout {
         input.setText("");
         host.tick();
         bubble(q, true);
+        String eu = EmotionEngine.fromText(q);
+        if (eu != null) chv.emote(eu);
         String r = reply(q);
-        if (r != null) { bot(r); return; }
+        if (r != null) {
+            String er = EmotionEngine.fromText(r);
+            if (er != null && eu == null) chv.emote(er);
+            bot(r);
+            return;
+        }
         askAi(q);
     }
 
@@ -366,7 +366,9 @@ final class AssistantPanel extends FrameLayout {
         return "Kamu " + store.gets("charName", "Nova") + ", asisten karakter di launcher game bernama QXO. "
                 + "Jawab dalam bahasa Indonesia yang santai, singkat (1-3 kalimat), ramah. "
                 + "Pengguna punya " + host.games().size() + " game. Kamu tidak bisa mengendalikan perangkat selain lewat perintah "
-                + "yang sudah dikenali aplikasi (buka game, ganti tema, dll); jika diminta, sarankan mengetik \"bantuan\".";
+                + "yang sudah dikenali aplikasi (buka game, ganti tema, dll); jika diminta, sarankan mengetik \"bantuan\". "
+                + "Awali SETIAP jawaban dengan satu label emosi dalam kurung siku sesuai perasaanmu, salah satu dari: "
+                + "[netral] [senang] [sedih] [marah] [kaget] [malu] [lelah] [kepanasan]. Contoh: [senang] Wah, asik banget!";
     }
 
     private void askAi(final String q) {
@@ -393,12 +395,18 @@ final class AssistantPanel extends FrameLayout {
             } catch (Exception e) {
                 out = "Gagal menghubungi AI: " + e.getMessage();
             }
+            String tg = null;
+            java.util.regex.Matcher mt = java.util.regex.Pattern.compile("^\\s*\\[(\\p{L}+)\\]\\s*").matcher(out);
+            if (mt.find()) { tg = mt.group(1).toLowerCase(java.util.Locale.ROOT); out = out.substring(mt.end()); }
             final String res = out;
+            final String tag = tg;
             post(() -> {
                 if (thinking != null && thinking.getParent() == log) log.removeView(thinking);
                 thinking = null;
                 if (!res.startsWith("Gagal")) hist.add(new String[]{"assistant", res});
                 bot(res);
+                if (tag != null) chv.emote(tag);
+                else { String er = EmotionEngine.fromText(res); if (er != null) chv.emote(er); }
             });
         }).start();
     }

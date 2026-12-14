@@ -102,7 +102,7 @@ final class HomeV2 extends FrameLayout implements Shell {
     private final Random rnd = new Random();
 
     // karakter
-    private CharacterView chv;
+    private Avatar chv;
     private TextView bubble;
     private final Runnable hideBubble = () -> {
         if (bubble != null) bubble.animate().alpha(0f).setDuration(220).withEndAction(() -> bubble.setVisibility(View.GONE)).start();
@@ -111,7 +111,7 @@ final class HomeV2 extends FrameLayout implements Shell {
     private final Runnable autoTalk = new Runnable() {
         @Override public void run() {
             int t = store.geti("charTalk", 1);
-            if (chv != null && chv.isAttachedToWindow() && t > 0) say(null);
+            if (chv != null && chv.view().isAttachedToWindow() && t > 0) say(null);
             hd.postDelayed(this, t == 2 ? 12000 + rnd.nextInt(8000) : 28000 + rnd.nextInt(20000));
         }
     };
@@ -761,12 +761,6 @@ final class HomeV2 extends FrameLayout implements Shell {
 
     private View characterColumn() {
         int kind = store.geti("charKind", 0);
-        Bitmap custom = null;
-        if (kind == 4) {
-            File f = new File(getContext().getFilesDir(), "char.png");
-            if (f.exists()) custom = BitmapFactory.decodeFile(f.getAbsolutePath());
-            if (custom == null) kind = 0;
-        }
         LinearLayout col = u.vbox();
         col.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         int size = u.dp(Math.round(96 * store.geti("charSize", 100) / 100f));
@@ -778,10 +772,10 @@ final class HomeV2 extends FrameLayout implements Shell {
         bubble.setBackground(bg);
         bubble.setVisibility(View.GONE);
         col.addView(bubble, u.lpm(-2, -2, 0, 0, 0, 4));
-        chv = new CharacterView(getContext());
-        chv.set(kind, custom, u.accent);
+        chv = AvatarFactory.make(getContext(), store, u.accent);
         chv.setOnTapListener(() -> { host.tick(); host.assistant(); });
-        col.addView(chv, new LinearLayout.LayoutParams(size, size));
+        int[] csz = chv.size(size);
+        col.addView(chv.view(), new LinearLayout.LayoutParams(csz[0], csz[1]));
         col.setPadding(u.dp(4), 0, u.dp(4), 0);
         return col;
     }
@@ -827,6 +821,8 @@ final class HomeV2 extends FrameLayout implements Shell {
         if (bubble == null || chv == null) return;
         String s = msg != null ? msg : phrase();
         bubble.setText(s);
+        String em = EmotionEngine.fromText(s);
+        if (em != null) chv.emote(em);
         bubble.setVisibility(View.VISIBLE);
         bubble.setAlpha(0f);
         bubble.setScaleX(0.8f);

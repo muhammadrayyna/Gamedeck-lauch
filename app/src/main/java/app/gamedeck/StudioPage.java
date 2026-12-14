@@ -206,6 +206,11 @@ final class StudioPage extends LinearLayout {
             host.charChanged();
         }), u.lpm(-1, -2, 0, 0, 0, 4));
 
+        col.addView(u.toggle("Karakter klip beremosi", "Karakter animasi yang berubah ekspresi sesuai kondisi HP dan obrolan (Android 9+)", store.getb("emoOn", true), b -> {
+            store.putb("emoOn", b);
+            host.charChanged();
+        }), u.lpm(-1, -2, 0, 0, 0, 4));
+
         LinearLayout prow = u.hbox();
         prow.setGravity(Gravity.CENTER_VERTICAL);
         final CharacterView prev = new CharacterView(getContext());

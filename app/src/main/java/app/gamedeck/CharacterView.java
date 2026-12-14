@@ -18,7 +18,7 @@ import java.util.Random;
  * Karakter pendamping buatan sendiri (gambar kode, bukan dari aplikasi lain).
  * Jenis 0 Nova (robot), 1 Kiko (kucing), 2 Bolt (kotak), 3 Pudding (agar-agar), 4 gambar sendiri.
  */
-final class CharacterView extends View {
+final class CharacterView extends View implements Avatar {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF rf = new RectF();
@@ -46,11 +46,14 @@ final class CharacterView extends View {
         invalidate();
     }
 
-    void setTalking(boolean t) { talking = t; }
+    @Override public void setTalking(boolean t) { talking = t; }
+    @Override public View view() { return this; }
+    @Override public void emote(String e) { bounce(); }
+    @Override public int[] size(int base) { return new int[]{base, base}; }
 
-    void setOnTapListener(Runnable r) { onTap = r; }
+    @Override public void setOnTapListener(Runnable r) { onTap = r; }
 
-    void bounce() { tapAt = SystemClock.uptimeMillis(); }
+    @Override public void bounce() { tapAt = SystemClock.uptimeMillis(); }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
