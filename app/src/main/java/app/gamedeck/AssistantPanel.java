@@ -20,6 +20,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,6 +63,8 @@ final class AssistantPanel extends FrameLayout {
     private final CharacterView chv;
     private final EditText input;
     private final android.os.Handler hd = new android.os.Handler();
+    private final List<String[]> hist = new ArrayList<>();
+    private TextView thinking;
 
     AssistantPanel(Context c, Ui ui, Store store, Host host) {
         super(c);
@@ -89,7 +97,13 @@ final class AssistantPanel extends FrameLayout {
         chv.setOnTapListener(() -> host.tick());
         left.addView(chv, new LinearLayout.LayoutParams(ui.dp(110), ui.dp(110)));
         left.addView(ui.tv(store.gets("charName", "Nova"), 14, ui.text, true), ui.lpm(-2, -2, 0, 4, 0, 0));
-        left.addView(ui.tv("Asisten lokal", 10, ui.muted, false));
+        left.addView(ui.tv(store.gets("aiKey", "").isEmpty() ? "Asisten lokal" : "AI online", 10, ui.muted, false));
+        TextView cfg = ui.tv("\u2699  Atur AI", 11, ui.text, true);
+        cfg.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
+        cfg.setBackground(ui.rr(0x22FFFFFF, 12));
+        cfg.setOnClickListener(v -> { host.tick(); aiSetup(); });
+        ui.press(cfg);
+        left.addView(cfg, ui.lpm(-2, -2, 0, 8, 0, 0));
         root.addView(left, new LinearLayout.LayoutParams(ui.dp(150), -1));
 
         // kanan: percakapan
@@ -179,7 +193,9 @@ final class AssistantPanel extends FrameLayout {
         input.setText("");
         host.tick();
         bubble(q, true);
-        bot(reply(q));
+        String r = reply(q);
+        if (r != null) { bot(r); return; }
+        askAi(q);
     }
 
     // ---------------------------------------------------------------- pemahaman perintah
@@ -341,7 +357,195 @@ final class AssistantPanel extends FrameLayout {
         }
         GameInfo g = findGame(q);
         if (g != null) return "Maksudmu " + g.label + "? Ketik: buka " + g.label.toLowerCase(Locale.ROOT) + ".";
-        return "Aku belum paham. Aku bukan AI online, jadi hanya mengerti perintah tertentu. Ketik \"bantuan\" untuk daftarnya.";
+        return null;
+    }
+
+    // ---------------------------------------------------------------- AI online (kunci API milik pengguna, disimpan di perangkat)
+
+    private String sysPrompt() {
+        return "Kamu " + store.gets("charName", "Nova") + ", asisten karakter di launcher game bernama QXO. "
+                + "Jawab dalam bahasa Indonesia yang santai, singkat (1-3 kalimat), ramah. "
+                + "Pengguna punya " + host.games().size() + " game. Kamu tidak bisa mengendalikan perangkat selain lewat perintah "
+                + "yang sudah dikenali aplikasi (buka game, ganti tema, dll); jika diminta, sarankan mengetik \"bantuan\".";
+    }
+
+    private void askAi(final String q) {
+        final String key = store.gets("aiKey", "").trim();
+        if (key.isEmpty()) {
+            bot("Aku belum paham perintah itu. Untuk ngobrol bebas, pasang kunci API lewat tombol \"Atur AI\". Atau ketik \"bantuan\" untuk daftar perintah.");
+            return;
+        }
+        final String prov = store.gets("aiProv", "gemini");
+        final String model = store.gets("aiModel", prov.equals("claude") ? "claude-haiku-5-5" : "gemini-2.5-flash");
+        hist.add(new String[]{"user", q});
+        while (hist.size() > 10) hist.remove(0);
+        final List<String[]> snap = new ArrayList<>(hist);
+        thinking = u.tv("\u2026", 12, u.muted, false);
+        thinking.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
+        thinking.setBackground(u.rr(0x26FFFFFF, 14));
+        log.addView(thinking, u.lpm(-2, -2, 0, 0, 0, 6));
+        logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+        chv.setTalking(true);
+        new Thread(() -> {
+            String out;
+            try {
+                out = prov.equals("claude") ? callClaude(key, model, snap) : callGemini(key, model, snap);
+            } catch (Exception e) {
+                out = "Gagal menghubungi AI: " + e.getMessage();
+            }
+            final String res = out;
+            post(() -> {
+                if (thinking != null && thinking.getParent() == log) log.removeView(thinking);
+                thinking = null;
+                if (!res.startsWith("Gagal")) hist.add(new String[]{"assistant", res});
+                bot(res);
+            });
+        }).start();
+    }
+
+    private String http(String url, String[][] headers, String body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(12000);
+        c.setReadTimeout(30000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        for (String[] h : headers) c.setRequestProperty(h[0], h[1]);
+        try (OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
+        int code = c.getResponseCode();
+        InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        if (is != null) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+        }
+        String txt = bo.toString("UTF-8");
+        if (code >= 400) {
+            String m = txt;
+            try {
+                JSONObject j = new JSONObject(txt);
+                Object er = j.opt("error");
+                if (er instanceof JSONObject) m = ((JSONObject) er).optString("message", txt);
+            } catch (Exception ignored) { }
+            if (m.length() > 160) m = m.substring(0, 160);
+            throw new Exception("HTTP " + code + " " + m);
+        }
+        return txt;
+    }
+
+    private String callGemini(String key, String model, List<String[]> h) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("system_instruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sysPrompt()))));
+        JSONArray cs = new JSONArray();
+        for (String[] m : h) {
+            cs.put(new JSONObject().put("role", m[0].equals("user") ? "user" : "model")
+                    .put("parts", new JSONArray().put(new JSONObject().put("text", m[1]))));
+        }
+        body.put("contents", cs);
+        String r = http("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+                new String[][]{{"x-goog-api-key", key}}, body.toString());
+        JSONObject j = new JSONObject(r);
+        JSONArray parts = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length(); i++) sb.append(parts.getJSONObject(i).optString("text"));
+        String t = sb.toString().trim();
+        return t.isEmpty() ? "Gagal: jawaban kosong." : t;
+    }
+
+    private String callClaude(String key, String model, List<String[]> h) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("model", model);
+        body.put("max_tokens", 400);
+        body.put("system", sysPrompt());
+        JSONArray ms = new JSONArray();
+        for (String[] m : h) ms.put(new JSONObject().put("role", m[0]).put("content", m[1]));
+        body.put("messages", ms);
+        String r = http("https://api.anthropic.com/v1/messages",
+                new String[][]{{"x-api-key", key}, {"anthropic-version", "2023-06-01"}}, body.toString());
+        JSONArray c = new JSONObject(r).getJSONArray("content");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < c.length(); i++) sb.append(c.getJSONObject(i).optString("text"));
+        String t = sb.toString().trim();
+        return t.isEmpty() ? "Gagal: jawaban kosong." : t;
+    }
+
+    private void aiSetup() {
+        final FrameLayout dim = new FrameLayout(getContext());
+        dim.setBackgroundColor(0xCC000000);
+        dim.setClickable(true);
+        dim.setOnClickListener(v -> removeView(dim));
+        LinearLayout card = u.vbox();
+        card.setPadding(u.dp(18), u.dp(14), u.dp(18), u.dp(14));
+        card.setBackground(u.rr(0xFF14161E, 18));
+        card.setClickable(true);
+        card.addView(u.tv("Atur AI online", 14, u.text, true));
+        card.addView(u.tv("Kunci API disimpan hanya di perangkat ini. Jangan bagikan kunci ke orang lain.", 11, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 8));
+        final String[] prov = {store.gets("aiProv", "gemini")};
+        final LinearLayout pr = u.hbox();
+        final EditText model = new EditText(getContext());
+        final Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            pr.removeAllViews();
+            String[][] ps = {{"gemini", "Google Gemini"}, {"claude", "Claude (Anthropic)"}};
+            for (final String[] p : ps) {
+                boolean on = prov[0].equals(p[0]);
+                TextView t = u.tv(p[1], 12, on ? 0xFF05060A : u.text, true);
+                t.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
+                t.setBackground(u.rr(on ? u.accent : 0x22FFFFFF, 14));
+                t.setOnClickListener(v -> {
+                    prov[0] = p[0];
+                    model.setText(p[0].equals("claude") ? "claude-haiku-5-5" : "gemini-2.5-flash");
+                    paint[0].run();
+                });
+                pr.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
+            }
+        };
+        paint[0].run();
+        card.addView(pr, u.lpm(-2, -2, 0, 0, 0, 8));
+        final EditText key = new EditText(getContext());
+        key.setHint("Tempel kunci API");
+        key.setHintTextColor(u.muted);
+        key.setTextColor(u.text);
+        key.setTextSize(12);
+        key.setSingleLine(true);
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setText(store.gets("aiKey", ""));
+        key.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
+        key.setBackground(u.rr(0x22FFFFFF, 12));
+        card.addView(key, u.lpm(-1, -2, 0, 0, 0, 6));
+        model.setText(store.gets("aiModel", prov[0].equals("claude") ? "claude-haiku-5-5" : "gemini-2.5-flash"));
+        model.setHint("Nama model");
+        model.setHintTextColor(u.muted);
+        model.setTextColor(u.text);
+        model.setTextSize(12);
+        model.setSingleLine(true);
+        model.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
+        model.setBackground(u.rr(0x22FFFFFF, 12));
+        card.addView(model, u.lpm(-1, -2, 0, 0, 0, 10));
+        LinearLayout btn = u.hbox();
+        TextView save = u.tv("Simpan", 12, 0xFF05060A, true);
+        save.setPadding(u.dp(16), u.dp(7), u.dp(16), u.dp(7));
+        save.setBackground(u.rr(u.accent, 14));
+        save.setOnClickListener(v -> {
+            store.puts("aiProv", prov[0]);
+            store.puts("aiKey", key.getText().toString().trim());
+            store.puts("aiModel", model.getText().toString().trim());
+            removeView(dim);
+            bot(key.getText().toString().trim().isEmpty() ? "Kunci AI dihapus. Aku kembali ke mode lokal." : "Siap! Sekarang aku bisa ngobrol bebas lewat internet.");
+        });
+        u.press(save);
+        btn.addView(save, u.lpm(-2, -2, 0, 0, 8, 0));
+        TextView cancel = u.tv("Batal", 12, u.text, true);
+        cancel.setPadding(u.dp(16), u.dp(7), u.dp(16), u.dp(7));
+        cancel.setBackground(u.rr(0x22FFFFFF, 14));
+        cancel.setOnClickListener(v -> removeView(dim));
+        u.press(cancel);
+        btn.addView(cancel);
+        card.addView(btn);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(u.dp(360), -2, Gravity.CENTER);
+        dim.addView(card, lp);
+        addView(dim, new LayoutParams(-1, -1));
     }
 
     private String screen(int mode, String name) {
