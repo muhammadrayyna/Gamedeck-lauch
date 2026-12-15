@@ -159,7 +159,7 @@ final class HomeV2 extends FrameLayout implements Shell {
     private void applyWall() {
         wallBox.removeAllViews();
         int m = store.geti("v2wall", 0);
-        File wf = new File(getContext().getFilesDir(), "wall.jpg");
+        File wf = store.img("wall.jpg");
         if (m == 1) {
             int[] w = WALLS[Math.max(0, Math.min(WALLS.length - 1, store.geti("wallPreset", 0)))];
             View v = new View(getContext());
@@ -209,7 +209,7 @@ final class HomeV2 extends FrameLayout implements Shell {
         Drawable d = null;
         boolean sharp = false;
         if (mode == 2) {
-            File f = new File(getContext().getFilesDir(), "banner_g.jpg");
+            File f = store.img("banner_g.jpg");
             if (f.exists()) {
                 d = new BitmapDrawable(getResources(), BitmapFactory.decodeFile(f.getAbsolutePath()));
                 sharp = true;
@@ -398,8 +398,7 @@ final class HomeV2 extends FrameLayout implements Shell {
             public void pick(int k) { host.pick(k); }
             public void removeImage(int k) { host.removeImage(k); }
             public boolean hasImage(int k) {
-                File d = getContext().getFilesDir();
-                return new File(d, k == 0 ? "wall.jpg" : k == 1 ? "banner_g.jpg" : "char.png").exists();
+                return store.img(k == 0 ? "wall.jpg" : k == 1 ? "banner_g.jpg" : "char.png").exists();
             }
             public View advanced() { return host.advanced(); }
             public void say(String s) { toastSay(s); }
@@ -497,7 +496,7 @@ final class HomeV2 extends FrameLayout implements Shell {
         final LinearLayout strip = u.hbox();
         strip.setGravity(Gravity.CENTER_VERTICAL);
         strip.setClipChildren(false);
-        strip.setPadding(u.dp(14), 0, u.dp(14), 0);
+        strip.setPadding(u.dp(30), 0, u.dp(30), 0);
         hs.addView(strip, new FrameLayout.LayoutParams(-2, -1));
         final TextView title = u.tv("", 22, u.text, true);
         title.setSingleLine(true);
@@ -638,8 +637,8 @@ final class HomeV2 extends FrameLayout implements Shell {
     private View dndCard() {
         LinearLayout c = glassCard();
         c.addView(u.tv("PINTASAN", 10, u.muted, true));
-        c.addView(u.toggle("Jangan ganggu", host.policyOk() ? null : "Izin belum aktif", host.dnd(), b -> host.setDnd(b)),
-                u.lpm(-1, -2, 0, 6, 0, 6));
+        c.addView(u.toggleCompact("Jangan ganggu", host.dnd(), b -> host.setDnd(b)), u.lpm(-1, -2, 0, 6, 0, 6));
+        if (!host.policyOk()) c.addView(u.tv("Izin belum aktif", 10, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 6));
         TextView rb = u.button("⚄  Acak game", false);
         rb.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
         rb.setOnClickListener(v -> host.random());

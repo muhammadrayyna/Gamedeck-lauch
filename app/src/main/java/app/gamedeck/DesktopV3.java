@@ -247,7 +247,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void applyWall() {
         wallBox.removeAllViews();
         int m = store.geti("v2wall", 0);
-        File wf = new File(getContext().getFilesDir(), "wall.jpg");
+        File wf = store.img("wall.jpg");
         if (m == 0 || m == 1) {
             int[] cols = m == 0 ? STYLE_WALL[style]
                     : HomeV2.WALLS[Math.max(0, Math.min(HomeV2.WALLS.length - 1, store.geti("wallPreset", 0)))];
@@ -361,17 +361,23 @@ final class DesktopV3 extends FrameLayout implements Shell {
         chv = null;
         bubble = null;
         if (!store.getb("charOn", true)) return;
-        // di Desktop hanya ikon Miru kecil: ketuk membuka obrolan, tekan lama membuka asisten offline
+        // di Desktop hanya ikon Miru kecil: ketuk atau tekan lama membuka obrolan Miru
         ImageView ic = new ImageView(getContext());
-        try (java.io.InputStream is = getContext().getAssets().open("emo/miru_icon.png")) {
+        boolean hasIcon = true;
+        try (java.io.InputStream is = getContext().getAssets().open("emo/icon.png")) {
             ic.setImageBitmap(BitmapFactory.decodeStream(is));
-        } catch (Exception ignored) { ic.setBackgroundColor(u.accent); }
+        } catch (Exception ignored) { hasIcon = false; ic.setBackgroundColor(u.accent); }
         ic.setScaleType(ImageView.ScaleType.CENTER_CROP);
         roundClip(ic, 22);
         GradientDrawable ring = u.rr(0x00000000, 22);
         ring.setStroke(u.dp(2), u.accent);
         FrameLayout box = new FrameLayout(getContext());
         box.addView(ic, new LayoutParams(-1, -1));
+        if (!hasIcon) {
+            TextView heart = u.tv("\u2665", 20, 0xFF05060A, true);
+            heart.setGravity(Gravity.CENTER);
+            box.addView(heart, new LayoutParams(-1, -1));
+        }
         View rv = new View(getContext());
         rv.setBackground(ring);
         box.addView(rv, new LayoutParams(-1, -1));
@@ -562,10 +568,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return g;
     }
 
-    /** ikon kecil Miru: wajah dari miru_icon.png; cadangan berupa tile hati */
+    /** ikon kecil Miru: emo/icon.png bila ada; cadangan berupa tile hati */
     private View miruFace() {
         if (FACE == null) {
-            try (java.io.InputStream is = getContext().getAssets().open("emo/miru_icon.png")) {
+            try (java.io.InputStream is = getContext().getAssets().open("emo/icon.png")) {
                 FACE = android.graphics.BitmapFactory.decodeStream(is);
             } catch (Exception ignored) { }
         }
@@ -2029,8 +2035,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             public void pick(int k) { host.pick(k); }
             public void removeImage(int k) { host.removeImage(k); }
             public boolean hasImage(int k) {
-                File d = getContext().getFilesDir();
-                return new File(d, k == 0 ? "wall.jpg" : k == 1 ? "banner_g.jpg" : "char.png").exists();
+                return store.img(k == 0 ? "wall.jpg" : k == 1 ? "banner_g.jpg" : "char.png").exists();
             }
             public View advanced() { return host.advanced(); }
             public void say(String s) { toast(s != null ? s : "Halo!"); }

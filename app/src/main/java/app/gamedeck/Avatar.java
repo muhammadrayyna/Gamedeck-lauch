@@ -2,7 +2,7 @@ package app.gamedeck;
 
 import android.view.View;
 
-/** karakter pendamping: gambar vektor (CharacterView) atau klip animasi beremosi (EmotionView) */
+/** karakter pendamping: gambar vektor (CharacterView) atau PNG per ekspresi (PngAvatar) */
 interface Avatar {
     View view();
     void setTalking(boolean t);

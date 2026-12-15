@@ -16,10 +16,59 @@ import java.util.Set;
 
 /** Semua pengaturan dan data pengguna, disimpan di SharedPreferences. */
 public class Store {
-    private final SharedPreferences p;
+    private final SharedPreferences raw;
+    private final java.io.File files;
+    private final Sp p;
 
     public Store(Context c) {
-        p = c.getSharedPreferences("gamedeck", Context.MODE_PRIVATE);
+        raw = c.getSharedPreferences("gamedeck", Context.MODE_PRIVATE);
+        files = c.getFilesDir();
+        p = new Sp();
+        // fitur AI online sudah dihapus: buang kunci API yang pernah tersimpan
+        raw.edit().remove("aiKey").remove("aiProv").remove("aiModel").apply();
+    }
+
+    /** Pengaturan tampilan dan Studio dipisah per tema: tiap tema punya nilainya sendiri. */
+    private static final Set<String> SCOPED = new HashSet<>(java.util.Arrays.asList(
+            "accent", "cols", "shape", "amoled", "ui", "wall", "dim", "particles", "frame", "font", "tscale", "cssfx",
+            "topbar", "iconScale", "ledMode", "ledC1", "ledC2", "ledThick", "ledGlow", "ledRadius", "ledInset", "ledArm",
+            "ledSpeed", "ledSides", "ledSafe", "clockStyle", "theme", "fxMode", "barStyle", "barColor", "barGlyph",
+            "barLogo", "btnStyle", "screenMode", "glass", "v2wall", "wallPreset", "bnMode", "bnDim", "navIcon",
+            "navLabel", "navShape", "cardStyle", "cardSize", "cardRound", "kenburns", "charOn", "emoOn", "charKind",
+            "charName", "charSide", "charSize", "charTalk", "osStyle"));
+
+    private int designRaw() {
+        int d = raw.getInt("design", 1);
+        return d == 0 ? 1 : d; // Tema v1 sudah dihapus
+    }
+
+    /** gambar pilihan pengguna (latar, banner, karakter): Desktop punya berkasnya sendiri */
+    public java.io.File img(String base) {
+        if (designRaw() == 2) {
+            int i = base.lastIndexOf('.');
+            return new java.io.File(files, base.substring(0, i) + "_d" + base.substring(i));
+        }
+        return new java.io.File(files, base);
+    }
+
+    private final class Sp {
+        String key(String k) { return SCOPED.contains(k) ? "d" + designRaw() + "_" + k : k; }
+        int getInt(String k, int d) { String kk = key(k); return raw.contains(kk) ? raw.getInt(kk, d) : raw.getInt(k, d); }
+        boolean getBoolean(String k, boolean d) { String kk = key(k); return raw.contains(kk) ? raw.getBoolean(kk, d) : raw.getBoolean(k, d); }
+        String getString(String k, String d) { String kk = key(k); return raw.contains(kk) ? raw.getString(kk, d) : raw.getString(k, d); }
+        Set<String> getStringSet(String k, Set<String> d) { return raw.getStringSet(k, d); }
+        Ed edit() { return new Ed(raw.edit()); }
+    }
+
+    private final class Ed {
+        private final SharedPreferences.Editor e;
+        private final Sp sp = new Sp();
+        Ed(SharedPreferences.Editor e) { this.e = e; }
+        Ed putInt(String k, int v) { e.putInt(sp.key(k), v); return this; }
+        Ed putBoolean(String k, boolean v) { e.putBoolean(sp.key(k), v); return this; }
+        Ed putString(String k, String v) { e.putString(sp.key(k), v); return this; }
+        Ed putStringSet(String k, Set<String> v) { e.putStringSet(k, v); return this; }
+        void apply() { e.apply(); }
     }
 
     // ---- himpunan paket: include, exclude, favs
@@ -284,9 +333,9 @@ public class Store {
     public boolean panelOn() { return p.getBoolean("panelOn", true); }
     public void setPanelOn(boolean v) { p.edit().putBoolean("panelOn", v).apply(); }
 
-    // desain antarmuka: 0 Tema v1 (lama), 1 desain baru (v2)
-    public int design() { return p.getInt("design", 1); }
-    public void setDesign(int v) { p.edit().putInt("design", v).apply(); }
+    // desain antarmuka: 1 desain baru (v2), 2 Desktop PC (Tema v1 sudah dihapus)
+    public int design() { return designRaw(); }
+    public void setDesign(int v) { raw.edit().putInt("design", v == 0 ? 1 : v).apply(); }
 
     // ---- akses umum untuk pengaturan desain baru
     public int geti(String k, int d) { return p.getInt(k, d); }

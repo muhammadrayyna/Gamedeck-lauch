@@ -142,6 +142,33 @@ final class Ui {
         return press(row);
     }
 
+    /** versi ringkas untuk kartu sempit: judul satu baris, tombol kecil */
+    LinearLayout toggleCompact(String title, boolean on, final java.util.function.Consumer<Boolean> cb) {
+        final boolean[] st = {on};
+        LinearLayout row = hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(8), dp(8), dp(8));
+        GradientDrawable g = rr(panel, 12);
+        g.setStroke(dp(1), 0x26FFFFFF);
+        row.setBackground(g);
+        TextView t = tv(title, 12, text, true);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(t, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView sw = tv("", 10, 0xFF05060A, true);
+        sw.setGravity(Gravity.CENTER);
+        sw.setPadding(dp(8), dp(4), dp(8), dp(4));
+        final Runnable paint = () -> {
+            sw.setText(st[0] ? "ON" : "OFF");
+            sw.setTextColor(st[0] ? 0xFF05060A : muted);
+            sw.setBackground(rr(st[0] ? accent : 0x22FFFFFF, 10));
+        };
+        paint.run();
+        row.setOnClickListener(v -> { st[0] = !st[0]; paint.run(); cb.accept(st[0]); });
+        row.addView(sw, lpm(-2, -2, 6, 0, 0, 0));
+        return press(row);
+    }
+
     // ---------------------------------------------------------- kontrol kompak untuk Studio
 
     /** judul bagian kecil */

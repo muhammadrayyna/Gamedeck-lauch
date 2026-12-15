@@ -256,12 +256,7 @@ public class MainActivity extends Activity {
 
     private void showMiru() {
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof MiruRoom) return;
-        outer.addView(new MiruRoom(this, newUi(), store, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
-    }
-
-    private void showAssistant() {
-        for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof AssistantPanel) return;
-        AssistantPanel ap = new AssistantPanel(this, newUi(), store, new AssistantPanel.Host() {
+        outer.addView(new MiruRoom(this, newUi(), store, new Bot.Host() {
             public List<GameInfo> games() { return data.games; }
             public void launch(GameInfo g) { MainActivity.this.launch(g); }
             public void open(int page) { if (v2 != null) v2.show(page); }
@@ -283,9 +278,11 @@ public class MainActivity extends Activity {
             public void setAccent(int c) { store.setAccent(c); rebuildTheme(); }
             public void rebuild() { rebuildTheme(); }
             public void tick() { sfx.play("tick"); }
-        });
-        outer.addView(ap, new FrameLayout.LayoutParams(MP, MP));
+        }, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
     }
+
+    /** dulu asisten offline terpisah; sekarang satu bot chat Miru */
+    private void showAssistant() { showMiru(); }
 
     private void showQuickMenu() {
         QuickMenu q = new QuickMenu(this, newUi(), store, sfx, new QuickMenu.Host() {
@@ -323,7 +320,6 @@ public class MainActivity extends Activity {
             View top = outer.getChildAt(n - 1);
             if (top instanceof SettingsPanel) { ((SettingsPanel) top).dismiss(); return; }
             if (top instanceof QuickMenu) { ((QuickMenu) top).dismiss(); return; }
-            if (top instanceof AssistantPanel) { ((AssistantPanel) top).dismiss(); return; }
             if (top instanceof MiruRoom) { ((MiruRoom) top).dismiss(); return; }
             if (top instanceof SetupWizard) return;
         }
@@ -370,7 +366,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean hasWall() {
-        return store.wall().equals("custom") && new File(getFilesDir(), "wall.jpg").exists();
+        return store.wall().equals("custom") && store.img("wall.jpg").exists();
     }
 
     private Bitmap makeWall() {
@@ -383,7 +379,7 @@ public class MainActivity extends Activity {
         try {
             String w = store.wall();
             if (w.equals("custom")) {
-                src = BitmapFactory.decodeFile(new File(getFilesDir(), "wall.jpg").getAbsolutePath());
+                src = BitmapFactory.decodeFile(store.img("wall.jpg").getAbsolutePath());
             } else {
                 InputStream in = getAssets().open("wallpapers/" + w + ".jpg");
                 src = BitmapFactory.decodeStream(in);
@@ -410,7 +406,7 @@ public class MainActivity extends Activity {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = 8;
             if (key.equals("custom")) {
-                b = BitmapFactory.decodeFile(new File(getFilesDir(), "wall.jpg").getAbsolutePath(), o);
+                b = BitmapFactory.decodeFile(store.img("wall.jpg").getAbsolutePath(), o);
             } else {
                 InputStream in = getAssets().open("wallpapers/" + key + ".jpg");
                 b = BitmapFactory.decodeStream(in, null, o);
@@ -1272,6 +1268,9 @@ public class MainActivity extends Activity {
     }
 
     private void rebuildTheme() {
+        boolean miruOpen = false;
+        for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof MiruRoom) miruOpen = true;
+        final boolean reopen = miruOpen;
         int sy = 0;
         if (content != null && content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView) {
             sy = ((ScrollView) content.getChildAt(0)).getScrollY();
@@ -1279,6 +1278,7 @@ public class MainActivity extends Activity {
         final int keep = sy;
         applyTheme();
         buildUi();
+        if (reopen) showMiru();
         if (keep > 0) {
             content.post(() -> {
                 if (content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView) {
@@ -3060,7 +3060,7 @@ public class MainActivity extends Activity {
             if ((float) bw / bh > target) cw = Math.round(bh * target);
             else ch = Math.round(bw / target);
             Bitmap crop = Bitmap.createBitmap(b, (bw - cw) / 2, (bh - ch) / 2, cw, ch);
-            FileOutputStream out = new FileOutputStream(new File(getFilesDir(), "wall.jpg"));
+            FileOutputStream out = new FileOutputStream(store.img("wall.jpg"));
             crop.compress(Bitmap.CompressFormat.JPEG, 90, out);
             out.close();
             store.setWall("custom");
@@ -3463,12 +3463,12 @@ public class MainActivity extends Activity {
             rebuildTheme();
         }));
         s1.addView(label("Foto latar"), lpm(WC, WC, 0, 14, 0, 8));
-        boolean hasPhoto = new File(getFilesDir(), "wall.jpg").exists();
+        boolean hasPhoto = store.img("wall.jpg").exists();
         s1.addView(segmented(new String[]{"Polos", "Foto sendiri"}, hasWall() ? 1 : 0, i -> {
             if (i == 0) {
                 store.setWall("none");
                 rebuildTheme();
-            } else if (new File(getFilesDir(), "wall.jpg").exists()) {
+            } else if (store.img("wall.jpg").exists()) {
                 store.setWall("custom");
                 rebuildTheme();
             } else {
@@ -3815,14 +3815,14 @@ public class MainActivity extends Activity {
 
     private void removeImg(int kind) {
         if (kind == 0) {
-            new File(getFilesDir(), "wall.jpg").delete();
+            store.img("wall.jpg").delete();
             store.setWall("none");
             store.puti("v2wall", 0);
         } else if (kind == 1) {
-            new File(getFilesDir(), "banner_g.jpg").delete();
+            store.img("banner_g.jpg").delete();
             store.puti("bnMode", 1);
         } else {
-            new File(getFilesDir(), "char.png").delete();
+            store.img("char.png").delete();
         }
     }
 
@@ -3847,7 +3847,7 @@ public class MainActivity extends Activity {
                 float k = (float) max / big;
                 b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
             }
-            FileOutputStream out = new FileOutputStream(new File(getFilesDir(), name));
+            FileOutputStream out = new FileOutputStream(store.img(name));
             if (png) b.compress(Bitmap.CompressFormat.PNG, 100, out);
             else b.compress(Bitmap.CompressFormat.JPEG, 88, out);
             out.close();
