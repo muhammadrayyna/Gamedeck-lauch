@@ -11,6 +11,8 @@ interface Avatar {
     void bounce();
     /** emosi sesaat: netral, senang, sedih, marah, kaget, malu, lelah, kepanasan, berpikir */
     void emote(String e);
+    /** ekspresi yang bertahan sampai diganti (dipakai bubble Miru) */
+    default void pose(String e) { emote(e); }
     /** ukuran tampilan (px) untuk sisi dasar tertentu */
     int[] size(int base);
 }

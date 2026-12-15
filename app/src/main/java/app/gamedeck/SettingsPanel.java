@@ -146,6 +146,9 @@ final class SettingsPanel extends FrameLayout {
         sect("Efek");
         add(u.toggle("Efek kaca", "Panel semi-transparan", store.glass(), b -> { store.setGlass(b); host.rebuild(); }));
         add(u.toggle("Partikel latar", "Titik cahaya halus di latar", store.particles(), b -> { store.setParticles(b); host.rebuild(); }));
+        sect("Miru");
+        add(u.toggle("Miru muncul sebagai bubble", "Muncul sendiri saat HP panas, baterai tipis, atau pengingat", store.getb("popOn", true), b -> store.putb("popOn", b)));
+        pane.addView(u.tv("Ketik 'muncul sekarang' di chat Miru untuk mencoba.", 11, u.muted, false), u.lpm(-2, -2, 2, 2, 0, 0));
         pane.addView(u.tv("Tema, warna, font, dan latar lengkap ada di tab Kustom.", 11, u.muted, false), u.lpm(-2, -2, 2, 4, 0, 0));
     }
 

@@ -34,6 +34,7 @@ final class Bot {
         void setAccent(int c);
         void rebuild();
         void tick();
+        void popupTest();
     }
 
     /** menutup ruang obrolan sebelum membuka halaman lain */
@@ -94,6 +95,7 @@ final class Bot {
             + "• kartu poster / kotak / lebar, kartu besar / kecil\n"
             + "• ikon bulat / membulat / kotak\n"
             + "• jangan ganggu nyala / mati, baterai, jam\n"
+            + "• muncul sekarang, muncul sering / jarang / mati\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
     /** null bila perintah tidak dikenal */
@@ -102,6 +104,19 @@ final class Bot {
         String nm = store.gets("charName", "Miru");
 
         if (has(q, "bantuan", "help", "bisa apa", "perintah", "fitur")) return HELP;
+        if (has(q, "muncul", "popup", "pop up", "bubble")) {
+            if (has(q, "tes", "coba", "sekarang", "demo")) {
+                later(() -> closer.run(host::popupTest));
+                return "Oke, lihat ya…";
+            }
+            if (has(q, "sering")) { store.puti("popFreq", 2); store.putb("popOn", true); return "Aku akan lebih sering muncul."; }
+            if (has(q, "jarang")) { store.puti("popFreq", 0); store.putb("popOn", true); return "Aku akan jarang muncul."; }
+            if (has(q, "normal", "biasa")) { store.puti("popFreq", 1); store.putb("popOn", true); return "Frekuensi muncul kukembalikan normal."; }
+            boolean on = !isOff(q);
+            store.putb("popOn", on);
+            return on ? "Aku akan muncul lagi sebagai bubble saat ada yang perlu kusampaikan."
+                    : "Oke, aku tidak akan muncul sendiri lagi. Panggil aku lewat chat kapan saja.";
+        }
         if (has(q, "ganti nama", "namamu", "nama kamu", "panggil kamu")) {
             String n = raw.replaceAll("(?i).*(jadi|namamu|nama kamu|panggil kamu)\\s*", "").trim();
             if (n.length() >= 1 && n.length() <= 14 && !n.equalsIgnoreCase(raw.trim())) {

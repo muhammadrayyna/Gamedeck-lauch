@@ -278,7 +278,45 @@ public class MainActivity extends Activity {
             public void setAccent(int c) { store.setAccent(c); rebuildTheme(); }
             public void rebuild() { rebuildTheme(); }
             public void tick() { sfx.play("tick"); }
+            public void popupTest() { showPopup(MiruCue.demo()); }
         }, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
+    }
+
+    // ---- Miru muncul sebagai bubble
+    private MiruCue.Brain brain;
+    private MiruPopup popup;
+    private final android.os.Handler popHd = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable popTick = new Runnable() {
+        @Override public void run() {
+            try {
+                if (brain != null && popupAllowed()) {
+                    List<MiruCue.Line> l = brain.tick(data.games);
+                    if (l != null) showPopup(l);
+                }
+            } catch (Exception ignored) { }
+            popHd.postDelayed(this, 20000);
+        }
+    };
+
+    private boolean popupAllowed() {
+        if (outer == null || popup != null || launching || !store.setupDone()) return false;
+        for (int i = 0; i < outer.getChildCount(); i++) {
+            View c = outer.getChildAt(i);
+            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom) return false;
+        }
+        return true;
+    }
+
+    private void showPopup(List<MiruCue.Line> lines) {
+        if (outer == null || popup != null || lines == null || lines.isEmpty()) return;
+        Random r = new Random();
+        boolean right = r.nextInt(10) < 7;
+        final MiruPopup p = new MiruPopup(this, store, accent, right, r.nextBoolean(),
+                this::showMiru, () -> popup = null);
+        popup = p;
+        if (brain != null) brain.markShown();
+        outer.addView(p, new FrameLayout.LayoutParams(p.width(), p.height(), Gravity.BOTTOM | (right ? Gravity.END : Gravity.START)));
+        p.play(lines);
     }
 
     /** dulu asisten offline terpisah; sekarang satu bot chat Miru */
@@ -310,6 +348,10 @@ public class MainActivity extends Activity {
         clearLaunchLayer();
         endFocus();
         loadData();
+        if (brain == null) brain = new MiruCue.Brain(this, store);
+        brain.noteResume();
+        popHd.removeCallbacks(popTick);
+        popHd.postDelayed(popTick, 9000);
     }
 
     @Override
@@ -566,6 +608,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        popHd.removeCallbacks(popTick);
+        if (popup != null && outer != null) { outer.removeView(popup); popup = null; }
         if (fxWeb != null) fxWeb.onPause();
         super.onPause();
     }
@@ -847,6 +891,7 @@ public class MainActivity extends Activity {
         fxReady = false;
         fxPending.setLength(0);
         outer = new FrameLayout(this);
+        popup = null;
         backdrop = null;
         frameView = null;
         if (store.ui() != 0) {
@@ -2658,6 +2703,7 @@ public class MainActivity extends Activity {
         sfx.play("ok");
         startFocusIfNeeded();
         store.recordLaunch(g.pkg);
+        if (brain != null) brain.noteLaunch(g.label);
         final Runnable go = () -> {
             try {
                 startActivity(i);

@@ -36,6 +36,7 @@ final class PngAvatar extends FrameLayout implements Avatar {
     private boolean longFired;
     private boolean talking;
     private boolean talkOpen;
+    private boolean auto = true;
     private String base = "idle";
     private ValueAnimator breath;
     private final Runnable poll = new Runnable() {
@@ -121,6 +122,7 @@ final class PngAvatar extends FrameLayout implements Avatar {
         cur = name;
         base = name;
         talkOpen = false;
+        if (talking && name.equals("idle")) { hd.removeCallbacks(talkRun); hd.postDelayed(talkRun, 120); }
         final ImageView in = back, out = front;
         in.animate().cancel();
         out.animate().cancel();
@@ -132,6 +134,15 @@ final class PngAvatar extends FrameLayout implements Avatar {
                 .withEndAction(() -> { if (in.getAlpha() >= 0.98f) { out.setAlpha(0f); out.setImageDrawable(null); } }).start();
         front = in;
         back = out;
+    }
+
+    /** matikan pemilihan ekspresi otomatis dari kondisi HP (dipanggil sebelum dipasang ke layar) */
+    void autoMood(boolean on) { auto = on; }
+
+    @Override
+    public void pose(String e) {
+        hd.removeCallbacks(backToMood);
+        show(norm(e));
     }
 
     @Override
@@ -155,10 +166,12 @@ final class PngAvatar extends FrameLayout implements Avatar {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        String m = EmotionEngine.mood(getContext());
-        mood = m == null ? null : norm(m);
-        show(mood != null ? mood : "idle");
-        hd.postDelayed(poll, 15000);
+        if (auto) {
+            String m = EmotionEngine.mood(getContext());
+            mood = m == null ? null : norm(m);
+            show(mood != null ? mood : "idle");
+            hd.postDelayed(poll, 15000);
+        }
         breath = ValueAnimator.ofFloat(0f, 1f);
         breath.setDuration(2600);
         breath.setRepeatMode(ValueAnimator.REVERSE);
