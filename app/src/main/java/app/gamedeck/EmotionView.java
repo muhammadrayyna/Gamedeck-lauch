@@ -68,7 +68,6 @@ final class EmotionView extends FrameLayout implements Avatar {
         back.setAlpha(0f);
     }
 
-    /** klip utuh 16:9 (tidak dipotong): kotak karakter tetap 9:16, gambar melebar keluar kotaknya supaya tangan/lengan tidak terpotong */
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
