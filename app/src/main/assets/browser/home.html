@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QXO Browser</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Roboto,Arial,sans-serif;color:#e8eaf2;
+background:radial-gradient(1200px 600px at 20% 0%,#243b66 0%,transparent 60%),radial-gradient(900px 500px at 90% 100%,#4a2a6a 0%,transparent 55%),#0b0e17;
+display:flex;flex-direction:column;align-items:center;padding:28px 16px}
+h1{font-size:30px;letter-spacing:6px;margin:6px 0 16px;font-weight:700}
+h1 span{color:#38bdf8}
+form{width:min(640px,92%);display:flex;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:30px;padding:6px 6px 6px 18px}
+input[type=text]{flex:1;background:none;border:0;outline:0;color:#fff;font-size:17px;min-width:0}
+select,button{font-size:14px;border:0;border-radius:22px;padding:9px 16px;color:#fff;background:rgba(255,255,255,.14)}
+button.go{background:#38bdf8;color:#04121c;font-weight:700}
+.grid{margin-top:30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px;width:min(760px,96%)}
+a.t{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#e8eaf2;font-size:13px;padding:12px 4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+a.t:active{background:rgba(255,255,255,.14)}
+.ic{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#06101a}
+.note{margin-top:26px;font-size:12px;color:#8b93a8;text-align:center;max-width:560px}
+</style></head><body>
+<h1>Q<span>X</span>O</h1>
+<form id="f" onsubmit="return go()">
+<input id="q" type="text" placeholder="Cari di web atau ketik alamat" autocomplete="off">
+<select id="e"><option value="g">Google</option><option value="b">Bing</option><option value="d">DuckDuckGo</option><option value="y">YouTube</option><option value="w">Wikipedia</option></select>
+<button class="go" type="submit">Cari</button>
+</form>
+<div class="grid" id="grid"></div>
+<div class="note">Ketuk lama pada pintasan buatanmu untuk menghapusnya. Pintasan baru disimpan di perangkat ini.</div>
+<script>
+var base=[["Google","https://www.google.com/","G","#8ab4f8"],["YouTube","https://www.youtube.com/","▶","#ff6b6b"],
+["Wikipedia","https://id.wikipedia.org/","W","#e8eaf2"],["GitHub","https://github.com/","⌥","#c4b5fd"],
+["Gmail","https://mail.google.com/","M","#fca5a5"],["Maps","https://www.google.com/maps","⌖","#86efac"],
+["Translate","https://translate.google.com/","文","#93c5fd"],["Berita","https://news.google.com/","N","#fcd34d"]];
+function load(){try{return JSON.parse(localStorage.getItem("qxoLinks")||"[]")}catch(e){return[]}}
+function save(a){try{localStorage.setItem("qxoLinks",JSON.stringify(a))}catch(e){}}
+function tile(n,u,g,c,idx){var a=document.createElement("a");a.className="t";a.href=u;
+a.innerHTML='<div class="ic" style="background:'+c+'">'+g+'</div><span>'+n+'</span>';
+if(idx>=0){a.addEventListener("contextmenu",function(ev){ev.preventDefault();if(confirm("Hapus pintasan "+n+"?")){var l=load();l.splice(idx,1);save(l);draw()}})}
+return a}
+function draw(){var g=document.getElementById("grid");g.innerHTML="";
+base.forEach(function(b){g.appendChild(tile(b[0],b[1],b[2],b[3],-1))});
+load().forEach(function(b,i){g.appendChild(tile(b[0],b[1],(b[0]||"?").charAt(0).toUpperCase(),"#a7f3d0",i))});
+var p=document.createElement("a");p.className="t";p.href="#";p.innerHTML='<div class="ic" style="background:rgba(255,255,255,.18);color:#fff">+</div><span>Tambah</span>';
+p.onclick=function(ev){ev.preventDefault();var u=prompt("Alamat situs (contoh: contoh.com)");if(!u)return;u=u.trim();
+if(!/^https?:\/\//.test(u))u="https://"+u;var n=u.replace(/^https?:\/\//,"").replace(/^www\./,"").split("/")[0];
+var l=load();l.push([n,u]);save(l);draw()};g.appendChild(p)}
+function go(){var q=document.getElementById("q").value.trim();if(!q)return false;
+var e=document.getElementById("e").value;
+if(/^https?:\/\//.test(q)){location.href=q;return false}
+if(q.indexOf(" ")<0&&q.indexOf(".")>0){location.href="https://"+q;return false}
+var s=encodeURIComponent(q),m={g:"https://www.google.com/search?q=",b:"https://www.bing.com/search?q=",d:"https://duckduckgo.com/?q=",y:"https://www.youtube.com/results?search_query=",w:"https://id.wikipedia.org/w/index.php?search="};
+location.href=m[e]+s;return false}
+draw();
+</script></body></html>

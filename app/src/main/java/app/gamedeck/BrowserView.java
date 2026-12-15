@@ -15,7 +15,8 @@ import android.widget.TextView;
 /** browser mini di dalam QXO: WebView dengan tampilan desktop (bisa dialihkan ke seluler) */
 final class BrowserView extends LinearLayout {
     private static final String UA_DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-    private static String LAST = "https://duckduckgo.com/";
+    private static final String HOME = "file:///android_asset/browser/home.html";
+    private static String LAST = HOME;
     private WebView wv;
     private final EditText url;
     private final ProgressBar pb;
@@ -34,13 +35,15 @@ final class BrowserView extends LinearLayout {
         TextView rel = chip(u, "⟳", () -> { if (wv != null) wv.reload(); });
         bar.addView(back, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
         bar.addView(fwd, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
-        bar.addView(rel, u.lpm(u.dp(30), u.dp(28), 0, 0, 6, 0));
+        bar.addView(rel, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
+        TextView home = chip(u, "\u2302", () -> { if (wv != null) wv.loadUrl(HOME); });
+        bar.addView(home, u.lpm(u.dp(30), u.dp(28), 0, 0, 6, 0));
         url = new EditText(c);
         url.setSingleLine(true);
         url.setTextSize(12);
         url.setTextColor(u.text);
         url.setHintTextColor(u.muted);
-        url.setHint("Cari atau ketik alamat");
+        url.setHint("Cari di Google atau ketik alamat");
         url.setBackground(u.rr(0x22FFFFFF, 14));
         url.setPadding(u.dp(12), 0, u.dp(12), 0);
         url.setImeOptions(EditorInfo.IME_ACTION_GO);
@@ -69,9 +72,39 @@ final class BrowserView extends LinearLayout {
             s.setUseWideViewPort(true);
             mobileUa = s.getUserAgentString();
             wv.setWebViewClient(new WebViewClient() {
-                @Override public void onPageFinished(WebView v, String u2) { LAST = u2; url.setText(u2); pb.setVisibility(GONE); }
+                @Override public void onPageFinished(WebView v, String u2) {
+                    boolean h = u2 != null && u2.startsWith("file:///android_asset");
+                    if (u2 != null && !u2.startsWith("data:")) LAST = h ? HOME : u2;
+                    url.setText(h ? "" : u2);
+                    pb.setVisibility(GONE);
+                }
+                @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) {
+                    if (!rq.isForMainFrame()) return;
+                    String f = rq.getUrl().toString();
+                    String html = "<html><body style='font-family:sans-serif;background:#0b0e17;color:#e8eaf2;padding:24px'>"
+                            + "<h2>Halaman tidak bisa dimuat</h2><p>" + android.text.TextUtils.htmlEncode(f) + "</p>"
+                            + "<p style='color:#9aa3b8'>" + android.text.TextUtils.htmlEncode(String.valueOf(er.getDescription())) + "</p>"
+                            + "<p>Periksa koneksi internet, atau situs ini mungkin diblokir oleh jaringanmu.</p>"
+                            + "<p><a style='color:#38bdf8' href=\"" + f + "\">Coba lagi</a> &nbsp; "
+                            + "<a style='color:#38bdf8' href=\"https://www.google.com/\">Buka Google</a> &nbsp; "
+                            + "<a style='color:#38bdf8' href=\"file:///android_asset/browser/home.html\">Beranda</a></p></body></html>";
+                    v.loadDataWithBaseURL(f, html, "text/html", "utf-8", f);
+                }
             });
             wv.setWebChromeClient(new WebChromeClient() {
+                @Override public boolean onJsPrompt(WebView v, String u2, String msg, String def, android.webkit.JsPromptResult res) {
+                    final EditText et = new EditText(getContext());
+                    new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog).setTitle(msg).setView(et)
+                            .setPositiveButton("OK", (d, w) -> res.confirm(et.getText().toString()))
+                            .setNegativeButton("Batal", (d, w) -> res.cancel()).setOnCancelListener(d -> res.cancel()).show();
+                    return true;
+                }
+                @Override public boolean onJsConfirm(WebView v, String u2, String msg, android.webkit.JsResult res) {
+                    new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog).setMessage(msg)
+                            .setPositiveButton("OK", (d, w) -> res.confirm())
+                            .setNegativeButton("Batal", (d, w) -> res.cancel()).setOnCancelListener(d -> res.cancel()).show();
+                    return true;
+                }
                 @Override public void onProgressChanged(WebView v, int p) {
                     pb.setVisibility(p < 100 ? VISIBLE : GONE);
                     pb.setProgress(p);
@@ -119,7 +152,7 @@ final class BrowserView extends LinearLayout {
         String u;
         if (q.startsWith("http://") || q.startsWith("https://")) u = q;
         else if (!q.contains(" ") && q.contains(".")) u = "https://" + q;
-        else u = "https://duckduckgo.com/?q=" + android.net.Uri.encode(q);
+        else u = "https://www.google.com/search?q=" + android.net.Uri.encode(q);
         wv.loadUrl(u);
         wv.requestFocus();
     }
