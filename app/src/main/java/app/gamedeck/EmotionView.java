@@ -71,17 +71,6 @@ final class EmotionView extends FrameLayout implements Avatar {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        if (h <= 0) return;
-        int iw = Math.round(h * 1364f / 768f);
-        for (ImageView v : new ImageView[]{back, front}) {
-            LayoutParams lp = (LayoutParams) v.getLayoutParams();
-            if (lp.width != iw || lp.height != h) { lp.width = iw; lp.height = h; v.setLayoutParams(lp); }
-        }
-    }
-
-    @Override
-    protected void onSizeChanged(int w, int h, int ow, int oh) {
-        super.onSizeChanged(w, h, ow, oh);
         // kanvas klip lebih lebar dari badan: biarkan meluber ke kiri-kanan, tepat di tengah
         for (ImageView v : new ImageView[]{front, back}) {
             LayoutParams lp = (LayoutParams) v.getLayoutParams();
