@@ -35,6 +35,8 @@ final class PngAvatar extends FrameLayout implements Avatar {
     private Runnable onTap, onLong;
     private boolean longFired;
     private boolean talking;
+    private boolean talkOpen;
+    private String base = "idle";
     private ValueAnimator breath;
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -117,6 +119,8 @@ final class PngAvatar extends FrameLayout implements Avatar {
         Bitmap bm = load(name);
         if (bm == null) return;
         cur = name;
+        base = name;
+        talkOpen = false;
         final ImageView in = back, out = front;
         in.animate().cancel();
         out.animate().cancel();
@@ -202,7 +206,29 @@ final class PngAvatar extends FrameLayout implements Avatar {
     }
 
     @Override public View view() { return this; }
-    @Override public void setTalking(boolean t) { talking = t; }
+    /** saat bicara: bergantian idle dan bicara.png (mulut terbuka) bila gambarnya ada */
+    private final Runnable talkRun = new Runnable() {
+        @Override public void run() {
+            if (!talking || !has(getContext(), "bicara") || !base.equals("idle")) return;
+            talkOpen = !talkOpen;
+            Bitmap b = load(talkOpen ? "bicara" : "idle");
+            if (b != null) front.setImageBitmap(b);
+            hd.postDelayed(this, 170);
+        }
+    };
+
+    @Override
+    public void setTalking(boolean t) {
+        talking = t;
+        hd.removeCallbacks(talkRun);
+        if (t) {
+            hd.post(talkRun);
+        } else if (talkOpen) {
+            talkOpen = false;
+            Bitmap b = load(base);
+            if (b != null) front.setImageBitmap(b);
+        }
+    }
     @Override public void setOnTapListener(Runnable r) { onTap = r; }
     @Override public void setOnLongListener(Runnable r) { onLong = r; }
 
