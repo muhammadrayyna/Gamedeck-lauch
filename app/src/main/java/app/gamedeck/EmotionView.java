@@ -51,11 +51,27 @@ final class EmotionView extends FrameLayout implements Avatar {
         setClickable(true);
         front = new ImageView(c);
         back = new ImageView(c);
+        setClipChildren(false);
+        setClipToPadding(false);
         for (ImageView v : new ImageView[]{back, front}) {
             v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            addView(v, new LayoutParams(-1, -1));
+            LayoutParams lp = new LayoutParams(-1, -1);
+            lp.gravity = android.view.Gravity.CENTER;
+            addView(v, lp);
         }
         back.setAlpha(0f);
+    }
+
+    /** klip utuh 16:9 (tidak dipotong): kotak karakter tetap 9:16, gambar melebar keluar kotaknya supaya tangan/lengan tidak terpotong */
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        if (h <= 0) return;
+        int iw = Math.round(h * 1364f / 768f);
+        for (ImageView v : new ImageView[]{back, front}) {
+            LayoutParams lp = (LayoutParams) v.getLayoutParams();
+            if (lp.width != iw || lp.height != h) { lp.width = iw; lp.height = h; v.setLayoutParams(lp); }
+        }
     }
 
     @Override public View view() { return this; }
@@ -177,6 +193,10 @@ final class EmotionView extends FrameLayout implements Avatar {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        for (android.view.ViewParent p = getParent(); p instanceof android.view.ViewGroup; p = p.getParent()) {
+            ((android.view.ViewGroup) p).setClipChildren(false);
+            ((android.view.ViewGroup) p).setClipToPadding(false);
+        }
         mood = null;
         cur = "";
         setMood(EmotionEngine.mood(getContext()));
