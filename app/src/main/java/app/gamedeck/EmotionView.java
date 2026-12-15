@@ -120,37 +120,58 @@ final class EmotionView extends FrameLayout implements Avatar {
         play(nm != null ? nm : "idle", true);
     }
 
+    private static final java.util.concurrent.ExecutorService EX = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private int seq;
+
+    /** klip dibaca di thread lain supaya tidak tersendat, lalu ditampilkan dengan fade halus */
     private void play(final String name, final boolean loop) {
         if (Build.VERSION.SDK_INT < 28) return;
         if (name.equals(cur) && loop) return;
-        try {
-            ImageDecoder.Source s = ImageDecoder.createSource(getContext().getAssets(), "emo/" + name + ".webp");
-            Drawable d = ImageDecoder.decodeDrawable(s);
-            if (d instanceof AnimatedImageDrawable) {
-                final AnimatedImageDrawable ad = (AnimatedImageDrawable) d;
-                ad.setRepeatCount(loop ? AnimatedImageDrawable.REPEAT_INFINITE : 0);
-                if (!loop) {
-                    ad.registerAnimationCallback(new android.graphics.drawable.Animatable2.AnimationCallback() {
-                        @Override public void onAnimationEnd(Drawable dr) {
-                            if (cur.equals(name)) play(mood != null ? norm(mood) : "idle", true);
-                        }
-                    });
-                }
-                ad.start();
+        cur = name;
+        final int my = ++seq;
+        final android.content.res.AssetManager am = getContext().getAssets();
+        EX.execute(() -> {
+            final Drawable d;
+            try {
+                d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(am, "emo/" + name + ".webp"));
+            } catch (Exception ex) {
+                return; // klip tidak bisa dimuat: biarkan klip sebelumnya
             }
-            cur = name;
-            back.setImageDrawable(d);
-            final ImageView in = back, out = front;
-            in.animate().cancel();
-            out.animate().cancel();
-            in.setAlpha(0f);
-            in.animate().alpha(1f).setDuration(220).start();
-            out.animate().alpha(0f).setDuration(220).start();
-            front = in;
-            back = out;
-        } catch (Exception ex) {
-            // klip tidak bisa dimuat: biarkan klip sebelumnya
+            hd.post(() -> { if (my == seq && isAttachedToWindow()) show(d, name, loop); });
+        });
+    }
+
+    private void show(Drawable d, final String name, boolean loop) {
+        if (d instanceof AnimatedImageDrawable) {
+            final AnimatedImageDrawable ad = (AnimatedImageDrawable) d;
+            ad.setRepeatCount(loop ? AnimatedImageDrawable.REPEAT_INFINITE : 0);
+            if (!loop) {
+                ad.registerAnimationCallback(new android.graphics.drawable.Animatable2.AnimationCallback() {
+                    @Override public void onAnimationEnd(Drawable dr) {
+                        if (cur.equals(name)) play(mood != null ? norm(mood) : "idle", true);
+                    }
+                });
+            }
+            ad.start();
         }
+        final ImageView in = back, out = front;
+        in.animate().cancel();
+        out.animate().cancel();
+        in.setImageDrawable(d);
+        in.setAlpha(0f);
+        in.bringToFront();
+        // klip baru memudar masuk DI ATAS klip lama yang tetap utuh, jadi badan tidak sempat tembus pandang
+        in.animate().alpha(1f).setDuration(420)
+                .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                .withEndAction(() -> {
+                    if (in.getAlpha() < 0.98f) return;
+                    out.setAlpha(0f);
+                    Drawable od = out.getDrawable();
+                    if (Build.VERSION.SDK_INT >= 28 && od instanceof AnimatedImageDrawable) ((AnimatedImageDrawable) od).stop();
+                    out.setImageDrawable(null);
+                }).start();
+        front = in;
+        back = out;
     }
 
     @Override
@@ -166,6 +187,7 @@ final class EmotionView extends FrameLayout implements Avatar {
     @Override
     protected void onDetachedFromWindow() {
         hd.removeCallbacksAndMessages(null);
+        seq++;
         for (ImageView v : new ImageView[]{front, back}) {
             Drawable d = v.getDrawable();
             if (Build.VERSION.SDK_INT >= 28 && d instanceof AnimatedImageDrawable) ((AnimatedImageDrawable) d).stop();
