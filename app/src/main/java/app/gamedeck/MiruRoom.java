@@ -39,6 +39,7 @@ final class MiruRoom extends FrameLayout {
     private final List<String[]> hist = HIST;
     private TextView thinking;
     private android.widget.HorizontalScrollView chipsH;
+    private LinearLayout inputRow;
     private int sideMax = 0;
 
     MiruRoom(Context c, Ui ui, Store store, Runnable tick) {
@@ -71,7 +72,7 @@ final class MiruRoom extends FrameLayout {
         chipsH = new android.widget.HorizontalScrollView(c);
         chipsH.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = ui.hbox();
-        String[] cs = {"Halo Miru!", "Aku capek", "Semangati aku", "Ceritakan lelucon", "Kamu lagi apa?"};
+        String[] cs = {"Halo Miru!", "Aku capek", "Semangati aku"};
         for (final String s : cs) {
             TextView t = ui.tv(s, 11, ui.text, false);
             t.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
@@ -126,6 +127,7 @@ final class MiruRoom extends FrameLayout {
         rlp.leftMargin = ui.dp(14);
         rlp.rightMargin = ui.dp(14);
         rlp.bottomMargin = ui.dp(8);
+        inputRow = row;
         addView(row, rlp);
 
         // riwayat sebelumnya, atau sapaan awal
@@ -145,7 +147,7 @@ final class MiruRoom extends FrameLayout {
         if (h <= 0 || w <= 0) return;
         boolean clip = chv instanceof EmotionView;
         int bodyW = clip ? Math.round(h * EmotionView.BODY) : Math.min(h, w / 2);
-        int cw = clip ? Math.round(h * EmotionView.ASPECT) : bodyW;
+        int cw = bodyW;
         int chh = clip ? h : cw;
         LayoutParams lp = (LayoutParams) chv.view().getLayoutParams();
         lp.width = cw;
@@ -157,6 +159,10 @@ final class MiruRoom extends FrameLayout {
             View v = log.getChildAt(i);
             if (v instanceof TextView) ((TextView) v).setMaxWidth(sideMax);
         }
+        // kolom ketik hanya di sisi kiri supaya badan karakter tidak tertutup
+        LayoutParams rl = (LayoutParams) inputRow.getLayoutParams();
+        rl.width = Math.max(u.dp(240), (w - bodyW) / 2 - u.dp(6));
+        inputRow.setLayoutParams(rl);
         LayoutParams cl = (LayoutParams) chipsH.getLayoutParams();
         cl.width = sideMax;
         chipsH.setLayoutParams(cl);

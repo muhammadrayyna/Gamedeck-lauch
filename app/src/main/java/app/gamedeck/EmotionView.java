@@ -22,8 +22,8 @@ final class EmotionView extends FrameLayout implements Avatar {
     private static final List<String> CLIPS = Arrays.asList(
             "idle", "senang", "sedih", "marah", "kepanasan", "lelah", "kaget", "malu", "mengantuk", "berpikir");
 
-    /** lebar/tinggi klip (4:5, sisi kosong transparan supaya gerakan tangan tidak terpotong) */
-    static final float ASPECT = 0.8f;
+    /** lebar/tinggi klip (kanvas lebar, sisi kosong transparan supaya lengan yang terangkat tidak terpotong) */
+    static final float ASPECT = 1000f / 720f;
     /** lebar badan karakter terhadap tinggi, untuk tata letak gelembung chat */
     static final float BODY = 9f / 16f;
 
@@ -54,6 +54,7 @@ final class EmotionView extends FrameLayout implements Avatar {
     EmotionView(Context c) {
         super(c);
         setClickable(true);
+        setClipChildren(false);
         front = new ImageView(c);
         back = new ImageView(c);
         setClipChildren(false);
@@ -79,13 +80,26 @@ final class EmotionView extends FrameLayout implements Avatar {
         }
     }
 
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        // kanvas klip lebih lebar dari badan: biarkan meluber ke kiri-kanan, tepat di tengah
+        for (ImageView v : new ImageView[]{front, back}) {
+            LayoutParams lp = (LayoutParams) v.getLayoutParams();
+            lp.width = Math.round(h * ASPECT);
+            lp.height = h;
+            lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            v.setLayoutParams(lp);
+        }
+    }
+
     @Override public View view() { return this; }
     @Override public void setTalking(boolean t) { }
     @Override public void setOnTapListener(Runnable r) { onTap = r; }
     @Override public void setOnLongListener(Runnable r) { onLong = r; }
     @Override public int[] size(int base) {
         int h = Math.round(base * 1.45f);
-        return new int[]{Math.round(h * ASPECT), h};
+        return new int[]{Math.round(h * BODY), h};
     }
 
     @Override
