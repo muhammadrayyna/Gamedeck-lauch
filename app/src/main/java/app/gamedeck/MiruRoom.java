@@ -50,6 +50,9 @@ final class MiruRoom extends FrameLayout {
         setClickable(true);
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0B0D18, 0xFF1A1230, 0xFF2A1638}));
 
+        // latar kamar mengikuti jam HP
+        addView(new RoomBg(c), new LayoutParams(-1, -1));
+
         // karakter di tengah, setinggi layar (dasar klip menempel di tepi bawah)
         chv = AvatarFactory.make(c, store, ui.accent);
         chv.setOnTapListener(() -> tick.run());
@@ -76,7 +79,7 @@ final class MiruRoom extends FrameLayout {
         for (final String s : cs) {
             TextView t = ui.tv(s, 11, ui.text, false);
             t.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
-            t.setBackground(ui.rr(0x44000000, 14));
+            t.setBackground(ui.rr(0x88000000, 14));
             t.setOnClickListener(v -> send(s));
             ui.press(t);
             chips.addView(t, ui.lpm(-2, -2, 0, 0, 6, 0));

@@ -562,16 +562,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return g;
     }
 
-    /** ikon kecil Miru: wajah dari frame pertama klip idle; cadangan berupa tile hati */
+    /** ikon kecil Miru: wajah dari miru_icon.png; cadangan berupa tile hati */
     private View miruFace() {
-        if (FACE == null && android.os.Build.VERSION.SDK_INT >= 28) {
-            try {
-                android.graphics.ImageDecoder.Source s = android.graphics.ImageDecoder.createSource(getContext().getAssets(), "emo/idle.webp");
-                android.graphics.Bitmap b = android.graphics.ImageDecoder.decodeBitmap(s, (d, i, sr) -> {
-                    d.setTargetSize(216, 384);
-                    d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
-                });
-                FACE = android.graphics.Bitmap.createBitmap(b, 20, 12, 176, 176);
+        if (FACE == null) {
+            try (java.io.InputStream is = getContext().getAssets().open("emo/miru_icon.png")) {
+                FACE = android.graphics.BitmapFactory.decodeStream(is);
             } catch (Exception ignored) { }
         }
         if (FACE == null) {
