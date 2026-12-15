@@ -144,14 +144,15 @@ final class MiruRoom extends FrameLayout {
         super.onSizeChanged(w, h, ow, oh);
         if (h <= 0 || w <= 0) return;
         boolean clip = chv instanceof EmotionView;
-        int cw = clip ? Math.round(h * 9f / 16f) : Math.min(h, w / 2);
+        int bodyW = clip ? Math.round(h * EmotionView.BODY) : Math.min(h, w / 2);
+        int cw = clip ? Math.round(h * EmotionView.ASPECT) : bodyW;
         int chh = clip ? h : cw;
         LayoutParams lp = (LayoutParams) chv.view().getLayoutParams();
         lp.width = cw;
         lp.height = chh;
         chv.view().setLayoutParams(lp);
         // gelembung tidak boleh menutupi karakter di tengah
-        sideMax = Math.max(u.dp(120), (w - cw) / 2 - u.dp(30));
+        sideMax = Math.max(u.dp(120), (w - bodyW) / 2 - u.dp(30));
         for (int i = 0; i < log.getChildCount(); i++) {
             View v = log.getChildAt(i);
             if (v instanceof TextView) ((TextView) v).setMaxWidth(sideMax);

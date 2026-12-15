@@ -22,6 +22,11 @@ final class EmotionView extends FrameLayout implements Avatar {
     private static final List<String> CLIPS = Arrays.asList(
             "idle", "senang", "sedih", "marah", "kepanasan", "lelah", "kaget", "malu", "mengantuk", "berpikir");
 
+    /** lebar/tinggi klip (4:5, sisi kosong transparan supaya gerakan tangan tidak terpotong) */
+    static final float ASPECT = 0.8f;
+    /** lebar badan karakter terhadap tinggi, untuk tata letak gelembung chat */
+    static final float BODY = 9f / 16f;
+
     static boolean available(Context c) {
         if (Build.VERSION.SDK_INT < 28) return false;
         try {
@@ -80,7 +85,7 @@ final class EmotionView extends FrameLayout implements Avatar {
     @Override public void setOnLongListener(Runnable r) { onLong = r; }
     @Override public int[] size(int base) {
         int h = Math.round(base * 1.45f);
-        return new int[]{Math.round(h * 9f / 16f), h};
+        return new int[]{Math.round(h * ASPECT), h};
     }
 
     @Override
@@ -124,8 +129,8 @@ final class EmotionView extends FrameLayout implements Avatar {
     @Override
     public void emote(String e) {
         String n = norm(e);
-        if (n.equals("idle")) { play(mood != null ? norm(mood) : "idle", true); return; }
-        play(n, false);
+        if (n.equals("idle")) { request(mood != null ? norm(mood) : "idle", true); return; }
+        request(n, false);
     }
 
     /** suasana yang bertahan (null = netral) */
@@ -133,40 +138,142 @@ final class EmotionView extends FrameLayout implements Avatar {
         String nm = m == null ? null : norm(m);
         if ((nm == null && mood == null) || (nm != null && nm.equals(mood))) return;
         mood = nm;
-        play(nm != null ? nm : "idle", true);
+        request(nm != null ? nm : "idle", true);
     }
 
+    // ---- pemutaran: pindah klip hanya di titik istirahat supaya pose cocok dan tidak melompat ----
     private static final java.util.concurrent.ExecutorService EX = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static java.util.Map<String, long[]> META;
+    private final java.util.Map<String, Drawable> ready = new java.util.HashMap<>();
     private int seq;
+    private String pName;
+    private boolean pLoop;
+    private long curStart;
+    private Drawable curDrawable;
+    private final Runnable swRun = new Runnable() { @Override public void run() { switchNow(); } };
 
-    /** klip dibaca di thread lain supaya tidak tersendat, lalu ditampilkan dengan fade halus */
-    private void play(final String name, final boolean loop) {
-        if (Build.VERSION.SDK_INT < 28) return;
-        if (name.equals(cur) && loop) return;
-        cur = name;
-        final int my = ++seq;
+    /** meta.txt: "nama durasiMs titikIstirahat..." per baris */
+    private long[] meta(String name) {
+        if (META == null) {
+            java.util.Map<String, long[]> m = new java.util.HashMap<>();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    getContext().getAssets().open("emo/meta.txt")))) {
+                String ln;
+                while ((ln = r.readLine()) != null) {
+                    String[] t = ln.trim().split("\\s+");
+                    if (t.length < 2) continue;
+                    long[] v = new long[t.length - 1];
+                    for (int i = 1; i < t.length; i++) v[i - 1] = Long.parseLong(t[i]);
+                    m.put(t[0], v);
+                }
+            } catch (Exception ignored) { }
+            META = m;
+        }
+        long[] v = META.get(name);
+        return v == null ? new long[]{0} : v;
+    }
+
+    private Drawable decode(String name) {
+        try {
+            return ImageDecoder.decodeDrawable(ImageDecoder.createSource(getContext().getAssets(), "emo/" + name + ".webp"));
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    /** siapkan klip di thread lain supaya pindah klip tidak tersendat */
+    private void prefetch(final String name) {
+        if (Build.VERSION.SDK_INT < 28 || ready.containsKey(name)) return;
+        final int my = seq;
         final android.content.res.AssetManager am = getContext().getAssets();
         EX.execute(() -> {
-            final Drawable d;
-            try {
-                d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(am, "emo/" + name + ".webp"));
-            } catch (Exception ex) {
-                return; // klip tidak bisa dimuat: biarkan klip sebelumnya
-            }
-            hd.post(() -> { if (my == seq && isAttachedToWindow()) show(d, name, loop); });
+            Drawable d = null;
+            try { d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(am, "emo/" + name + ".webp")); } catch (Exception ignored) { }
+            final Drawable dd = d;
+            hd.post(() -> {
+                if (dd != null && isAttachedToWindow() && !ready.containsKey(name)) ready.put(name, dd);
+                if (pName != null && pName.equals(name) && my >= 0) scheduleSwitch();
+            });
         });
     }
 
+    private void request(String name, boolean loop) {
+        if (Build.VERSION.SDK_INT < 28) return;
+        if (cur.isEmpty()) { pName = name; pLoop = loop; cur = "_"; commit(); return; }
+        if (name.equals(cur) && loop) { pName = null; hd.removeCallbacks(swRun); return; }
+        if (name.equals(pName)) return;
+        if (name.equals(cur) && !loop && !isLoopingNow()) return;
+        pName = name; pLoop = loop;
+        seq++;
+        hd.removeCallbacks(swRun);
+        prefetch(name);
+        scheduleSwitch();
+    }
+
+    private boolean looping;
+    private boolean isLoopingNow() { return looping; }
+
+    /** kapan boleh pindah: di titik istirahat klip yang sedang main */
+    private void scheduleSwitch() {
+        if (pName == null || !ready.containsKey(pName)) return;
+        hd.removeCallbacks(swRun);
+        long now = android.os.SystemClock.uptimeMillis();
+        long[] m = meta(cur);
+        long total = m[0] <= 0 ? 1 : m[0];
+        long wait;
+        if (!looping) {
+            return; // klip sekali putar: pindah saat selesai (callback akhir)
+        }
+        long phase = (now - curStart) % total;
+        wait = total - phase; // akhir putaran = pose awal
+        if (m.length > 1) {   // idle: titik istirahat di tengah putaran
+            long best = Long.MAX_VALUE;
+            for (int i = 1; i < m.length; i++) {
+                long d = m[i] - phase;
+                if (d < 40) d += total;
+                if (d < best) best = d;
+            }
+            wait = best;
+        }
+        if (wait > 5000) wait = 0; // terlalu lama menunggu: pindah sekarang dengan fade
+        hd.postDelayed(swRun, Math.max(0, wait));
+    }
+
+    private void switchNow() {
+        if (pName == null) return;
+        if (!ready.containsKey(pName)) { scheduleSwitch(); return; }
+        commit();
+    }
+
+    private void commit() {
+        String name = pName; boolean loop = pLoop;
+        pName = null;
+        if (name == null) name = "idle";
+        Drawable d = ready.remove(name);
+        if (d == null) d = decode(name);
+        if (d != null) show(d, name, loop);
+    }
+
     private void show(Drawable d, final String name, boolean loop) {
+        cur = name;
+        looping = loop;
+        curStart = android.os.SystemClock.uptimeMillis();
+        curDrawable = d;
         if (d instanceof AnimatedImageDrawable) {
             final AnimatedImageDrawable ad = (AnimatedImageDrawable) d;
             ad.setRepeatCount(loop ? AnimatedImageDrawable.REPEAT_INFINITE : 0);
             if (!loop) {
                 ad.registerAnimationCallback(new android.graphics.drawable.Animatable2.AnimationCallback() {
                     @Override public void onAnimationEnd(Drawable dr) {
-                        if (cur.equals(name)) play(mood != null ? norm(mood) : "idle", true);
+                        hd.post(() -> {
+                            if (curDrawable != ad) return;
+                            if (pName == null) { pName = mood != null ? norm(mood) : "idle"; pLoop = true; }
+                            commit();
+                        });
                     }
                 });
+                // klip berikutnya (suasana atau netral) disiapkan lebih dulu
+                prefetch(mood != null ? norm(mood) : "idle");
             }
             ad.start();
         }
@@ -176,9 +283,8 @@ final class EmotionView extends FrameLayout implements Avatar {
         in.setImageDrawable(d);
         in.setAlpha(0f);
         in.bringToFront();
-        // klip baru memudar masuk DI ATAS klip lama yang tetap utuh, jadi badan tidak sempat tembus pandang
-        in.animate().alpha(1f).setDuration(420)
-                .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+        // pose awal dan akhir semua klip sama, jadi cukup fade pendek; klip lama tetap utuh di bawah (tidak tembus pandang)
+        in.animate().alpha(1f).setDuration(160)
                 .withEndAction(() -> {
                     if (in.getAlpha() < 0.98f) return;
                     out.setAlpha(0f);
@@ -188,6 +294,7 @@ final class EmotionView extends FrameLayout implements Avatar {
                 }).start();
         front = in;
         back = out;
+        if (pName != null) { prefetch(pName); scheduleSwitch(); }
     }
 
     @Override
@@ -200,7 +307,7 @@ final class EmotionView extends FrameLayout implements Avatar {
         mood = null;
         cur = "";
         setMood(EmotionEngine.mood(getContext()));
-        if (cur.isEmpty()) play("idle", true);
+        if (cur.isEmpty()) request("idle", true);
         hd.postDelayed(poll, 15000);
     }
 
@@ -208,6 +315,8 @@ final class EmotionView extends FrameLayout implements Avatar {
     protected void onDetachedFromWindow() {
         hd.removeCallbacksAndMessages(null);
         seq++;
+        ready.clear();
+        pName = null;
         for (ImageView v : new ImageView[]{front, back}) {
             Drawable d = v.getDrawable();
             if (Build.VERSION.SDK_INT >= 28 && d instanceof AnimatedImageDrawable) ((AnimatedImageDrawable) d).stop();

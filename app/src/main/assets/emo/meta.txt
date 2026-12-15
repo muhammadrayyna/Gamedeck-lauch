@@ -1,0 +1,10 @@
+idle 9483 2066 5316 9438
+senang 3717
+sedih 5717
+marah 3717
+kepanasan 5717
+lelah 5717
+kaget 3717
+malu 3717
+mengantuk 5717
+berpikir 3717
