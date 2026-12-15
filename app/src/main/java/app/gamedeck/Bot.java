@@ -35,6 +35,8 @@ final class Bot {
         void rebuild();
         void tick();
         void popupTest();
+        void tool(int kind);
+        void addApps();
     }
 
     /** menutup ruang obrolan sebelum membuka halaman lain */
@@ -96,6 +98,7 @@ final class Bot {
             + "• ikon bulat / membulat / kotak\n"
             + "• jangan ganggu nyala / mati, baterai, jam\n"
             + "• muncul sekarang, muncul sering / jarang / mati\n"
+            + "• browser, berkas, tambah aplikasi\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
     /** null bila perintah tidak dikenal */
@@ -220,7 +223,7 @@ final class Bot {
             if (has(q, "kanan")) { store.puti("charSide", 1); store.putb("charOn", true); return applied("Karakter pindah ke kanan."); }
             if (has(q, "besar")) { store.puti("charSize", 130); return applied("Karakter kubesarkan."); }
             if (has(q, "kecil")) { store.puti("charSize", 75); return applied("Karakter kukecilkan."); }
-            return toggleKey("charOn", true, !isOff(q), "Karakter");
+            return toggleKey("popOn", true, !isOff(q), "Miru muncul sebagai bubble:");
         }
         if (has(q, "kartu")) {
             if (has(q, "poster")) { store.puti("cardStyle", 0); return applied("Kartu game bentuk poster."); }
@@ -235,6 +238,18 @@ final class Bot {
             return applied("Bentuk ikon diganti.");
         }
 
+        if (has(q, "tambah aplikasi", "tambah app", "tambah game", "tambahkan aplikasi", "tambahkan game")) {
+            later(() -> closer.run(host::addApps));
+            return "Membuka daftar aplikasi yang bisa ditambahkan.";
+        }
+        if (has(q, "browser", "chrome", "internet", "peramban")) {
+            later(() -> closer.run(() -> host.tool(8)));
+            return "Membuka browser QXO (tampilan desktop).";
+        }
+        if (has(q, "berkas", "file manager", "manajer file", "manajer berkas")) {
+            later(() -> closer.run(() -> host.tool(9)));
+            return "Membuka Berkas.";
+        }
         // ---- halaman
         String[] pn = {"pustaka", "statistik", "fokus", "studio", "album"};
         for (int i = 0; i < pn.length; i++) {

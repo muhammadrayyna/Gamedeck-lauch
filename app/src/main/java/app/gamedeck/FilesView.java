@@ -1,0 +1,364 @@
+package app.gamedeck;
+
+import android.app.AlertDialog;
+import android.content.ContentResolver;
+import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.InputStream;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/** manajer berkas di dalam QXO, memakai folder yang dipilih pengguna (Storage Access Framework) */
+final class FilesView extends FrameLayout {
+    interface Host { void pickFolder(); }
+
+    private static WeakReference<FilesView> CUR;
+
+    static void rootsChanged() {
+        FilesView f = CUR == null ? null : CUR.get();
+        if (f != null) f.post(f::refresh);
+    }
+
+    private static final class Ent {
+        String id, name, mime;
+        long size, mod;
+        boolean dir;
+    }
+
+    private final Context c;
+    private final Ui u;
+    private final Store store;
+    private final Host host;
+    private final LinearLayout list;
+    private final TextView pathTv;
+    private final TextView backBtn, newBtn, addBtn;
+    private Uri tree;
+    private final List<String> ids = new ArrayList<>();
+    private final List<String> names = new ArrayList<>();
+    private View viewer;
+    private int gen;
+
+    FilesView(Context ctx, Ui ui, Store st, Host h) {
+        super(ctx);
+        c = ctx; u = ui; store = st; host = h;
+        LinearLayout col = u.vbox();
+        LinearLayout bar = u.hbox();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(0, 0, 0, u.dp(4));
+        backBtn = chip("‹", () -> up());
+        bar.addView(backBtn, u.lpm(u.dp(30), u.dp(28), 0, 0, 6, 0));
+        pathTv = u.tv("Berkas", 12, u.text, true);
+        pathTv.setSingleLine(true);
+        pathTv.setEllipsize(TextUtils.TruncateAt.START);
+        bar.addView(pathTv, u.lp(0, -2, 1f));
+        newBtn = chip("+ Folder", this::newFolder);
+        newBtn.setPadding(u.dp(10), 0, u.dp(10), 0);
+        bar.addView(newBtn, u.lpm(-2, u.dp(28), 6, 0, 0, 0));
+        addBtn = chip("Pilih folder", host::pickFolder);
+        addBtn.setPadding(u.dp(10), 0, u.dp(10), 0);
+        bar.addView(addBtn, u.lpm(-2, u.dp(28), 6, 0, 0, 0));
+        col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        ScrollView sv = new ScrollView(c);
+        sv.setVerticalScrollBarEnabled(false);
+        list = u.vbox();
+        sv.addView(list);
+        col.addView(sv, u.lp(-1, 0, 1f));
+        addView(col, new LayoutParams(-1, -1));
+        refresh();
+    }
+
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); CUR = new WeakReference<>(this); }
+
+    private TextView chip(String t, Runnable r) {
+        TextView v = u.tv(t, 12, u.text, true);
+        v.setGravity(Gravity.CENTER);
+        v.setBackground(u.rr(0x22FFFFFF, 14));
+        v.setOnClickListener(x -> r.run());
+        return v;
+    }
+
+    private List<String> roots() {
+        List<String> l = new ArrayList<>();
+        for (String s : store.gets("filesRoots", "").split("\n")) if (!s.trim().isEmpty()) l.add(s.trim());
+        return l;
+    }
+
+    static void addRoot(Store store, Uri t) {
+        String cur = store.gets("filesRoots", "");
+        String s = t.toString();
+        for (String x : cur.split("\n")) if (x.equals(s)) return;
+        store.puts("filesRoots", cur.isEmpty() ? s : cur + "\n" + s);
+    }
+
+    private String rootName(String uri) {
+        try {
+            String id = DocumentsContract.getTreeDocumentId(Uri.parse(uri));
+            int i = id.lastIndexOf('/');
+            String n = i >= 0 ? id.substring(i + 1) : id.substring(id.indexOf(':') + 1);
+            return n.isEmpty() ? "Penyimpanan" : n;
+        } catch (Exception e) { return uri; }
+    }
+
+    private void refresh() {
+        list.removeAllViews();
+        final boolean home = tree == null;
+        backBtn.setVisibility(home ? GONE : VISIBLE);
+        newBtn.setVisibility(home ? GONE : VISIBLE);
+        addBtn.setVisibility(home ? VISIBLE : GONE);
+        if (home) {
+            pathTv.setText("Berkas");
+            List<String> rs = roots();
+            if (rs.isEmpty()) {
+                list.addView(u.tv("Belum ada folder. Ketuk \"Pilih folder\" lalu izinkan satu folder (misalnya DCIM, Download > subfolder, atau Documents).", 12, u.muted, false), u.lpm(-1, -2, 4, 10, 4, 0));
+                list.addView(u.tv("Catatan: Android 11 ke atas tidak mengizinkan memilih akar penyimpanan atau folder Download itu sendiri.", 11, u.muted, false), u.lpm(-1, -2, 4, 8, 4, 0));
+            }
+            for (final String r : rs) {
+                LinearLayout row = row("▤", rootName(r), "", true);
+                row.setOnClickListener(v -> openRoot(r));
+                row.setOnLongClickListener(v -> {
+                    new AlertDialog.Builder(c, R.style.GameDialog).setTitle(rootName(r))
+                            .setItems(new String[]{"Lepas folder dari daftar"}, (d, w) -> {
+                                List<String> n = roots();
+                                n.remove(r);
+                                store.puts("filesRoots", TextUtils.join("\n", n));
+                                refresh();
+                            }).show();
+                    return true;
+                });
+                list.addView(row);
+            }
+            return;
+        }
+        pathTv.setText(TextUtils.join(" / ", names));
+        final int g = ++gen;
+        final String parent = ids.get(ids.size() - 1);
+        final Uri t = tree;
+        new Thread(() -> {
+            final List<Ent> es = query(t, parent);
+            post(() -> { if (g == gen) fill(es); });
+        }).start();
+    }
+
+    private List<Ent> query(Uri t, String parent) {
+        List<Ent> out = new ArrayList<>();
+        Uri ch = DocumentsContract.buildChildDocumentsUriUsingTree(t, parent);
+        try (Cursor cu = c.getContentResolver().query(ch, new String[]{
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null)) {
+            while (cu != null && cu.moveToNext()) {
+                Ent e = new Ent();
+                e.id = cu.getString(0);
+                e.name = cu.getString(1);
+                e.mime = cu.getString(2);
+                e.size = cu.getLong(3);
+                e.mod = cu.getLong(4);
+                e.dir = DocumentsContract.Document.MIME_TYPE_DIR.equals(e.mime);
+                out.add(e);
+            }
+        } catch (Exception ignored) { }
+        Collections.sort(out, (a, b) -> a.dir != b.dir ? (a.dir ? -1 : 1) : a.name.compareToIgnoreCase(b.name));
+        return out;
+    }
+
+    private void fill(List<Ent> es) {
+        list.removeAllViews();
+        if (es.isEmpty()) list.addView(u.tv("Folder kosong.", 12, u.muted, false), u.lpm(-1, -2, 4, 10, 4, 0));
+        for (final Ent e : es) {
+            String sub = e.dir ? "" : size(e.size);
+            LinearLayout row = row(e.dir ? "▤" : e.mime != null && e.mime.startsWith("image/") ? "▨" : "▫", e.name, sub, e.dir);
+            row.setOnClickListener(v -> {
+                if (e.dir) { ids.add(e.id); names.add(e.name); refresh(); } else open(e);
+            });
+            row.setOnLongClickListener(v -> { menu(e); return true; });
+            list.addView(row);
+        }
+    }
+
+    private LinearLayout row(String glyph, String name, String sub, boolean dir) {
+        LinearLayout r = u.hbox();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(u.dp(8), u.dp(7), u.dp(8), u.dp(7));
+        r.addView(u.tv(glyph, 16, dir ? u.accent : u.muted, true), u.lpm(u.dp(24), -2, 0, 0, 6, 0));
+        TextView n = u.tv(name, 12.5f, u.text, false);
+        n.setSingleLine(true);
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        r.addView(n, u.lp(0, -2, 1f));
+        if (!sub.isEmpty()) r.addView(u.tv(sub, 10.5f, u.muted, false), u.lpm(-2, -2, 8, 0, 0, 0));
+        r.setBackground(u.rr(0x0DFFFFFF, 8));
+        LinearLayout.LayoutParams lp = u.lpm(-1, -2, 0, 0, 0, 3);
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    private static String size(long b) {
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return (b / 1024) + " KB";
+        if (b < 1024L * 1024 * 1024) return String.format(Locale.US, "%.1f MB", b / 1048576.0);
+        return String.format(Locale.US, "%.2f GB", b / 1073741824.0);
+    }
+
+    private void openRoot(String uri) {
+        tree = Uri.parse(uri);
+        ids.clear();
+        names.clear();
+        ids.add(DocumentsContract.getTreeDocumentId(tree));
+        names.add(rootName(uri));
+        refresh();
+    }
+
+    private void up() {
+        if (ids.size() > 1) { ids.remove(ids.size() - 1); names.remove(names.size() - 1); }
+        else { tree = null; ids.clear(); names.clear(); }
+        refresh();
+    }
+
+    boolean back() {
+        if (viewer != null) { closeViewer(); return true; }
+        if (tree != null) { up(); return true; }
+        return false;
+    }
+
+    private Uri docUri(String id) { return DocumentsContract.buildDocumentUriUsingTree(tree, id); }
+
+    private void toast(String s) { Toast.makeText(c, s, Toast.LENGTH_SHORT).show(); }
+
+    private void open(Ent e) {
+        final Uri d = docUri(e.id);
+        String n = e.name.toLowerCase(Locale.ROOT);
+        if (e.mime != null && e.mime.startsWith("image/")) { showImage(d); return; }
+        if ((e.mime != null && e.mime.startsWith("text/")) || n.endsWith(".txt") || n.endsWith(".md") || n.endsWith(".json")
+                || n.endsWith(".log") || n.endsWith(".xml") || n.endsWith(".csv") || n.endsWith(".ini") || n.endsWith(".cfg")) {
+            showText(d);
+            return;
+        }
+        external(d, e.mime);
+    }
+
+    private void external(Uri d, String mime) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(d, mime == null ? "*/*" : mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            c.startActivity(i);
+        } catch (Exception ex) { toast("Tidak ada aplikasi untuk membuka berkas ini."); }
+    }
+
+    private void showViewer(View body, String title) {
+        closeViewer();
+        LinearLayout box = u.vbox();
+        box.setBackgroundColor(0xFF0B0D13);
+        box.setPadding(u.dp(6), u.dp(4), u.dp(6), u.dp(4));
+        TextView t = u.tv("‹  " + title, 12, u.text, true);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setPadding(u.dp(6), u.dp(4), u.dp(6), u.dp(6));
+        t.setOnClickListener(v -> closeViewer());
+        box.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(body, u.lp(-1, 0, 1f));
+        viewer = box;
+        addView(box, new LayoutParams(-1, -1));
+    }
+
+    private void closeViewer() {
+        if (viewer != null) { removeView(viewer); viewer = null; }
+    }
+
+    private void showImage(final Uri d) {
+        final ImageView iv = new ImageView(c);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        showViewer(iv, "Gambar");
+        new Thread(() -> {
+            Bitmap b = null;
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (InputStream is = c.getContentResolver().openInputStream(d)) { BitmapFactory.decodeStream(is, null, o); }
+                int sm = 1;
+                while (Math.max(o.outWidth, o.outHeight) / sm > 2048) sm *= 2;
+                BitmapFactory.Options o2 = new BitmapFactory.Options();
+                o2.inSampleSize = sm;
+                try (InputStream is = c.getContentResolver().openInputStream(d)) { b = BitmapFactory.decodeStream(is, null, o2); }
+            } catch (Exception ignored) { }
+            final Bitmap fb = b;
+            post(() -> { if (fb != null) iv.setImageBitmap(fb); else toast("Gambar tidak bisa dibuka."); });
+        }).start();
+    }
+
+    private void showText(final Uri d) {
+        final TextView tv = u.tv("Memuat…", 11, u.text, false);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setTextIsSelectable(true);
+        ScrollView sv = new ScrollView(c);
+        sv.addView(tv);
+        showViewer(sv, "Teks");
+        new Thread(() -> {
+            String s;
+            try (InputStream is = c.getContentResolver().openInputStream(d)) {
+                byte[] buf = new byte[120 * 1024];
+                int n = 0, r;
+                while (n < buf.length && (r = is.read(buf, n, buf.length - n)) > 0) n += r;
+                s = new String(buf, 0, n, "UTF-8") + (n >= buf.length ? "\n… (dipotong 120 KB)" : "");
+            } catch (Exception ex) { s = "Tidak bisa membaca berkas."; }
+            final String fs = s;
+            post(() -> tv.setText(fs));
+        }).start();
+    }
+
+    private void menu(final Ent e) {
+        final Uri d = docUri(e.id);
+        String[] it = e.dir ? new String[]{"Ganti nama", "Hapus"} : new String[]{"Buka dengan aplikasi lain", "Ganti nama", "Hapus"};
+        new AlertDialog.Builder(c, R.style.GameDialog).setTitle(e.name).setItems(it, (dlg, w) -> {
+            String s = it[w];
+            if (s.startsWith("Buka")) external(d, e.mime);
+            else if (s.equals("Ganti nama")) ask("Ganti nama", e.name, n -> {
+                try { DocumentsContract.renameDocument(c.getContentResolver(), d, n); } catch (Exception ex) { toast("Gagal mengganti nama."); }
+                refresh();
+            });
+            else new AlertDialog.Builder(c, R.style.GameDialog).setTitle("Hapus " + e.name + "?")
+                    .setPositiveButton("Hapus", (d2, w2) -> {
+                        try { DocumentsContract.deleteDocument(c.getContentResolver(), d); } catch (Exception ex) { toast("Gagal menghapus."); }
+                        refresh();
+                    }).setNegativeButton("Batal", null).show();
+        }).show();
+    }
+
+    private interface Str { void run(String s); }
+
+    private void ask(String title, String init, final Str ok) {
+        final EditText et = new EditText(c);
+        et.setText(init);
+        et.setSingleLine(true);
+        new AlertDialog.Builder(c, R.style.GameDialog).setTitle(title).setView(et)
+                .setPositiveButton("OK", (d, w) -> { String s = et.getText().toString().trim(); if (!s.isEmpty()) ok.run(s); })
+                .setNegativeButton("Batal", null).show();
+    }
+
+    private void newFolder() {
+        if (tree == null) return;
+        final Uri parent = docUri(ids.get(ids.size() - 1));
+        ask("Folder baru", "", n -> {
+            try { DocumentsContract.createDocument(c.getContentResolver(), parent, DocumentsContract.Document.MIME_TYPE_DIR, n); }
+            catch (Exception ex) { toast("Gagal membuat folder."); }
+            refresh();
+        });
+    }
+}

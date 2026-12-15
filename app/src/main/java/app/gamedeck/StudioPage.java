@@ -201,10 +201,7 @@ final class StudioPage extends LinearLayout {
 
     // ---------------------------------------------------------------- karakter
     private void character(LinearLayout col) {
-        col.addView(u.toggle("Tampilkan karakter", "Pendamping di beranda", store.getb("charOn", true), b -> {
-            store.putb("charOn", b);
-            host.charChanged();
-        }), u.lpm(-1, -2, 0, 0, 0, 4));
+        col.addView(u.toggle("Miru muncul sebagai bubble", "Muncul sendiri dari samping atau bawah (semua tema)", store.getb("popOn", true), b -> store.putb("popOn", b)), u.lpm(-1, -2, 0, 0, 0, 4));
 
 
         LinearLayout prow = u.hbox();

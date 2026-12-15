@@ -69,6 +69,9 @@ final class HomeV2 extends FrameLayout implements Shell {
         void setAccent(int c);
         void assistant();
         void miru();
+        void addApps();
+        void pickFolder();
+        void tool(int kind);
     }
 
     static int PAGE = 0;
@@ -469,7 +472,7 @@ final class HomeV2 extends FrameLayout implements Shell {
 
         // badan: [karakter] [isi] [karakter]
         LinearLayout body = u.hbox();
-        boolean charOn = store.getb("charOn", true);
+        boolean charOn = false; // karakter permanen dihapus: Miru muncul sebagai bubble
         int side = store.geti("charSide", 1);
         View charCol = charOn ? characterColumn() : null;
         if (charCol != null && side == 0) body.addView(charCol, u.lp(-2, -1, 0f));

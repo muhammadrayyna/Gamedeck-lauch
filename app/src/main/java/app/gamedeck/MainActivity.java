@@ -279,6 +279,8 @@ public class MainActivity extends Activity {
             public void rebuild() { rebuildTheme(); }
             public void tick() { sfx.play("tick"); }
             public void popupTest() { showPopup(MiruCue.demo()); }
+            public void tool(int kind) { showTool(kind); }
+            public void addApps() { pickGamesDialog(); }
         }, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
     }
 
@@ -302,7 +304,7 @@ public class MainActivity extends Activity {
         if (outer == null || popup != null || launching || !store.setupDone()) return false;
         for (int i = 0; i < outer.getChildCount(); i++) {
             View c = outer.getChildAt(i);
-            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom) return false;
+            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay) return false;
         }
         return true;
     }
@@ -322,10 +324,33 @@ public class MainActivity extends Activity {
     /** dulu asisten offline terpisah; sekarang satu bot chat Miru */
     private void showAssistant() { showMiru(); }
 
+    private static final int REQ_TREE = 9201;
+
+    private void pickFilesFolder() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            startActivityForResult(i, REQ_TREE);
+        } catch (Exception e) { toast("Pemilih folder tidak tersedia."); }
+    }
+
+    /** browser dan Berkas: jendela di Desktop, layar penuh di tema lain */
+    private void showTool(int kind) {
+        if (v2 instanceof DesktopV3) { v2.show(kind); return; }
+        for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof ToolOverlay) return;
+        Ui ui = newUi();
+        View body = kind == 8 ? new BrowserView(this, ui, store) : new FilesView(this, ui, store, this::pickFilesFolder);
+        outer.addView(new ToolOverlay(this, ui, kind == 8 ? "Browser" : "Berkas", body), new FrameLayout.LayoutParams(MP, MP));
+    }
+
     private void showQuickMenu() {
         QuickMenu q = new QuickMenu(this, newUi(), store, sfx, new QuickMenu.Host() {
             public void openSettings() { showSettings(); }
             public void changed() { if (v2 != null) v2.reload(); }
+            public void openMiru() { showMiru(); }
+            public void addApps() { pickGamesDialog(); }
+            public void tool(int kind) { showTool(kind); }
         });
         outer.addView(q, new FrameLayout.LayoutParams(MP, MP));
     }
@@ -363,6 +388,7 @@ public class MainActivity extends Activity {
             if (top instanceof SettingsPanel) { ((SettingsPanel) top).dismiss(); return; }
             if (top instanceof QuickMenu) { ((QuickMenu) top).dismiss(); return; }
             if (top instanceof MiruRoom) { ((MiruRoom) top).dismiss(); return; }
+            if (top instanceof ToolOverlay) { ((ToolOverlay) top).dismiss(); return; }
             if (top instanceof SetupWizard) return;
         }
         if (v2 != null && v2.back()) return;
@@ -938,6 +964,9 @@ public class MainActivity extends Activity {
                 public void quick() { showQuickMenu(); }
                 public void assistant() { showAssistant(); }
                 public void miru() { showMiru(); }
+                public void addApps() { pickGamesDialog(); }
+                public void pickFolder() { pickFilesFolder(); }
+                public void tool(int kind) { showTool(kind); }
                 public Set<String> favs() { return store.getSet("favs"); }
                 public void toggleFav(String pkg) { store.toggle("favs", pkg); }
                 public void tick() { sfx.play("tick"); }
@@ -3026,6 +3055,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent d) {
         super.onActivityResult(requestCode, resultCode, d);
+        if (requestCode == REQ_TREE && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            try {
+                getContentResolver().takePersistableUriPermission(d.getData(),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (Exception ignored) { }
+            FilesView.addRoot(store, d.getData());
+            FilesView.rootsChanged();
+            return;
+        }
         if (requestCode == REQ_COVER && resultCode == RESULT_OK && d != null
                 && d.getData() != null && pendingCoverPkg != null) {
             saveCover(pendingCoverPkg, d.getData());

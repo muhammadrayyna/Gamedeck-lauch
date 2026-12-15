@@ -38,8 +38,8 @@ import java.util.List;
 final class DesktopV3 extends FrameLayout implements Shell {
     static final int WIN = 0, MAC = 1, UBU = 2, CHR = 3, CLS = 4;
     static final String[] STYLES = {"Windows", "Mac", "Ubuntu", "Chromebook", "Klasik"};
-    private static final String[] TITLES = {"Desktop", "Pustaka", "Statistik", "Fokus", "Studio", "Album"};
-    private static final String[] GLYPH = {"⌂", "▦", "▲", "◎", "✦", "▣"};
+    private static final String[] TITLES = {"Desktop", "Pustaka", "Statistik", "Fokus", "Studio", "Album", "Pengaturan", "Miru", "Browser", "Berkas"};
+    private static final String[] GLYPH = {"⌂", "▦", "▲", "◎", "✦", "▣", "⚙", "♥", "◍", "▤"};
     private static final int[][] STYLE_WALL = {
             {0xFF04101F, 0xFF0A3558, 0xFF0F6B8A},
             {0xFF140F3A, 0xFF5B2A86, 0xFFE0788A},
@@ -82,7 +82,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final android.os.Handler hd = new android.os.Handler();
     private final java.util.Random rnd = new java.util.Random();
     private int deskRows = 1, deskTotal = 0, selIdx = -1;
-    private static final int[] SYSORD = {1, 2, 3, 5, 4, 6, 7};
+    private static final int[] SYSORD = {1, 2, 3, 5, 4, 8, 9, 6, 7};
     private static android.graphics.Bitmap FACE;
 
     private final class Win {
@@ -167,11 +167,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         area.addView(winLayer, new LayoutParams(-1, -1));
 
         switch (style) {
-            case MAC: topH = ui.dp(24); botH = ui.dp(72); break;
-            case UBU: topH = ui.dp(26); leftW = ui.dp(54); break;
-            case CHR: botH = ui.dp(56); break;
-            case CLS: botH = ui.dp(36); break;
-            default: botH = ui.dp(52); break;
+            case MAC: topH = ui.dp(20); botH = ui.dp(54); break;
+            case UBU: topH = ui.dp(22); leftW = ui.dp(42); break;
+            case CHR: botH = ui.dp(42); break;
+            case CLS: botH = ui.dp(30); break;
+            default: botH = ui.dp(40); break;
         }
 
         overlay = new FrameLayout(c);
@@ -360,7 +360,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         charBox.removeAllViews();
         chv = null;
         bubble = null;
-        if (!store.getb("charOn", true)) return;
+        if (true) return; // ikon bulat Miru dihapus: Miru muncul sebagai bubble
         // di Desktop hanya ikon Miru kecil: ketuk atau tekan lama membuka obrolan Miru
         ImageView ic = new ImageView(getContext());
         boolean hasIcon = true;
@@ -483,7 +483,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         desk.removeAllViews();
         int h = desk.getHeight();
         if (h <= 0) { desk.post(this::buildDesktop); return; }
-        int cellH = u.dp(74);
+        int cellH = u.dp(58);
         int rows = Math.max(1, h / cellH);
         deskRows = rows;
         LinearLayout cols = u.hbox();
@@ -497,8 +497,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             if (n % rows == 0) {
                 colL = u.vbox();
                 // Mac: kolom bertambah dari kanan ke kiri
-                if (style == MAC) cols.addView(colL, 0, new LinearLayout.LayoutParams(u.dp(74), -1));
-                else cols.addView(colL, new LinearLayout.LayoutParams(u.dp(74), -1));
+                if (style == MAC) cols.addView(colL, 0, new LinearLayout.LayoutParams(u.dp(62), -1));
+                else cols.addView(colL, new LinearLayout.LayoutParams(u.dp(62), -1));
             }
             View cell = i < sys.length ? sysIcon(sys[i]) : gameIcon(games.get(i - sys.length));
             colL.addView(cell, new LinearLayout.LayoutParams(-1, cellH));
@@ -520,8 +520,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         desk.addView(cols, lp);
         animateDesk = false;
         desk.setOnLongClickListener(v -> {
-            ctxMenu(u.dp(40) + leftW, u.dp(40) + topH, new String[]{"Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…", "Tampilan QXO (v2)", "Tema v1 (lama)"},
-                    new Runnable[]{this::reload, () -> open(4), this::styleMenu, () -> switchDesign(1), () -> switchDesign(0)});
+            ctxMenu(u.dp(40) + leftW, u.dp(40) + topH, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…", "Tampilan QXO (v2)"},
+                    new Runnable[]{host::addApps, () -> open(8), () -> open(9), this::reload, () -> open(4), this::styleMenu, () -> switchDesign(1)});
             return true;
         });
     }
@@ -540,8 +540,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         iv.setBackground(u.rr(0xFF0B0C12, 10));
         roundClip(iv, 10);
-        c.addView(iv, new LinearLayout.LayoutParams(u.dp(40), u.dp(40)));
-        TextView t = u.tv(label, 10, 0xFFFFFFFF, false);
+        c.addView(iv, new LinearLayout.LayoutParams(u.dp(32), u.dp(32)));
+        TextView t = u.tv(label, 9, 0xFFFFFFFF, false);
         t.setMaxLines(2);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER);
@@ -562,9 +562,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** ubin ikon sistem: kotak berwarna dengan simbol */
     private TextView sysTile(int page, float sp) {
-        TextView g = u.tv(page == 6 ? "⚙" : GLYPH[page], sp, 0xFF05060A, true);
+        TextView g = u.tv(GLYPH[page], sp, 0xFF05060A, true);
         g.setGravity(Gravity.CENTER);
-        g.setBackground(u.rr(page == 6 ? 0xFFB0B6C8 : HomeV2.BADGE[page - 1], 10));
+        g.setBackground(u.rr(page == 6 ? 0xFFB0B6C8 : page == 8 ? 0xFF38BDF8 : page == 9 ? 0xFFFB923C : HomeV2.BADGE[page - 1], 10));
         return g;
     }
 
@@ -590,7 +590,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private View sysIcon(final int page) {
-        View g = page == 7 ? miruFace() : sysTile(page, 20);
+        View g = page == 7 ? miruFace() : sysTile(page, 16);
         final String name = page == 6 ? "Pengaturan" : page == 7 ? "Miru" : TITLES[page];
         LinearLayout c = u.vbox();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -600,8 +600,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             bg.setStroke(u.dp(1), (u.accent & 0xFFFFFF) | 0x99000000);
             c.setBackground(bg);
         }
-        c.addView(g, new LinearLayout.LayoutParams(u.dp(40), u.dp(40)));
-        TextView t = u.tv(name, 10, 0xFFFFFFFF, false);
+        c.addView(g, new LinearLayout.LayoutParams(u.dp(32), u.dp(32)));
+        TextView t = u.tv(name, 9, 0xFFFFFFFF, false);
         t.setGravity(Gravity.CENTER);
         t.setShadowLayer(u.dp(2), 0, u.dp(1), 0xCC000000);
         c.addView(t, u.lpm(-1, -2, 0, 3, 0, 0));
@@ -870,7 +870,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         start.setBackground(u.rr(u.accent, 12));
         start.setOnClickListener(v -> { host.tick(); toggleStart(); });
         u.press(start);
-        bar.addView(start, u.lpm(u.dp(34), u.dp(30), 0, 0, 8, 0));
+        bar.addView(start, u.lpm(u.dp(30), u.dp(26), 0, 0, 8, 0));
         TextView search = u.tv("⌕  Cari", 12, u.muted, false);
         search.setPadding(u.dp(12), u.dp(6), u.dp(18), u.dp(6));
         search.setBackground(u.rr(0x22FFFFFF, 14));
@@ -896,7 +896,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         sd.setOnClickListener(v -> { host.tick(); minimizeAll(); });
         u.press(sd);
         bar.addView(sd);
-        addChrome(bar, gp(-1, u.dp(42), Gravity.BOTTOM));
+        addChrome(bar, gp(-1, u.dp(34), Gravity.BOTTOM));
     }
 
     private void winTasks() {
@@ -967,7 +967,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         tray.addView(clock("HH:mm", 12, 0xFF000000, false));
         tray.setOnClickListener(v -> { host.tick(); host.quick(); });
         bar.addView(tray, new LinearLayout.LayoutParams(-2, -1));
-        addChrome(bar, gp(-1, u.dp(36), Gravity.BOTTOM));
+        addChrome(bar, gp(-1, u.dp(30), Gravity.BOTTOM));
     }
 
     private void clsTasks() {
@@ -1131,7 +1131,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         lp.setBackground(u.rr(0xFFE6E8F0, 10));
         LinearLayout first = u.vbox();
         first.setGravity(Gravity.CENTER_HORIZONTAL);
-        first.addView(lp, new LinearLayout.LayoutParams(u.dp(44), u.dp(44)));
+        first.addView(lp, new LinearLayout.LayoutParams(u.dp(34), u.dp(34)));
         first.addView(new View(getContext()), u.lpm(u.dp(4), u.dp(4), 0, 2, 0, 0));
         first.setOnClickListener(v -> { host.tick(); showApps(); });
         dockRow.addView(first, u.lpm(-2, -2, 0, 0, 8, 0));
@@ -1141,9 +1141,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
             if (i == 5) {
                 View sep = new View(getContext());
                 sep.setBackgroundColor(0x55FFFFFF);
-                dockRow.addView(sep, u.lpm(u.dp(1), u.dp(40), 0, 2, 8, 0));
+                dockRow.addView(sep, u.lpm(u.dp(1), u.dp(30), 0, 2, 8, 0));
             }
-            dockRow.addView(dockItem(it, 44, running(it), 0xFFFFFFFF), u.lpm(-2, -2, 0, 0, 8, 0));
+            dockRow.addView(dockItem(it, 34, running(it), 0xFFFFFFFF), u.lpm(-2, -2, 0, 0, 8, 0));
         }
     }
 
@@ -1275,7 +1275,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             boolean run = running(it);
             boolean foc = it instanceof Integer && focused != null && !focused.min && focused.page == (Integer) it;
             if (foc) f.setBackground(u.rr(0x33FFFFFF, 10));
-            f.addView(dockIcon(it, 30), new LayoutParams(u.dp(30), u.dp(30), Gravity.CENTER));
+            f.addView(dockIcon(it, 26), new LayoutParams(u.dp(26), u.dp(26), Gravity.CENTER));
             if (run) {
                 View bar = new View(getContext());
                 bar.setBackground(u.rr(0xFFE95420, 2));
@@ -1298,7 +1298,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         shelf.setPadding(u.dp(8), u.dp(4), u.dp(8), u.dp(4));
         shelf.setBackground(u.rr(0xE61F222B, 26));
         shelf.setElevation(u.dp(8));
-        addChrome(shelf, gp(-2, u.dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        addChrome(shelf, gp(-2, u.dp(38), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         statusPill = u.hbox();
         statusPill.setGravity(Gravity.CENTER_VERTICAL);
         statusPill.setPadding(u.dp(14), 0, u.dp(14), 0);
@@ -1307,7 +1307,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         statusPill.setOnClickListener(v -> { host.tick(); host.quick(); });
         statusPill.addView(u.tv(batteryText(), 12, u.text, true), u.lpm(-2, -2, 0, 0, 10, 0));
         statusPill.addView(clock("HH:mm", 13, u.text, true));
-        addChrome(statusPill, gp(-2, u.dp(36), Gravity.BOTTOM | Gravity.END));
+        addChrome(statusPill, gp(-2, u.dp(30), Gravity.BOTTOM | Gravity.END));
     }
 
     private void chrContent() {
@@ -1325,7 +1325,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         for (final Object it : pinned(2)) {
             LinearLayout item = u.vbox();
             item.setGravity(Gravity.CENTER_HORIZONTAL);
-            item.addView(dockIcon(it, 30), new LinearLayout.LayoutParams(u.dp(30), u.dp(30)));
+            item.addView(dockIcon(it, 26), new LinearLayout.LayoutParams(u.dp(26), u.dp(26)));
             View dot = new View(getContext());
             dot.setBackground(u.rr(running(it) ? 0xFFFFFFFF : 0x00000000, 2));
             item.addView(dot, u.lpm(u.dp(running(it) ? 12 : 4), u.dp(3), 0, 1, 0, 0));
@@ -1640,7 +1640,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private int titleH() { return u.dp(style == CLS ? 24 : 30); }
 
     private void open(final int page) {
-        if (page < 1 || page > 5) return;
+        if (!((page >= 1 && page <= 5) || page == 8 || page == 9)) return;
         Win ex = find(page);
         if (ex != null) {
             if (ex.min) restore(ex);
@@ -1884,6 +1884,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case 2: v = host.page(1); break;
             case 3: v = host.page(2); break;
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
+            case 8: v = new BrowserView(getContext(), u, store); break;
+            case 9: v = new FilesView(getContext(), u, store, host::pickFolder); break;
             default:
                 v = new AlbumPage(getContext(), u, new AlbumPage.Host() {
                     public boolean granted() { return host.mediaGranted(); }
