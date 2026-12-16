@@ -264,6 +264,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
             View dim = new View(getContext());
             dim.setBackgroundColor(((store.dim() * 255 / 100) << 24));
             wallBox.addView(dim, new LayoutParams(-1, -1));
+        } else if (m == 4 && store.img("wallv.mp4").exists()) {
+            wallBox.addView(new VideoWallView(getContext(), store.img("wallv.mp4")), new LayoutParams(-1, -1));
+            View dim = new View(getContext());
+            dim.setBackgroundColor(((store.dim() * 255 / 100) << 24));
+            wallBox.addView(dim, new LayoutParams(-1, -1));
         }
     }
 
@@ -2133,7 +2138,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             public void pick(int k) { host.pick(k); }
             public void removeImage(int k) { host.removeImage(k); }
             public boolean hasImage(int k) {
-                return store.img(k == 0 ? "wall.jpg" : k == 1 ? "banner_g.jpg" : "char.png").exists();
+                return store.img(k == 0 ? "wall.jpg" : k == 1 ? "banner_g.jpg" : k == 3 ? "wallv.mp4" : "char.png").exists();
             }
             public View advanced() { return host.advanced(); }
             public void say(String s) { toast(s != null ? s : "Halo!"); }

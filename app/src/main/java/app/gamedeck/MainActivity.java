@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
     private static final int REQ_BANNER = 2003;
     private static final int REQ_BANNER_G = 2005;
     private static final int REQ_CHAR = 2006;
+    private static final int REQ_WALLV = 2007;
     private static final int MP = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WC = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int[] ACCENTS = {
@@ -3076,6 +3077,8 @@ public class MainActivity extends Activity {
         } else if (requestCode == REQ_BANNER && resultCode == RESULT_OK && d != null
                 && d.getData() != null && pendingBannerPkg != null) {
             saveBanner(pendingBannerPkg, d.getData());
+        } else if (requestCode == REQ_WALLV && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            saveWallVideo(d.getData());
         } else if (requestCode == REQ_WALL && resultCode == RESULT_OK && d != null && d.getData() != null) {
             saveWall(d.getData());
         } else if (requestCode == REQ_BANNER_G && resultCode == RESULT_OK && d != null && d.getData() != null) {
@@ -3123,6 +3126,38 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             toast("Gambar tidak bisa dibaca.");
         }
+    }
+
+    /** salin video pilihan ke penyimpanan app (maksimal 200 MB) lalu aktifkan sebagai latar */
+    private void saveWallVideo(final Uri uri) {
+        toast("Menyalin video…");
+        final File dest = store.img("wallv.mp4");
+        new Thread(() -> {
+            boolean ok = false;
+            String err = "Video tidak bisa dibaca.";
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 FileOutputStream out = new FileOutputStream(dest)) {
+                byte[] buf = new byte[256 * 1024];
+                long tot = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    tot += n;
+                    if (tot > 200L * 1024 * 1024) { err = "Video terlalu besar (maksimal 200 MB)."; throw new IOException("big"); }
+                    out.write(buf, 0, n);
+                }
+                ok = tot > 0;
+            } catch (Exception e) { /* gagal */ }
+            final boolean fok = ok;
+            final String ferr = err;
+            if (!ok) dest.delete();
+            runOnUiThread(() -> {
+                if (fok) {
+                    store.puti("v2wall", 4);
+                    if (v2 != null) v2.look();
+                    toast("Video latar diaktifkan.");
+                } else toast(ferr);
+            });
+        }).start();
     }
 
     private void saveWall(Uri uri) {
@@ -3897,6 +3932,13 @@ public class MainActivity extends Activity {
             pickWallPhoto();
             return;
         }
+        if (kind == 3) {
+            Intent v = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            v.addCategory(Intent.CATEGORY_OPENABLE);
+            v.setType("video/*");
+            startActivityForResult(v, REQ_WALLV);
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("image/*");
@@ -3904,7 +3946,10 @@ public class MainActivity extends Activity {
     }
 
     private void removeImg(int kind) {
-        if (kind == 0) {
+        if (kind == 3) {
+            store.img("wallv.mp4").delete();
+            store.puti("v2wall", 0);
+        } else if (kind == 0) {
             store.img("wall.jpg").delete();
             store.setWall("none");
             store.puti("v2wall", 0);

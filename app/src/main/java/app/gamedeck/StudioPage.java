@@ -108,10 +108,11 @@ final class StudioPage extends LinearLayout {
     // ---------------------------------------------------------------- latar
     private void wall(LinearLayout col) {
         col.addView(u.sec("Jenis latar"));
-        col.addView(u.chips(new String[]{"Polos", "Warna", "Aurora", "Foto"}, store.geti("v2wall", 0), i -> {
+        col.addView(u.chips(new String[]{"Polos", "Warna", "Aurora", "Foto", "Video"}, store.geti("v2wall", 0), i -> {
             store.puti("v2wall", i);
             host.look();
             if (i == 3 && !host.hasImage(0)) host.pick(0);
+            if (i == 4 && !host.hasImage(3)) host.pick(3);
             render();
         }));
         int m = store.geti("v2wall", 0);
@@ -123,6 +124,17 @@ final class StudioPage extends LinearLayout {
             }));
         } else if (m == 2) {
             col.addView(u.tv("Cahaya bergerak pelan, mengikuti warna aksen tema.", 11, u.muted, false), u.lpm(-2, -2, 2, 8, 0, 0));
+        } else if (m == 4) {
+            col.addView(u.sec("Video latar"));
+            col.addView(u.tv("Diputar berulang tanpa suara dan berhenti otomatis saat layar mati. Video memakai lebih banyak baterai dan memori, jadi pilih yang pendek (di bawah 30 detik).", 11, u.muted, false), u.lpm(-1, -2, 2, 0, 0, 6));
+            btn(col, host.hasImage(3) ? "Ganti video" : "Pilih video", true, () -> host.pick(3));
+            if (host.hasImage(3)) btn(col, "Hapus video", false, () -> { host.removeImage(3); host.look(); render(); });
+            col.addView(u.sec("Keredupan video"));
+            int d1 = store.dim();
+            col.addView(u.chips(new String[]{"Terang", "Sedang", "Gelap"}, d1 < 20 ? 0 : d1 < 45 ? 1 : 2, i -> {
+                store.setDim(new int[]{10, 30, 55}[i]);
+                host.look();
+            }));
         } else if (m == 3) {
             col.addView(u.sec("Foto latar"));
             btn(col, host.hasImage(0) ? "Ganti foto" : "Pilih foto", true, () -> host.pick(0));
