@@ -566,21 +566,28 @@ final class DesktopV3 extends FrameLayout implements Shell {
         } else if (model == 1 || model == 2) {
             ClockView cv = new ClockView(getContext());
             cv.setup(model, u.accent, 0xFFFFFFFF, 0xFFC9CEDC, k, android.graphics.Typeface.DEFAULT_BOLD, den, false);
-            if (model == 2) w.setGravity(Gravity.CENTER_HORIZONTAL);
-            w.addView(cv);
+            if (model == 2) {
+                w.setGravity(Gravity.CENTER_HORIZONTAL);
+                w.addView(cv);
+            } else {
+                cv.setLeft(true);
+                w.addView(cv, new LinearLayout.LayoutParams(u.dp(150 * k), -2));
+            }
             w.addView(u.tv("Halo, " + who() + "!", 13 * k, u.accent, true), u.lpm(-2, -2, 0, 6, 0, 0));
             w.addView(u.tv(batteryText(), 11 * k, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 2, 0, 0));
         } else if (model == 3) {
             ClockView cv = new ClockView(getContext());
             cv.setup(3, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFC9CEDC, k, android.graphics.Typeface.DEFAULT_BOLD, den, false);
-            w.addView(cv);
+            cv.setLeft(true);
+            w.addView(cv, new LinearLayout.LayoutParams(u.dp(200 * k), -2));
             TextClock dt = clock("EEEE, d MMMM", 12 * k, 0xFFFFFFFF, false);
             dt.setShadowLayer(u.dp(2), 0, u.dp(1), 0xCC000000);
             w.addView(dt);
         } else if (model == 4) {
             ClockView cv = new ClockView(getContext());
             cv.setup(4, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFC9CEDC, k, android.graphics.Typeface.DEFAULT_BOLD, den, false);
-            w.addView(cv);
+            cv.setLeft(true);
+            w.addView(cv, new LinearLayout.LayoutParams(u.dp(120 * k), -2));
         } else {
             w.addView(u.tv("Halo, " + who() + "!", 18 * k, 0xFFFFFFFF, true));
             w.addView(clock("EEEE, d MMMM", 12 * k, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 4, 0, 0));

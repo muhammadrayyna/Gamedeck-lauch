@@ -16,6 +16,10 @@ public class ClockView extends View {
     private int style, accent, text, muted;
     private float sc = 1f, d = 1f;
     private boolean compact;
+    private boolean left;
+
+    /** rata kiri (untuk widget); bawaan rata kanan */
+    public void setLeft(boolean l) { left = l; invalidate(); }
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SimpleDateFormat dateFmt = new SimpleDateFormat("EEE, d MMM", new Locale("id"));
 
@@ -108,7 +112,7 @@ public class ClockView extends View {
             p.setTextSize(timeSize());
         }
         float total = wa + ws + wb + secW;
-        float x = w - total;
+        float x = left ? 0 : w - total;
         float base = timeSize() * 1.0f;
         p.setColor(style == 4 ? muted : text);
         c.drawText(a, x, base, p);
@@ -128,8 +132,8 @@ public class ClockView extends View {
         if (style == 1) {
             p.setTextSize(11 * t());
             p.setColor(muted);
-            p.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(dateFmt.format(new Date()), w, base + 15 * t(), p);
+            p.setTextAlign(left ? Paint.Align.LEFT : Paint.Align.RIGHT);
+            c.drawText(dateFmt.format(new Date()), left ? 0 : w, base + 15 * t(), p);
         }
         p.clearShadowLayer();
         postInvalidateDelayed(1000 - ms + 5);
