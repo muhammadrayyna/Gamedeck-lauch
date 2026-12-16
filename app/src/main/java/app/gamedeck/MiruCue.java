@@ -87,6 +87,8 @@ final class MiruCue {
             }
         }
 
+        private String c() { String n = NameGate.get(s); return n.isEmpty() ? "" : ", " + n; }
+
         private static String pick(Random r, String... a) { return a[r.nextInt(a.length)]; }
 
         /** null bila tidak ada yang perlu disampaikan saat ini */
@@ -114,12 +116,12 @@ final class MiruCue {
                 hotSeen = true;
                 if (temp >= 45) return of(L("Astaga! HP-mu " + temp + "°C!", "kaget"),
                         L("Panas sekali… tutup game berat dulu.", "kepanasan"));
-                return of(L("Hhh… HP-mu panas, " + temp + "°C.", "kepanasan"),
+                return of(L("Hhh… HP-mu panas, " + temp + "°C" + c() + ".", "kepanasan"),
                         L(pick(rnd, "Istirahatkan dulu, jangan sambil dicas ya.", "Lepas casing dan jauhkan dari matahari, yuk."), "berpikir"));
             }
             if (hotSeen && temp <= 37) {
                 hotSeen = false;
-                return of(L("Fiuh, sudah adem lagi. Terima kasih!", "senang"));
+                return of(L("Fiuh, sudah adem lagi. Terima kasih" + c() + "!", "senang"));
             }
             if (pct <= 15 && !chg && now - gl("cdBat") > 20 * 60000L) {
                 pl("cdBat", now);
@@ -145,14 +147,14 @@ final class MiruCue {
                 s.puts("popGreet", key);
                 switch (slot) {
                     case 0: return rnd.nextBoolean()
-                            ? of(L("Selamat pagi! Semangat hari ini ya.", "senang"), L("Sudah sarapan belum?", "berpikir"))
-                            : of(L("Pagi! Main sebentar sebelum sibuk?", "idle"));
+                            ? of(L("Selamat pagi" + c() + "! Semangat hari ini ya.", "senang"), L("Sudah sarapan belum?", "berpikir"))
+                            : of(L("Pagi" + c() + "! Main sebentar sebelum sibuk?", "idle"));
                     case 1: return rnd.nextBoolean()
                             ? of(L("Sudah siang… jangan lupa makan siang.", "idle"), L("Habis makan, main santai boleh.", "senang"))
-                            : of(L("Siang! Jangan lupa minum air ya.", "senang"));
-                    case 2: return of(L("Sore! Waktunya rehat sebentar.", "idle"), L("Mau main apa sore ini?", "berpikir"));
-                    case 3: return of(L("Selamat malam! Waktunya santai.", "senang"));
-                    default: return of(L("Ngantuk… kenapa belum tidur?", "mengantuk"), L("Besok bangun pagi lho. Jangan begadang.", "lelah"));
+                            : of(L("Siang" + c() + "! Jangan lupa minum air ya.", "senang"));
+                    case 2: return of(L("Sore" + c() + "! Waktunya rehat sebentar.", "idle"), L("Mau main apa sore ini?", "berpikir"));
+                    case 3: return of(L("Selamat malam" + c() + "! Waktunya santai.", "senang"));
+                    default: return of(L("Ngantuk… kenapa belum tidur" + c() + "?", "mengantuk"), L("Besok bangun pagi lho. Jangan begadang.", "lelah"));
                 }
             }
 

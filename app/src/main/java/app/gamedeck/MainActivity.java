@@ -207,6 +207,7 @@ public class MainActivity extends Activity {
         if (savedInstanceState == null) playSplash();
         else DesktopV3.bootReady();
         if (!store.setupDone()) outer.postDelayed(this::showWizard, introRaw(true) != 0 ? 6800 : 200);
+        else if (NameGate.get(store).isEmpty()) outer.postDelayed(this::showNameGate, 1800);
     }
 
     private Ui newUi() {
@@ -236,6 +237,11 @@ public class MainActivity extends Activity {
         sfx.play("ok");
         if (v2 != null) v2.focusRandom(g);
         toast("Acak: " + g.label);
+    }
+
+    private void showNameGate() {
+        for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof NameGate) return;
+        outer.addView(new NameGate(this, newUi(), store, false, n -> toast("Halo, " + n + "!")), new FrameLayout.LayoutParams(MP, MP));
     }
 
     private void showWizard() {
@@ -304,7 +310,7 @@ public class MainActivity extends Activity {
         if (outer == null || popup != null || launching || !store.setupDone()) return false;
         for (int i = 0; i < outer.getChildCount(); i++) {
             View c = outer.getChildAt(i);
-            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay) return false;
+            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay || c instanceof NameGate) return false;
         }
         return true;
     }

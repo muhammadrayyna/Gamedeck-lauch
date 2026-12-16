@@ -120,6 +120,17 @@ final class Bot {
             return on ? "Aku akan muncul lagi sebagai bubble saat ada yang perlu kusampaikan."
                     : "Oke, aku tidak akan muncul sendiri lagi. Panggil aku lewat chat kapan saja.";
         }
+        if (has(q, "namaku siapa", "siapa aku", "siapa namaku", "nama saya siapa", "siapa saya")) {
+            String n = NameGate.get(store);
+            return n.isEmpty() ? "Aku belum tahu namamu. Ketik: panggil aku <nama>." : "Kamu " + n + ". Aku tidak akan lupa.";
+        }
+        java.util.regex.Matcher um = java.util.regex.Pattern.compile("(?i)(?:panggil aku|panggil saya|namaku adalah|namaku|nama saya|nama aku|ganti username(?: jadi| menjadi)?|ubah username(?: jadi| menjadi)?)\\s+(.+)$").matcher(raw.trim());
+        if (um.find()) {
+            String n = NameGate.clean(um.group(1));
+            if (n == null) return "Namanya harus 2 sampai 16 karakter: huruf, angka, spasi, titik, atau strip.";
+            store.puts("userName", n);
+            return "Oke, mulai sekarang kupanggil kamu " + n + ".";
+        }
         if (has(q, "ganti nama", "namamu", "nama kamu", "panggil kamu")) {
             String n = raw.replaceAll("(?i).*(jadi|namamu|nama kamu|panggil kamu)\\s*", "").trim();
             if (n.length() >= 1 && n.length() <= 14 && !n.equalsIgnoreCase(raw.trim())) {

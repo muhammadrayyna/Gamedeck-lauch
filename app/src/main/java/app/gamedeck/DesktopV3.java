@@ -701,54 +701,150 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
     }
 
+    private String who() {
+        String n = NameGate.get(store);
+        return n.isEmpty() ? "Pemain" : n;
+    }
+
+    /** bilah dan dock disembunyikan selama loading, lalu meluncur masuk setelah selesai */
+    private void hideChrome() {
+        for (View v : chrome) { v.setVisibility(INVISIBLE); v.setAlpha(0f); }
+    }
+
+    private void revealChrome() {
+        int i = 0;
+        for (final View v : chrome) {
+            v.setVisibility(VISIBLE);
+            boolean top = v == topBarV;
+            boolean side = style == UBU && "side".equals(v.getTag());
+            v.setTranslationY(side ? 0 : (top ? -1 : 1) * Math.max(v.getHeight(), u.dp(40)));
+            v.setTranslationX(side ? -Math.max(v.getWidth(), u.dp(40)) : 0);
+            v.animate().alpha(1f).translationX(0).translationY(0).setStartDelay(120L * i).setDuration(520)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
+            i++;
+        }
+    }
+
     private void boot() {
         closeOverlay();
         if (bootLayer != null && bootLayer.getParent() != null) removeView(bootLayer);
+        hideChrome();
         bootLayer = new FrameLayout(getContext());
-        bootLayer.setBackgroundColor(style == CLS ? 0xFF000000 : style == CHR ? 0xFFFFFFFF : 0xFF000000);
+        final boolean light = style == CHR;
+        bootLayer.setBackgroundColor(light ? 0xFFF4F6FA : 0xFF05060C);
         bootLayer.setClickable(true);
         final FrameLayout bl = bootLayer;
-        final int fg = style == CHR ? 0xFF202124 : 0xFFFFFFFF;
-        LinearLayout col = u.vbox();
-        col.setGravity(Gravity.CENTER);
-        TextView logo = u.tv("◆", 34, 0xFF05060A, true);
+        final int fg = light ? 0xFF202124 : 0xFFFFFFFF;
+        if (!light) {
+            View au = new AuroraView(getContext(), 0xFF05060C, u.accent, 0xFF3A7BFF);
+            au.setAlpha(0.75f);
+            bl.addView(au, new LayoutParams(-1, -1));
+            try {
+                ParticleView pv = new ParticleView(getContext());
+                pv.setColor(u.accent);
+                try (java.io.InputStream ti = getContext().getAssets().open("tex/dots.png")) {
+                    pv.setTexture(BitmapFactory.decodeStream(ti));
+                } catch (Exception ignored) { }
+                bl.addView(pv, new LayoutParams(-1, -1));
+            } catch (Exception ignored) { }
+        }
+        final LinearLayout col = u.vbox();
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        FrameLayout logoBox = new FrameLayout(getContext());
+        final View ring = new View(getContext());
+        GradientDrawable rg = new GradientDrawable();
+        rg.setShape(GradientDrawable.OVAL);
+        rg.setColor(0x00000000);
+        rg.setStroke(u.dp(2), u.accent);
+        ring.setBackground(rg);
+        logoBox.addView(ring, new FrameLayout.LayoutParams(u.dp(76), u.dp(76), Gravity.CENTER));
+        final TextView logo = u.tv("\u25C6", 32, 0xFF05060A, true);
         logo.setGravity(Gravity.CENTER);
         logo.setBackground(u.rr(u.accent, style == CLS ? 4 : 20));
-        col.addView(logo, new LinearLayout.LayoutParams(u.dp(70), u.dp(70)));
-        final TextView name = u.tv("QXO", 20, fg, true);
-        name.setLetterSpacing(0.35f);
-        col.addView(name, u.lpm(-2, -2, 0, 10, 0, 14));
-        final BootView spin = new BootView(getContext(), fg);
-        col.addView(spin, new LinearLayout.LayoutParams(u.dp(40), u.dp(40)));
-        final TextView msg = u.tv("Memuat pengaturan…", 11, 0xFF8A90A4, false);
-        col.addView(msg, u.lpm(-2, -2, 0, 14, 0, 0));
+        logo.setElevation(u.dp(10));
+        logoBox.addView(logo, new FrameLayout.LayoutParams(u.dp(68), u.dp(68), Gravity.CENTER));
+        col.addView(logoBox, new LinearLayout.LayoutParams(u.dp(130), u.dp(130)));
+        final TextView name = u.tv("QXO", 22, fg, true);
+        name.setLetterSpacing(0.9f);
+        col.addView(name, u.lpm(-2, -2, 0, 2, 0, 16));
+        final FrameLayout track = new FrameLayout(getContext());
+        track.setBackground(u.rr(light ? 0x22000000 : 0x26FFFFFF, 3));
+        final View fill = new View(getContext());
+        fill.setBackground(u.rr(u.accent, 3));
+        fill.setPivotX(0f);
+        fill.setScaleX(0f);
+        track.addView(fill, new FrameLayout.LayoutParams(-1, -1));
+        col.addView(track, new LinearLayout.LayoutParams(u.dp(190), u.dp(5)));
+        final TextView msg = u.tv("Memuat sistem\u2026", 11, light ? 0xFF5F6368 : 0xFF9AA3B8, false);
+        col.addView(msg, u.lpm(-2, -2, 0, 12, 0, 0));
+        final TextView hello = u.tv("Selamat datang,", 13, light ? 0xFF5F6368 : 0xFF9AA3B8, false);
+        hello.setAlpha(0f);
+        final TextView who = u.tv("", 26, fg, true);
+        who.setLetterSpacing(0.04f);
+        LinearLayout greet = u.vbox();
+        greet.setGravity(Gravity.CENTER_HORIZONTAL);
+        greet.addView(hello);
+        greet.addView(who, u.lpm(-2, -2, 0, 2, 0, 0));
         bl.addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
+        bl.addView(greet, new LayoutParams(-2, -2, Gravity.CENTER));
         addView(bl, new LayoutParams(-1, -1));
         col.setAlpha(0f);
         CUR = this;
         Runnable go = () -> {
-            col.animate().alpha(1f).setDuration(500).start();
             final android.os.Handler h = new android.os.Handler();
-            final String[] steps = {"Memuat pengaturan…", "Memindai game…", "Menyiapkan desktop…"};
-            for (int i = 1; i < steps.length; i++) {
-                final int k = i;
-                h.postDelayed(() -> msg.setText(steps[k]), 700L * i);
-            }
+            col.animate().alpha(1f).setDuration(450).start();
+            logo.setScaleX(0.5f);
+            logo.setScaleY(0.5f);
+            logo.animate().scaleX(1f).scaleY(1f).setDuration(650).setInterpolator(new OvershootInterpolator(2.2f)).start();
+            android.animation.ValueAnimator lt = android.animation.ValueAnimator.ofFloat(0.9f, 0.35f);
+            lt.setDuration(1400);
+            lt.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            lt.addUpdateListener(a -> name.setLetterSpacing((float) a.getAnimatedValue()));
+            lt.start();
+            android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            pulse.setDuration(1300);
+            pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            pulse.addUpdateListener(a -> {
+                float f = (float) a.getAnimatedValue();
+                ring.setScaleX(0.85f + 0.55f * f);
+                ring.setScaleY(0.85f + 0.55f * f);
+                ring.setAlpha(0.9f * (1f - f));
+            });
+            pulse.start();
+            final String[] steps = {"Memuat sistem\u2026", "Memindai game\u2026", "Menyiapkan desktop\u2026"};
+            android.animation.ValueAnimator pr = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            pr.setDuration(2500);
+            pr.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+            final int[] last = {-1};
+            pr.addUpdateListener(a -> {
+                float f = (float) a.getAnimatedValue();
+                fill.setScaleX(f);
+                int k = f < 0.35f ? 0 : f < 0.7f ? 1 : 2;
+                if (k != last[0]) { last[0] = k; msg.setText(steps[k]); }
+            });
+            pr.start();
             h.postDelayed(() -> {
-                spin.setVisibility(GONE);
-                name.setText("Selamat datang");
-                name.setLetterSpacing(0.05f);
-                name.setTextSize(18);
-                msg.setText("Pemain");
-                msg.setTextColor(fg);
-                msg.setTextSize(13);
-            }, 2100);
+                track.animate().alpha(0f).setDuration(220).start();
+                msg.animate().alpha(0f).setDuration(220).start();
+                hello.animate().alpha(1f).setDuration(350).start();
+                final String nm = who();
+                for (int i = 1; i <= nm.length(); i++) {
+                    final int k = i;
+                    h.postDelayed(() -> who.setText(nm.substring(0, k)), 60L * i);
+                }
+                // nama menggantikan tulisan QXO di bawah logo
+                name.animate().alpha(0f).setDuration(250).start();
+                col.animate().translationY(-u.dp(46)).setDuration(450).start();
+                greet.setTranslationY(u.dp(62));
+            }, 2700);
             h.postDelayed(() -> {
                 animateDesk = true;
                 deskDelay = 250;
                 buildDesktop();
-                bl.animate().alpha(0f).setDuration(450).withEndAction(() -> removeView(bl)).start();
-            }, 3000);
+                pulse.cancel();
+                bl.animate().alpha(0f).setDuration(520).withEndAction(() -> removeView(bl)).start();
+                revealChrome();
+            }, 3900);
         };
         if (READY) go.run();
         else pendingBoot = go;
@@ -1592,7 +1688,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         av.setGravity(Gravity.CENTER);
         av.setBackground(u.rr(u.accent, 14));
         foot.addView(av, new LinearLayout.LayoutParams(u.dp(26), u.dp(26)));
-        foot.addView(u.tv("Pemain", 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
+        foot.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
         foot.addView(new View(getContext()), u.lp(0, 1, 1f));
         TextView pw = u.tv("⏻", 18, u.muted, true);
         pw.setPadding(u.dp(10), u.dp(2), u.dp(4), u.dp(2));
