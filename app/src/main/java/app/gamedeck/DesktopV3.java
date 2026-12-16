@@ -254,6 +254,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
             View v = new View(getContext());
             v.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, cols));
             wallBox.addView(v, new LayoutParams(-1, -1));
+            if (m == 0) {
+                View glow = new AuroraView(getContext(), 0, u.accent, 0xFF3A7BFF);
+                glow.setAlpha(0.5f);
+                wallBox.addView(glow, new LayoutParams(-1, -1));
+            }
         } else if (m == 2) {
             wallBox.addView(new AuroraView(getContext(), u.bg, u.accent, 0xFF3A7BFF), new LayoutParams(-1, -1));
         } else if (m == 3 && wf.exists()) {
@@ -523,12 +528,36 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LayoutParams lp = new LayoutParams(-2, -1);
         if (style == MAC) lp.gravity = Gravity.END;
         desk.addView(cols, lp);
+        addWidget(cols.getChildCount());
         animateDesk = false;
         desk.setOnLongClickListener(v -> {
             ctxMenu(u.dp(40) + leftW, u.dp(40) + topH, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…", "Tampilan QXO (v2)"},
                     new Runnable[]{host::addApps, () -> open(8), () -> open(9), this::reload, () -> open(4), this::styleMenu, () -> switchDesign(1)});
             return true;
         });
+    }
+
+    /** widget jam, tanggal, sapaan, dan baterai di area kosong desktop */
+    private void addWidget(int colCount) {
+        float dpw = desk.getWidth() / u.dp(1);
+        if (colCount * 62 + 200 > dpw) return;
+        LinearLayout w = u.vbox();
+        w.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(12));
+        GradientDrawable g = u.rr(0x55101218, 18);
+        g.setStroke(u.dp(1), 0x22FFFFFF);
+        w.setBackground(g);
+        w.addView(clock("HH:mm", 36, 0xFFFFFFFF, true));
+        w.addView(clock("EEEE, d MMMM", 12, 0xFFC9CEDC, false));
+        w.addView(u.tv("Halo, " + who() + "!", 13, u.accent, true), u.lpm(-2, -2, 0, 6, 0, 0));
+        w.addView(u.tv(batteryText(), 11, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 2, 0, 0));
+        w.setOnClickListener(v -> { host.tick(); host.quick(); });
+        u.press(w);
+        LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | (style == MAC ? Gravity.START : Gravity.END));
+        lp.setMargins(u.dp(8), u.dp(4), u.dp(8), 0);
+        w.setAlpha(0f);
+        w.setTranslationY(-u.dp(10));
+        desk.addView(w, lp);
+        w.animate().alpha(1f).translationY(0).setStartDelay(500).setDuration(500).start();
     }
 
     private LinearLayout cell(Drawable ic, String label, boolean sel) {
@@ -889,7 +918,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
     }
 
-    private void refreshTasks() { buildChromeContent(); }
+    private void refreshTasks() {
+        buildChromeContent();
+        for (Win w : wins) {
+            if (style == CLS || w.frame == null) continue;
+            android.graphics.drawable.Drawable bg = w.frame.getBackground();
+            boolean on = w == focused && !w.min;
+            if (bg instanceof GradientDrawable) ((GradientDrawable) bg).setStroke(u.dp(on ? 2 : 1), on ? u.accent : 0x44FFFFFF);
+            w.frame.setElevation(u.dp(on ? 16 : 6));
+        }
+    }
 
     private void chromeFront() {
         for (View v : chrome) v.bringToFront();
