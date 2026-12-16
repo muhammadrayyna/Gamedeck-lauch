@@ -33,8 +33,8 @@ final class StudioPage extends LinearLayout {
     }
 
     static int CAT = 0;
-    static final String[] CATS = {"Latar", "Ikon", "Karakter", "Tema", "Lanjutan"};
-    static final String[] CGLYPH = {"▨", "◉", "☺", "◐", "⚙"};
+    static final String[] CATS = {"Latar", "Karakter", "Tema"};
+    static final String[] CGLYPH = {"▨", "☺", "◐"};
     static final String[] WALL_NAMES = {"Senja", "Samudra", "Hutan", "Malam", "Neon", "Abu"};
     static final String[] CHAR_NAMES = {"Nova", "Kiko", "Bolt", "Pudding", "Foto sendiri"};
 
@@ -62,6 +62,7 @@ final class StudioPage extends LinearLayout {
     }
 
     private void render() {
+        if (CAT >= CATS.length) CAT = 0;
         list.removeAllViews();
         for (int i = 0; i < CATS.length; i++) {
             final int k = i;
@@ -75,10 +76,6 @@ final class StudioPage extends LinearLayout {
             list.addView(t, u.lpm(-1, -2, 0, 0, 0, 3));
         }
         pane.removeAllViews();
-        if (CAT == 4) {
-            pane.addView(host.advanced(), new FrameLayout.LayoutParams(-1, -1));
-            return;
-        }
         ScrollView sv = new ScrollView(getContext());
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout col = u.vbox();
@@ -86,8 +83,7 @@ final class StudioPage extends LinearLayout {
         sv.addView(col);
         switch (CAT) {
             case 0: wall(col); break;
-            case 1: icons(col); break;
-            case 2: character(col); break;
+            case 1: character(col); break;
             default: theme(col); break;
         }
         pane.addView(sv, new FrameLayout.LayoutParams(-1, -1));
@@ -146,11 +142,6 @@ final class StudioPage extends LinearLayout {
     }
 
     // ---------------------------------------------------------------- banner
-    private void icons(LinearLayout col) {
-        col.addView(u.sec("Bentuk ikon game"));
-        col.addView(u.chips(new String[]{"Bulat", "Membulat", "Kotak"}, store.shape(), i -> store.setShape(i)));
-    }
-
     // ---------------------------------------------------------------- karakter
     private void character(LinearLayout col) {
         col.addView(u.toggle("Miru muncul sebagai bubble", "Muncul sendiri dari samping atau bawah (semua tema)", store.getb("popOn", true), b -> store.putb("popOn", b)), u.lpm(-1, -2, 0, 0, 0, 4));
