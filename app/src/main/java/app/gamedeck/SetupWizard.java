@@ -183,11 +183,4 @@ final class SetupWizard extends FrameLayout {
                 break;
         }
     }
-
-    private View charRow(final int i, String t) {
-        LinearLayout r = u.choice("\u263A", t, null, store.geti("charKind", 0) == i);
-        r.setOnClickListener(v -> { store.puti("charKind", i); store.puts("charName", new String[]{"Nova", "Kiko", "Bolt", "Pudding"}[i]); render(); });
-        r.setLayoutParams(u.lpm(-1, -2, 0, 0, 0, 10));
-        return r;
-    }
 }

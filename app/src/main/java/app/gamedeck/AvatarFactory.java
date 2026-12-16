@@ -11,6 +11,7 @@ final class AvatarFactory {
     private AvatarFactory() { }
 
     static Avatar make(Context c, Store store, int accent) {
+        Skins.apply(c, store);
         int kind = store.geti("charKind", 0);
         if (kind != 4 && PngAvatar.available(c)) return new PngAvatar(c);
         Bitmap custom = null;

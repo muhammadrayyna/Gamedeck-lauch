@@ -421,7 +421,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private String phrase() {
         List<String> m = new ArrayList<>();
-        String nm = store.gets("charName", "Nova");
+        String nm = store.gets("charName", "Miru");
         Intent bi = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (bi != null) {
             int lv = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);

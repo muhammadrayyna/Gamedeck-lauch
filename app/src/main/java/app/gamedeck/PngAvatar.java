@@ -57,7 +57,7 @@ final class PngAvatar extends FrameLayout implements Avatar {
         if (HAVE == null) {
             HAVE = new HashSet<>();
             try {
-                String[] l = c.getAssets().list("emo");
+                String[] l = c.getAssets().list(Skins.dir());
                 if (l != null) for (String f : l) if (f.endsWith(".png")) HAVE.add(f.substring(0, f.length() - 4));
             } catch (Exception ignored) { }
         }
@@ -65,6 +65,12 @@ final class PngAvatar extends FrameLayout implements Avatar {
     }
 
     static boolean available(Context c) { return has(c, "idle"); }
+
+    /** dipanggil saat skin berganti: kosongkan cache gambar, daftar ekspresi, dan rasio */
+    static synchronized void reset() {
+        HAVE = null;
+        ASPECT = 0f;
+    }
 
     PngAvatar(Context c) {
         super(c);
@@ -87,13 +93,13 @@ final class PngAvatar extends FrameLayout implements Avatar {
     private Bitmap load(String name) {
         Bitmap b = cache.get(name);
         if (b != null) return b;
-        try (InputStream is = getContext().getAssets().open("emo/" + name + ".png")) {
+        try (InputStream is = getContext().getAssets().open(Skins.dir() + "/" + name + ".png")) {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeStream(is, null, o);
             int sm = 1;
             while (o.outHeight / sm > 2400) sm *= 2;
-            try (InputStream is2 = getContext().getAssets().open("emo/" + name + ".png")) {
+            try (InputStream is2 = getContext().getAssets().open(Skins.dir() + "/" + name + ".png")) {
                 BitmapFactory.Options o2 = new BitmapFactory.Options();
                 o2.inSampleSize = sm;
                 b = BitmapFactory.decodeStream(is2, null, o2);
@@ -255,7 +261,7 @@ final class PngAvatar extends FrameLayout implements Avatar {
     public int[] size(int base) {
         if (ASPECT <= 0f) {
             ASPECT = 0.6f;
-            try (InputStream is = getContext().getAssets().open("emo/idle.png")) {
+            try (InputStream is = getContext().getAssets().open(Skins.dir() + "/idle.png")) {
                 BitmapFactory.Options o = new BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
                 BitmapFactory.decodeStream(is, null, o);

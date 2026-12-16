@@ -1,5 +1,6 @@
 package app.gamedeck;
 
+import java.util.List;
 import android.content.Context;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -36,7 +37,6 @@ final class StudioPage extends LinearLayout {
     static final String[] CATS = {"Latar", "Karakter", "Tema"};
     static final String[] CGLYPH = {"▨", "☺", "◐"};
     static final String[] WALL_NAMES = {"Senja", "Samudra", "Hutan", "Malam", "Neon", "Abu"};
-    static final String[] CHAR_NAMES = {"Nova", "Kiko", "Bolt", "Pudding", "Foto sendiri"};
 
     private final Ui u;
     private final Store store;
@@ -149,22 +149,38 @@ final class StudioPage extends LinearLayout {
 
         LinearLayout prow = u.hbox();
         prow.setGravity(Gravity.CENTER_VERTICAL);
-        final CharacterView prev = new CharacterView(getContext());
-        prev.set(store.geti("charKind", 0), null, u.accent);
-        prow.addView(prev, u.lpm(u.dp(86), u.dp(86), 0, 0, 10, 0));
+        final Avatar prev = AvatarFactory.make(getContext(), store, u.accent);
+        int[] ps = prev.size(u.dp(64));
+        prow.addView(prev.view(), u.lpm(ps[0], ps[1], 0, 0, 12, 0));
         LinearLayout side = u.vbox();
-        side.addView(u.tv(store.gets("charName", CHAR_NAMES[Math.min(3, store.geti("charKind", 0))]), 15, u.text, true));
+        side.addView(u.tv(store.gets("charName", "Miru"), 15, u.text, true));
         side.addView(u.tv("Ketuk untuk menyapa", 11, u.muted, false));
         prev.setOnTapListener(() -> host.say(null));
         prow.addView(side);
         col.addView(prow, u.lpm(-1, -2, 0, 4, 0, 0));
-        host.charChanged();
 
-        col.addView(u.sec("Pilih karakter"));
-        col.addView(u.chips(CHAR_NAMES, store.geti("charKind", 0), i -> {
-            store.puti("charKind", i);
-            store.puts("charName", i < 4 ? CHAR_NAMES[i] : "Teman");
-            if (i == 4 && !host.hasImage(2)) host.pick(2);
+        col.addView(u.sec("Pilih karakter dan skin"));
+        final List<Skins.Skin> skins = Skins.list(getContext());
+        final String[] labels = new String[skins.size() + 1];
+        int sel = 0;
+        String cur = store.gets("charSkin", "");
+        for (int k = 0; k < skins.size(); k++) {
+            labels[k] = skins.get(k).label;
+            if (skins.get(k).id.equals(cur)) sel = k;
+        }
+        labels[skins.size()] = "Foto sendiri";
+        if (store.geti("charKind", 0) == 4) sel = skins.size();
+        col.addView(u.chips(labels, sel, i -> {
+            if (i < skins.size()) {
+                store.puti("charKind", 0);
+                store.puts("charSkin", skins.get(i).id);
+                String nm = store.gets("charName", "Miru");
+                if (nm.equals("Teman")) store.puts("charName", "Miru");
+            } else {
+                store.puti("charKind", 4);
+                store.puts("charName", "Teman");
+                if (!host.hasImage(2)) host.pick(2);
+            }
             host.charChanged();
             render();
         }));
@@ -175,7 +191,7 @@ final class StudioPage extends LinearLayout {
         }
         col.addView(u.sec("Nama"));
         EditText et = new EditText(getContext());
-        et.setText(store.gets("charName", "Nova"));
+        et.setText(store.gets("charName", "Miru"));
         et.setTextColor(u.text);
         et.setTextSize(13);
         et.setSingleLine(true);
@@ -184,7 +200,7 @@ final class StudioPage extends LinearLayout {
         et.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            public void afterTextChanged(Editable e) { store.puts("charName", e.toString().trim().isEmpty() ? "Nova" : e.toString().trim()); }
+            public void afterTextChanged(Editable e) { store.puts("charName", e.toString().trim().isEmpty() ? "Miru" : e.toString().trim()); }
         });
         col.addView(et, u.lp(-1, -2, 0f));
         btn(col, "Coba bicara", true, () -> host.say(null));
