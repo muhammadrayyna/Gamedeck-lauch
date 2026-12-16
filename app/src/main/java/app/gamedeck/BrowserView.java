@@ -17,6 +17,7 @@ final class BrowserView extends LinearLayout {
     private static final String UA_DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
     private static final String HOME = "file:///android_asset/browser/home.html";
     private static String LAST = HOME;
+    private static int CSSW = 1366; // lebar halaman (px CSS) di mode desktop; makin besar makin kecil tampilannya
     private WebView wv;
     private final EditText url;
     private final ProgressBar pb;
@@ -50,6 +51,8 @@ final class BrowserView extends LinearLayout {
         url.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_URI);
         url.setOnEditorActionListener((v, a, e) -> { go(url.getText().toString()); return true; });
         bar.addView(url, u.lp(0, u.dp(30), 1f));
+        bar.addView(chip(u, "\u2212", () -> zoom(1.2f)), u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
+        bar.addView(chip(u, "+", () -> zoom(1 / 1.2f)), u.lpm(u.dp(28), u.dp(28), 4, 0, 0, 0));
         modeBtn = chip(u, "Desktop", () -> setDesktop(!desktop));
         modeBtn.setPadding(u.dp(10), 0, u.dp(10), 0);
         bar.addView(modeBtn, u.lpm(-2, u.dp(28), 6, 0, 0, 0));
@@ -72,7 +75,9 @@ final class BrowserView extends LinearLayout {
             s.setUseWideViewPort(true);
             mobileUa = s.getUserAgentString();
             wv.setWebViewClient(new WebViewClient() {
+                @Override public void onPageCommitVisible(WebView v, String u2) { fitWidth(); }
                 @Override public void onPageFinished(WebView v, String u2) {
+                    fitWidth();
                     boolean h = u2 != null && u2.startsWith("file:///android_asset");
                     if (u2 != null && !u2.startsWith("data:")) LAST = h ? HOME : u2;
                     url.setText(h ? "" : u2);
@@ -138,6 +143,19 @@ final class BrowserView extends LinearLayout {
         s.setUseWideViewPort(desktop);
         s.setLoadWithOverviewMode(desktop);
         modeBtn.setText(desktop ? "Desktop" : "Seluler");
+    }
+
+    /** memperlebar viewport halaman supaya tampilan desktop terlihat lebih kecil dan muat di layar */
+    private void fitWidth() {
+        if (wv == null || !desktop) return;
+        String u = wv.getUrl();
+        if (u == null || u.startsWith("file:") || u.startsWith("data:")) return;
+        wv.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}m.content='width=" + CSSW + "';})()", null);
+    }
+
+    private void zoom(float f) {
+        CSSW = Math.max(700, Math.min(2400, Math.round(CSSW * f)));
+        fitWidth();
     }
 
     private void setDesktop(boolean d) {
