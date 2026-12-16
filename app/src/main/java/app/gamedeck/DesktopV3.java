@@ -595,7 +595,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     /** ubin ikon sistem: kotak berwarna dengan simbol */
-    private static final String[] ART = {null, "game", null, null, null, "album", null, "miru", "browser", "berkas"};
+    private static final String[] ART = {null, "game", "statistik", "fokus", "studio", "album", "pengaturan", "miru", "browser", "berkas"};
     private static final android.graphics.Bitmap[] ARTBMP = new android.graphics.Bitmap[10];
 
     /** ikon gambar bawaan untuk aplikasi sistem; null bila belum ada gambarnya */
