@@ -27,9 +27,9 @@ final class SettingsPanel extends FrameLayout {
     private static final String[] ICONS = {"\u263A", "\u25D0", "\u25A6", "\u266A", "\u24D8"};
     private static final String[] DESC = {
             "Namamu di AQXO dan pengaturan pendamping Miru.",
-            "Desain antarmuka, gaya desktop, latar, dan efek.",
+            "Gaya desktop, widget jam, dan latar.",
             "Tambah aplikasi ke rak, serta browser dan berkas bawaan.",
-            "Efek suara dan mode tata letak beranda.",
+            "Efek suara dan pengaturan layar.",
             "Versi aplikasi, fitur, dan privasi."};
     private final Ui u;
     private final Store store;
@@ -159,11 +159,8 @@ final class SettingsPanel extends FrameLayout {
         }
         sect("Latar dan Studio");
         String[] wn = {"Polos", "Warna", "Aurora", "Foto", "Video"};
-        hint("Latar saat ini: " + wn[Math.max(0, Math.min(4, store.geti("v2wall", 0)))] + ". Foto, video, banner, ikon menu, dan bentuk kartu diatur di Studio.");
+        hint("Latar saat ini: " + wn[Math.max(0, Math.min(4, store.geti("v2wall", 0)))] + ". Foto, video, bentuk ikon game, dan warna diatur di Studio.");
         action("Buka Studio  \u203A", true, () -> { dismiss(); host.openStudio(); });
-        sect("Efek");
-        add(u.toggle("Efek kaca", "Panel semi-transparan", store.glass(), b -> { store.setGlass(b); host.rebuild(); }));
-        add(u.toggle("Partikel latar", "Titik cahaya halus di latar", store.particles(), b -> { store.setParticles(b); host.rebuild(); }));
     }
 
     // ---------------------------------------------------------------- Aplikasi dan alat

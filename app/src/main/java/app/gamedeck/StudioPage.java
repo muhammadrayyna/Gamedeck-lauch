@@ -33,8 +33,8 @@ final class StudioPage extends LinearLayout {
     }
 
     static int CAT = 0;
-    static final String[] CATS = {"Latar", "Banner", "Ikon menu", "Desain", "Karakter", "Tema", "Lanjutan"};
-    static final String[] CGLYPH = {"▨", "▭", "◉", "▣", "☺", "◐", "⚙"};
+    static final String[] CATS = {"Latar", "Ikon", "Karakter", "Tema", "Lanjutan"};
+    static final String[] CGLYPH = {"▨", "◉", "☺", "◐", "⚙"};
     static final String[] WALL_NAMES = {"Senja", "Samudra", "Hutan", "Malam", "Neon", "Abu"};
     static final String[] CHAR_NAMES = {"Nova", "Kiko", "Bolt", "Pudding", "Foto sendiri"};
 
@@ -75,7 +75,7 @@ final class StudioPage extends LinearLayout {
             list.addView(t, u.lpm(-1, -2, 0, 0, 0, 3));
         }
         pane.removeAllViews();
-        if (CAT == 6) {
+        if (CAT == 4) {
             pane.addView(host.advanced(), new FrameLayout.LayoutParams(-1, -1));
             return;
         }
@@ -86,10 +86,8 @@ final class StudioPage extends LinearLayout {
         sv.addView(col);
         switch (CAT) {
             case 0: wall(col); break;
-            case 1: banner(col); break;
-            case 2: icons(col); break;
-            case 3: design(col); break;
-            case 4: character(col); break;
+            case 1: icons(col); break;
+            case 2: character(col); break;
             default: theme(col); break;
         }
         pane.addView(sv, new FrameLayout.LayoutParams(-1, -1));
@@ -148,65 +146,9 @@ final class StudioPage extends LinearLayout {
     }
 
     // ---------------------------------------------------------------- banner
-    private void banner(LinearLayout col) {
-        col.addView(u.sec("Banner latar beranda"));
-        col.addView(u.chips(new String[]{"Mati", "Banner game", "Foto sendiri"}, store.geti("bnMode", 1), i -> {
-            store.puti("bnMode", i);
-            host.look();
-            if (i == 2 && !host.hasImage(1)) host.pick(1);
-            render();
-        }));
-        col.addView(u.slider("Terang banner", 15, 90, store.geti("bnDim", 55), "%", v -> {
-            store.puti("bnDim", v);
-            host.look();
-        }), u.lpm(-1, -2, 0, 10, 0, 0));
-        int m = store.geti("bnMode", 1);
-        if (m == 2) {
-            btn(col, host.hasImage(1) ? "Ganti foto banner" : "Pilih foto banner", true, () -> host.pick(1));
-            if (host.hasImage(1)) btn(col, "Hapus foto banner", false, () -> { host.removeImage(1); host.look(); render(); });
-        }
-        col.addView(u.tv(m == 1
-                ? "Memakai banner milik game yang dipilih. Game tanpa banner memakai sampulnya yang dikaburkan. Untuk banner tiap game: tekan lama kartu game, lalu Ganti banner."
-                : "Banner tampil di belakang beranda dan bergeser halus saat korsel digulir.", 11, u.muted, false), u.lpm(-2, -2, 2, 8, 0, 0));
-    }
-
-    // ---------------------------------------------------------------- ikon menu
     private void icons(LinearLayout col) {
-        col.addView(u.sec("Gaya ikon menu"));
-        col.addView(u.chips(new String[]{"Simbol", "Lencana warna", "Huruf", "Tanpa ikon"}, store.geti("navIcon", 0), i -> {
-            store.puti("navIcon", i);
-            host.look();
-        }));
-        col.addView(u.sec("Label menu"));
-        col.addView(u.chips(new String[]{"Ikon + teks", "Ikon saja", "Teks saja"}, store.geti("navLabel", 0), i -> {
-            store.puti("navLabel", i);
-            host.look();
-        }));
-        col.addView(u.sec("Penanda menu aktif"));
-        col.addView(u.chips(new String[]{"Pil", "Garis bawah", "Titik"}, store.geti("navShape", 0), i -> {
-            store.puti("navShape", i);
-            host.look();
-        }));
         col.addView(u.sec("Bentuk ikon game"));
         col.addView(u.chips(new String[]{"Bulat", "Membulat", "Kotak"}, store.shape(), i -> store.setShape(i)));
-        col.addView(u.slider("Ukuran ikon di Pustaka", 60, 115, store.iconScale(), "%", v -> store.setIconScale(v)),
-                u.lpm(-1, -2, 0, 10, 0, 0));
-    }
-
-    // ---------------------------------------------------------------- desain
-    private void design(LinearLayout col) {
-        col.addView(u.sec("Bentuk kartu game"));
-        col.addView(u.chips(new String[]{"Poster", "Kotak", "Lebar"}, store.geti("cardStyle", 0), i -> store.puti("cardStyle", i)));
-        col.addView(u.slider("Ukuran kartu", 70, 120, store.geti("cardSize", 100), "%", v -> store.puti("cardSize", v)),
-                u.lpm(-1, -2, 0, 10, 0, 0));
-        col.addView(u.slider("Lengkung sudut", 0, 28, store.geti("cardRound", 14), "dp", v -> store.puti("cardRound", v)),
-                u.lpm(-1, -2, 0, 6, 0, 0));
-        col.addView(u.sec("Efek"));
-        col.addView(u.toggle("Efek kaca", "Panel dan kartu semi-transparan", store.glass(), b -> { store.setGlass(b); host.look(); }),
-                u.lpm(-1, -2, 0, 0, 0, 6));
-        col.addView(u.toggle("Gerak latar halus", "Latar bergerak pelan", store.getb("kenburns", true), b -> { store.putb("kenburns", b); host.look(); }),
-                u.lpm(-1, -2, 0, 0, 0, 6));
-        btn(col, "Lihat di beranda", true, () -> host.relayout());
     }
 
     // ---------------------------------------------------------------- karakter
@@ -254,12 +196,6 @@ final class StudioPage extends LinearLayout {
             public void afterTextChanged(Editable e) { store.puts("charName", e.toString().trim().isEmpty() ? "Nova" : e.toString().trim()); }
         });
         col.addView(et, u.lp(-1, -2, 0f));
-        col.addView(u.sec("Posisi"));
-        col.addView(u.chips(new String[]{"Kiri", "Kanan"}, store.geti("charSide", 1), i -> { store.puti("charSide", i); host.charChanged(); }));
-        col.addView(u.slider("Ukuran", 60, 140, store.geti("charSize", 100), "%", v -> { store.puti("charSize", v); host.charChanged(); }),
-                u.lpm(-1, -2, 0, 10, 0, 0));
-        col.addView(u.sec("Seberapa sering bicara"));
-        col.addView(u.chips(new String[]{"Diam", "Jarang", "Sering"}, store.geti("charTalk", 1), i -> store.puti("charTalk", i)));
         btn(col, "Coba bicara", true, () -> host.say(null));
         col.addView(u.tv("Dialog karakter dibuat dari data di perangkat (jam, baterai, game terakhir). Tidak terhubung ke AI online dan tidak mengirim data apa pun.", 11, u.muted, false),
                 u.lpm(-2, -2, 2, 4, 0, 0));

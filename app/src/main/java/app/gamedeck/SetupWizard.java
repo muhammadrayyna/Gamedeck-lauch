@@ -18,7 +18,7 @@ import android.widget.TextView;
 final class SetupWizard extends FrameLayout {
     interface Done { void finished(); }
 
-    private static final int STEPS = 7;
+    private static final int STEPS = 6;
     private android.widget.EditText nameEt;
     private final Ui u;
     private final Store store;
@@ -171,15 +171,10 @@ final class SetupWizard extends FrameLayout {
                         () -> getContext().startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));
                 break;
             case 3:
-                head("◐", "Efek kaca", "Panel dan bar semi-transparan seperti kaca buram.");
-                body.addView(choiceRow("◐", "Kaca hidup", "Tampilan lebih modern", store.glass(), true));
-                body.addView(choiceRow("▣", "Kaca mati", "Panel solid, paling ringan", !store.glass(), false));
-                break;
-            case 4:
                 head("▤", "Datamu tetap di sini", "Daftar game, nama, sampul, dan pengaturan hanya disimpan di perangkat. Tidak ada akun dan tidak ada yang dikirim keluar.");
                 body.addView(u.tv("Kamu bisa menghapus semuanya dengan membersihkan data aplikasi dari Pengaturan sistem.", 12, u.muted, false));
                 break;
-            case 5:
+            case 4:
                 head("\u2665", "Kenalan dengan Miru", "Miru adalah pendampingmu. Dia muncul sendiri dari samping atau bawah layar saat HP panas, baterai tipis, atau ada pengingat. Ketik apa saja di chat Miru untuk mengatur app.");
                 body.addView(u.toggle("Miru muncul sebagai bubble", "Bisa dimatikan kapan saja", store.getb("popOn", true), b -> store.putb("popOn", b)), u.lpm(-1, -2, 0, 4, 0, 0));
                 break;
@@ -187,14 +182,6 @@ final class SetupWizard extends FrameLayout {
                 head("✓", "Siap, " + NameGate.get(store) + "!", "Pengaturanmu tersimpan. Semua tampilan bisa diubah di menu Studio.");
                 break;
         }
-    }
-
-    private View choiceRow(String g, String t, String s, boolean on, final boolean val) {
-        LinearLayout r = u.choice(g, t, s, on);
-        r.setOnClickListener(v -> { store.setGlass(val); render(); });
-        LinearLayout.LayoutParams p = u.lpm(-1, -2, 0, 0, 0, 10);
-        r.setLayoutParams(p);
-        return r;
     }
 
     private View charRow(final int i, String t) {
