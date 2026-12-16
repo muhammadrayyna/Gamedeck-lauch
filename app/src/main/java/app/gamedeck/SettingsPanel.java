@@ -213,6 +213,8 @@ final class SettingsPanel extends FrameLayout {
                 + "\u2022 Studio: tema, warna, latar foto atau video, banner, ikon\n"
                 + "\u2022 Browser dan Berkas bawaan, tanpa keluar dari AQXO\n"
                 + "\u2022 Miru: pendamping yang muncul sendiri dan bisa mengatur app lewat chat");
+        sect("Pengembang");
+        hint("AQXO by Ryn0\n\u00A9 2026 Ryn0. Seluruh hak cipta dilindungi. Dilarang menyalin, mengubah, atau membagikan ulang aplikasi, kode, desain, dan aset AQXO tanpa izin tertulis dari pengembang.");
         sect("Privasi");
         hint("Daftar game, username, sampul, dan pengaturan hanya disimpan di perangkat. Tidak ada akun dan tidak ada data yang dikirim. Hanya Browser yang memakai internet, atas perintahmu.");
         action("Ulangi panduan awal", false, () -> { dismiss(); host.restartWizard(); });
