@@ -67,6 +67,10 @@ final class MiruCue {
 
         private void pl(String k, long v) { s.puts(k, Long.toString(v)); }
 
+        private final List<List<Line>> urgent = new ArrayList<>();
+
+        void addUrgent(List<Line> l) { urgent.add(l); }
+
         void markShown() { lastPop = System.currentTimeMillis(); }
 
         void noteLaunch(String label) { gameStart = System.currentTimeMillis(); gameLabel = label; }
@@ -93,8 +97,9 @@ final class MiruCue {
 
         /** null bila tidak ada yang perlu disampaikan saat ini */
         List<Line> tick(List<GameInfo> games) {
-            if (!s.getb("popOn", true)) return null;
             long now = System.currentTimeMillis();
+            if (!urgent.isEmpty() && now - started > 3000) return urgent.remove(0);
+            if (!s.getb("popOn", true)) return null;
             if (now - started < 8000 || now - lastPop < 45000) return null;
             Intent bi = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int temp = 0, pct = 100;

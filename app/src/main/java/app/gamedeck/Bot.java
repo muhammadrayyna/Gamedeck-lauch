@@ -37,6 +37,7 @@ final class Bot {
         void popupTest();
         void tool(int kind);
         void addApps();
+        void remind(int minutes, String text);
     }
 
     /** menutup ruang obrolan sebelum membuka halaman lain */
@@ -47,6 +48,27 @@ final class Bot {
     private final Host host;
     private final android.os.Handler hd = new android.os.Handler();
     private final Closer closer;
+    private final java.util.Random rnd = new java.util.Random();
+    private int guess = 0, tries = 0;
+
+    private static final String[] JOKES = {
+            "Kenapa laptop nggak pernah kedinginan? Karena banyak Windows-nya.",
+            "Game apa yang paling sabar? Loading.",
+            "Kenapa HP nggak bisa tidur? Karena banyak notifikasi.",
+            "Hewan apa yang paling kuat? Semut, karena bisa angkat gula.",
+            "Kenapa programmer suka gelap? Karena cahaya menarik bug.",
+            "Apa yang selalu naik tapi nggak pernah turun? Umur."};
+    private static final String[] TIPS = {
+            "Tahan aku saat sedang muncul untuk membuka chat ini.",
+            "Di Studio kamu bisa memasang foto atau video sebagai latar.",
+            "Ketik \"ganti tema\" di sini untuk mengubah warna app.",
+            "Ganti gaya Desktop (Windows, Mac, Ubuntu, Chromebook, klasik) di Pengaturan > Tampilan.",
+            "Browser dan Berkas ada di desktop. Ketik \"browser\" atau \"berkas\" di sini juga bisa.",
+            "Menu \u2261 di pojok atas punya pintasan cepat, termasuk Tambah aplikasi.",
+            "Ketik \"ingatkan 10 menit istirahat\" dan aku akan muncul mengingatkanmu.",
+            "Mode Fokus membisukan notifikasi saat main (butuh izin Jangan ganggu)."};
+
+    private String cu() { String n = NameGate.get(store); return n.isEmpty() ? "" : ", " + n; }
 
     Bot(Context c, Store s, Host h, Closer closer) {
         this.ctx = c;
@@ -107,6 +129,47 @@ final class Bot {
         String nm = store.gets("charName", "Miru");
 
         if (has(q, "bantuan", "help", "bisa apa", "perintah", "fitur")) return HELP;
+        if (guess > 0 && q.matches("\\d{1,3}")) {
+            int n = Integer.parseInt(q);
+            tries++;
+            if (n == guess) { int t = tries; guess = 0; return "Benar! Angkanya " + n + ", kamu butuh " + t + " tebakan. Hebat" + cu() + "!"; }
+            if (tries >= 6) { int g = guess; guess = 0; return "Kesempatan habis. Angkanya " + g + ". Main lagi? Ketik: tebak angka."; }
+            return (n < guess ? "Terlalu kecil." : "Terlalu besar.") + " Coba lagi (sisa " + (6 - tries) + " kesempatan).";
+        }
+        if (has(q, "tebak angka")) { guess = 1 + rnd.nextInt(20); tries = 0; return "Aku memikirkan angka 1 sampai 20. Tebak dalam 6 kali, ketik angkanya!"; }
+        if (has(q, "ingatkan")) {
+            java.util.regex.Matcher rm = java.util.regex.Pattern.compile("(?i)ingatkan(?: aku)?\\s+(\\d{1,3})\\s*(menit|jam)?\\s*(?:lagi)?\\s*(?:untuk|buat|tentang)?\\s*(.*)").matcher(raw.trim());
+            if (rm.find()) {
+                int n = Integer.parseInt(rm.group(1));
+                if ("jam".equalsIgnoreCase(rm.group(2))) n *= 60;
+                if (n < 1 || n > 720) return "Pengingat bisa diatur 1 menit sampai 12 jam.";
+                String t = rm.group(3).trim();
+                host.remind(n, t);
+                return "Oke" + cu() + ". Aku ingatkan " + n + " menit lagi" + (t.isEmpty() ? "" : ": " + t) + ". (Berlaku selama QXO masih berjalan.)";
+            }
+            return "Ketik misalnya: ingatkan 10 menit istirahat.";
+        }
+        if (has(q, "lelucon", "bercanda", "jokes", "hibur", "lucu")) return JOKES[rnd.nextInt(JOKES.length)];
+        if (has(q, "tips", "saran", "trik")) return "Tips: " + TIPS[rnd.nextInt(TIPS.length)];
+        if (has(q, "tentang", "versi", "info app", "apa itu qxo", "qxo itu")) {
+            String ver = "1.0";
+            long code = 0;
+            try {
+                android.content.pm.PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+                ver = pi.versionName;
+                code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            } catch (Exception ignored) { }
+            return "QXO Launcher versi " + ver + " (build " + code + "). Peluncur game pribadi dengan rak game, Desktop PC, Studio, Browser dan Berkas bawaan, serta aku, Miru. Semua data tersimpan di perangkat ini; hanya Browser yang memakai internet.";
+        }
+        if (has(q, "kamu siapa", "siapa kamu", "siapa namamu")) return "Aku " + nm + ", pendamping di QXO. Aku bisa mengatur app, membuka game, mengingatkanmu, dan menemanimu ngobrol.";
+        if (has(q, "apa kabar", "kabarmu")) return "Baik" + cu() + "! Terima kasih sudah bertanya. Kamu sendiri bagaimana?";
+        if (has(q, "lagi apa")) return "Lagi menunggumu" + cu() + ". Mau main apa?";
+        if (has(q, "bosan", "gabut")) {
+            List<GameInfo> gl = host.games();
+            if (!gl.isEmpty()) return "Coba " + gl.get(rnd.nextInt(gl.size())).label + "? Atau ketik: tebak angka, atau minta lelucon.";
+            return "Coba ketik: tebak angka, atau minta lelucon.";
+        }
+        if (has(q, "capek", "lelah", "ngantuk", "stres", "pusing")) return "Istirahat dulu ya" + cu() + ". Minum air, regangkan badan. Mau kuingatkan? Ketik: ingatkan 15 menit main lagi.";
         if (has(q, "muncul", "popup", "pop up", "bubble")) {
             if (has(q, "tes", "coba", "sekarang", "demo")) {
                 later(() -> closer.run(host::popupTest));

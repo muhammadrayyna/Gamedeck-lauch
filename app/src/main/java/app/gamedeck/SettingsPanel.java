@@ -17,10 +17,20 @@ final class SettingsPanel extends FrameLayout {
         void designChanged();
         void rebuild();
         void openStudio();
+        void addApps();
+        void tool(int kind);
+        void openMiru();
+        void testMiru();
     }
 
-    private static final String[] CATS = {"Umum", "Tampilan", "Tentang"};
-    private static final String[] ICONS = {"⚙", "◐", "ⓘ"};
+    private static final String[] CATS = {"Akun dan Miru", "Tampilan", "Aplikasi dan alat", "Suara dan layar", "Tentang"};
+    private static final String[] ICONS = {"\u263A", "\u25D0", "\u25A6", "\u266A", "\u24D8"};
+    private static final String[] DESC = {
+            "Namamu di QXO dan pengaturan pendamping Miru.",
+            "Desain antarmuka, gaya desktop, latar, dan efek.",
+            "Tambah aplikasi ke rak, serta browser dan berkas bawaan.",
+            "Efek suara dan mode tata letak beranda.",
+            "Versi aplikasi, fitur, dan privasi."};
     private final Ui u;
     private final Store store;
     private final Sfx sfx;
@@ -42,20 +52,22 @@ final class SettingsPanel extends FrameLayout {
 
         LinearLayout left = ui.vbox();
         left.setBackgroundColor((ui.panel & 0xFFFFFF) | 0xCC000000);
-        left.setPadding(ui.dp(14), ui.dp(18), ui.dp(14), ui.dp(14));
-        TextView close = ui.tv("‹  Kembali", 14, ui.text, true);
-        close.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(14));
+        left.setPadding(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(10));
+        TextView close = ui.tv("\u2039  Kembali", 14, ui.text, true);
+        close.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(10));
         close.setOnClickListener(v -> dismiss());
         left.addView(close);
-        left.addView(ui.tv("PENGATURAN", 11, ui.muted, true), ui.lpm(-2, -2, 8, 0, 0, 8));
         side = ui.vbox();
-        left.addView(side);
-        root.addView(left, ui.lp(ui.dp(210), -1, 0f));
+        ScrollView ss = new ScrollView(c);
+        ss.setVerticalScrollBarEnabled(false);
+        ss.addView(side);
+        left.addView(ss, ui.lp(-1, 0, 1f));
+        root.addView(left, ui.lp(ui.dp(200), -1, 0f));
 
         ScrollView sv = new ScrollView(c);
         sv.setVerticalScrollBarEnabled(false);
         pane = ui.vbox();
-        pane.setPadding(ui.dp(26), ui.dp(20), ui.dp(26), ui.dp(24));
+        pane.setPadding(ui.dp(26), ui.dp(18), ui.dp(26), ui.dp(24));
         sv.addView(pane);
         root.addView(sv, ui.lp(0, -1, 1f));
         render();
@@ -71,48 +83,62 @@ final class SettingsPanel extends FrameLayout {
         side.removeAllViews();
         for (int i = 0; i < CATS.length; i++) {
             final int k = i;
-            TextView t = u.tv(ICONS[i] + "   " + CATS[i], 14, i == cat ? 0xFF05060A : u.text, true);
-            t.setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(12));
+            TextView t = u.tv(ICONS[i] + "   " + CATS[i], 13, i == cat ? 0xFF05060A : u.text, true);
+            t.setPadding(u.dp(12), u.dp(10), u.dp(12), u.dp(10));
             if (i == cat) t.setBackground(u.rr(u.accent, 12));
             t.setOnClickListener(v -> { cat = k; render(); });
-            side.addView(t, u.lpm(-1, -2, 0, 0, 0, 4));
+            side.addView(t, u.lpm(-1, -2, 0, 0, 0, 3));
         }
         pane.removeAllViews();
-        pane.addView(u.tv(CATS[cat], 22, u.text, true), u.lpm(-2, -2, 0, 0, 0, 14));
+        pane.addView(u.tv(CATS[cat], 22, u.text, true));
+        pane.addView(u.tv(DESC[cat], 12, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 12));
         switch (cat) {
-            case 0: general(); break;
+            case 0: account(); break;
             case 1: look(); break;
+            case 2: apps(); break;
+            case 3: soundScreen(); break;
             default: about(); break;
         }
     }
 
-    private void add(View v) { pane.addView(v, u.lpm(-1, -2, 0, 0, 0, 10)); }
+    private void add(View v) { pane.addView(v, u.lpm(-1, -2, 0, 0, 0, 8)); }
 
-    private void sect(String s) { pane.addView(u.tv(s.toUpperCase(), 11, u.muted, true), u.lpm(-2, -2, 2, 8, 0, 8)); }
+    private void sect(String s) { pane.addView(u.tv(s.toUpperCase(), 11, u.accent, true), u.lpm(-2, -2, 2, 10, 0, 4)); }
 
-    private void general() {
-        sect("Mode layar");
-        String[] mn = {"Jelajah", "Handheld", "Gamepad"};
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            LinearLayout r = u.choice("▭", mn[i], i == 0 ? "Beranda berkartu" : i == 1 ? "Judul besar dan tombol Mulai" : "Navigasi ala kontroler", store.screenMode() == i);
-            r.setOnClickListener(v -> { store.setScreenMode(k); host.changed(); render(); });
-            add(r);
-        }
-        pane.addView(u.tv("Jelajah: korsel dan kartu info. Handheld: judul besar dan tombol Mulai. Gamepad: korsel penuh dengan petunjuk tombol.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 14));
-        sect("Suara");
-        add(u.toggle("Efek suara menu", "Bunyi saat menekan tombol", store.sound(), b -> {
-            store.setSound(b);
-            if (b) sfx.play("ok");
-            host.changed();
-        }));
+    private void hint(String s) { pane.addView(u.tv(s, 11, u.muted, false), u.lpm(-1, -2, 2, 0, 0, 8)); }
+
+    private TextView action(String label, boolean primary, final Runnable r) {
+        TextView b = u.button(label, primary);
+        b.setOnClickListener(v -> r.run());
+        pane.addView(b, u.lpm(-2, -2, 0, 0, 0, 8));
+        return b;
     }
 
+    // ---------------------------------------------------------------- Akun dan Miru
+    private void account() {
+        sect("Username");
+        String n = NameGate.get(store);
+        add(u.tv(n.isEmpty() ? "(belum diisi)" : n, 18, u.text, true));
+        hint("Dipakai di layar loading desktop dan saat Miru menyapamu.");
+        action("Ubah username", false, () -> {
+            if (getParent() instanceof ViewGroup)
+                ((ViewGroup) getParent()).addView(new NameGate(getContext(), u, store, true, x -> render()), new LayoutParams(-1, -1));
+        });
+        sect("Miru");
+        add(u.toggle("Miru muncul sebagai bubble", "Muncul dari samping atau bawah saat ada kabar", store.getb("popOn", true), b -> store.putb("popOn", b)));
+        hint("Seberapa sering Miru muncul sendiri untuk sapaan dan saran (kabar penting seperti HP panas tetap muncul).");
+        pane.addView(u.chips(new String[]{"Jarang", "Normal", "Sering"}, store.geti("popFreq", 1), i -> store.puti("popFreq", i)), u.lpm(-1, -2, 0, 0, 0, 8));
+        action("Tes Miru muncul", false, host::testMiru);
+        action("Buka chat Miru", true, () -> { dismiss(); host.openMiru(); });
+        hint("Di chat, Miru bisa mengatur app, membuka game, mengingatkanmu, bercanda, dan menjelaskan fitur. Ketik \"bantuan\".");
+    }
+
+    // ---------------------------------------------------------------- Tampilan
     private void look() {
         sect("Desain antarmuka");
+        hint("Tiap desain punya pengaturan Studio sendiri, jadi tidak saling bercampur.");
         String[] dn = {"", "Desain baru (v2)", "Desktop PC"};
-        String[] ds = {"", "Menu atas, korsel game besar, Studio", "Tampilan komputer: desktop, bilah tugas, menu Start, jendela"};
-        sect("Pengaturan Studio dan tampilan disimpan terpisah untuk tiap tema.");
+        String[] ds = {"", "Menu atas, korsel game besar", "Tampilan komputer: desktop, bilah tugas, jendela"};
         for (int i = 2; i >= 1; i--) {
             final int k = i;
             LinearLayout r = u.choice("\u25C8", dn[i], ds[i], store.design() == i);
@@ -126,6 +152,7 @@ final class SettingsPanel extends FrameLayout {
         }
         if (store.design() == 2) {
             sect("Gaya desktop");
+            hint("Meniru tata letak sistem operasi populer, tanpa memakai logo atau ikon aslinya.");
             String[] sd = {"Bilah tugas, menu Start, ikon di tengah", "Menu atas, dock yang membesar, Launchpad", "Panel atas, dock kiri, Aktivitas", "Rak bawah, peluncur gelembung", "Bilah abu-abu bertepi timbul, gaya lawas"};
             for (int i = 0; i < DesktopV3.STYLES.length; i++) {
                 final int k = i;
@@ -139,24 +166,64 @@ final class SettingsPanel extends FrameLayout {
                 add(r);
             }
         }
-        TextView st = u.button("Buka Studio kustom  \u203A", true);
-        st.setOnClickListener(v -> { dismiss(); host.openStudio(); });
-        add(st);
-        pane.addView(u.tv("Latar, banner, ikon menu, bentuk kartu, dan karakter diatur di Studio.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 10));
+        sect("Latar dan Studio");
+        String[] wn = {"Polos", "Warna", "Aurora", "Foto", "Video"};
+        hint("Latar saat ini: " + wn[Math.max(0, Math.min(4, store.geti("v2wall", 0)))] + ". Foto, video, banner, ikon menu, dan bentuk kartu diatur di Studio.");
+        action("Buka Studio  \u203A", true, () -> { dismiss(); host.openStudio(); });
         sect("Efek");
         add(u.toggle("Efek kaca", "Panel semi-transparan", store.glass(), b -> { store.setGlass(b); host.rebuild(); }));
         add(u.toggle("Partikel latar", "Titik cahaya halus di latar", store.particles(), b -> { store.setParticles(b); host.rebuild(); }));
-        sect("Miru");
-        add(u.toggle("Miru muncul sebagai bubble", "Muncul sendiri saat HP panas, baterai tipis, atau pengingat", store.getb("popOn", true), b -> store.putb("popOn", b)));
-        pane.addView(u.tv("Ketik 'muncul sekarang' di chat Miru untuk mencoba.", 11, u.muted, false), u.lpm(-2, -2, 2, 2, 0, 0));
-        pane.addView(u.tv("Tema, warna, font, dan latar lengkap ada di tab Kustom.", 11, u.muted, false), u.lpm(-2, -2, 2, 4, 0, 0));
     }
 
+    // ---------------------------------------------------------------- Aplikasi dan alat
+    private void apps() {
+        sect("Rak aplikasi");
+        hint("Pilih aplikasi terpasang yang ingin tampil di beranda dan desktop.");
+        action("Tambah aplikasi ke rak", true, () -> { dismiss(); host.addApps(); });
+        sect("Alat bawaan");
+        hint("Browser memakai tampilan desktop dan butuh internet. Berkas memakai folder yang kamu izinkan sendiri.");
+        action("Buka Browser", false, () -> { dismiss(); host.tool(8); });
+        action("Buka Berkas", false, () -> { dismiss(); host.tool(9); });
+    }
+
+    // ---------------------------------------------------------------- Suara dan layar
+    private void soundScreen() {
+        sect("Suara");
+        add(u.toggle("Efek suara menu", "Bunyi saat menekan tombol", store.sound(), b -> {
+            store.setSound(b);
+            if (b) sfx.play("ok");
+            host.changed();
+        }));
+        sect("Mode layar beranda");
+        hint("Jelajah: korsel dan kartu info. Handheld: judul besar dan tombol Mulai. Gamepad: navigasi ala kontroler.");
+        String[] mn = {"Jelajah", "Handheld", "Gamepad"};
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            LinearLayout r = u.choice("\u25AD", mn[i], i == 0 ? "Beranda berkartu" : i == 1 ? "Judul besar dan tombol Mulai" : "Navigasi ala kontroler", store.screenMode() == i);
+            r.setOnClickListener(v -> { store.setScreenMode(k); host.changed(); render(); });
+            add(r);
+        }
+    }
+
+    // ---------------------------------------------------------------- Tentang
     private void about() {
-        add(u.tv("QXO Launcher", 16, u.text, true));
-        pane.addView(u.tv("Tanpa root, tanpa Shizuku. Semua data tersimpan lokal.", 12, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 16));
-        TextView b = u.button("Ulangi panduan awal", false);
-        b.setOnClickListener(v -> { dismiss(); host.restartWizard(); });
-        pane.addView(b, u.lpm(-2, -2, 0, 0, 0, 0));
+        String ver = "1.0";
+        long code = 0;
+        try {
+            android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            ver = pi.versionName;
+            code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+        } catch (Exception ignored) { }
+        add(u.tv("QXO Launcher", 18, u.text, true));
+        pane.addView(u.tv("Versi " + ver + "  \u00B7  build " + code, 12, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 10));
+        sect("Fitur");
+        hint("\u2022 Rak game dan beranda berkartu, dengan mode Jelajah, Handheld, Gamepad\n"
+                + "\u2022 Desktop PC: Windows, Mac, Ubuntu, Chromebook, dan klasik (tanpa logo aslinya)\n"
+                + "\u2022 Studio: tema, warna, latar foto atau video, banner, ikon\n"
+                + "\u2022 Browser dan Berkas bawaan, tanpa keluar dari QXO\n"
+                + "\u2022 Miru: pendamping yang muncul sendiri dan bisa mengatur app lewat chat");
+        sect("Privasi");
+        hint("Daftar game, username, sampul, dan pengaturan hanya disimpan di perangkat. Tidak ada akun dan tidak ada data yang dikirim. Hanya Browser yang memakai internet, atas perintahmu.");
+        action("Ulangi panduan awal", false, () -> { dismiss(); host.restartWizard(); });
     }
 }

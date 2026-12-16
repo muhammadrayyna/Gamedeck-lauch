@@ -71,7 +71,7 @@ final class MiruRoom extends FrameLayout {
         chipsH = new HorizontalScrollView(c);
         chipsH.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = ui.hbox();
-        String[] cs = {"Bantuan", "Ganti tema", "Acak game", "Mode handheld", "Latar polos"};
+        String[] cs = {"Bantuan", "Tentang app", "Tips", "Lelucon", "Tebak angka", "Ingatkan 10 menit istirahat", "Acak game", "Ganti tema"};
         for (final String s : cs) {
             TextView t = ui.tv(s, 11, ui.text, false);
             t.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
@@ -172,8 +172,10 @@ final class MiruRoom extends FrameLayout {
 
     private String greeting() {
         int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-        String g = h < 4 ? "Kok belum tidur? " : h < 11 ? "Selamat pagi! " : h < 15 ? "Selamat siang! " : h < 18 ? "Selamat sore! " : "Selamat malam! ";
-        return g + "Aku Miru. Aku bisa membuka game, mengganti tema, dan mengatur tampilan app untukmu. Ketik \"bantuan\" untuk melihat daftar perintah.";
+        String un = NameGate.get(store);
+        String c = un.isEmpty() ? "" : ", " + un;
+        String g = h < 4 ? "Kok belum tidur" + c + "? " : h < 11 ? "Selamat pagi" + c + "! " : h < 15 ? "Selamat siang" + c + "! " : h < 18 ? "Selamat sore" + c + "! " : "Selamat malam" + c + "! ";
+        return g + "Aku " + store.gets("charName", "Miru") + ". Aku bisa membuka game, mengganti tema, mengingatkanmu, bercanda, dan mengatur tampilan app. Ketik \"bantuan\" untuk daftar perintah, atau ketuk salah satu tombol di bawah.";
     }
 
     void dismiss() {

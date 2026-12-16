@@ -240,6 +240,15 @@ public class MainActivity extends Activity {
         toast("Acak: " + g.label);
     }
 
+    private void scheduleReminder(int minutes, final String text) {
+        final String t = text == null || text.trim().isEmpty() ? "Waktunya!" : text.trim();
+        final String who = NameGate.get(store);
+        popHd.postDelayed(() -> {
+            if (brain == null) return;
+            brain.addUrgent(MiruCue.of(MiruCue.L("Pengingat" + (who.isEmpty() ? "" : " untuk " + who) + ":", "kaget"), MiruCue.L(t, "senang")));
+        }, minutes * 60000L);
+    }
+
     private void showNameGate() {
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof NameGate) return;
         outer.addView(new NameGate(this, newUi(), store, false, n -> toast("Halo, " + n + "!")), new FrameLayout.LayoutParams(MP, MP));
@@ -257,6 +266,10 @@ public class MainActivity extends Activity {
             public void rebuild() { rebuildTheme(); }
             public void openStudio() { if (v2 != null) v2.show(4); }
             public void designChanged() { rebuildTheme(); }
+            public void addApps() { pickGamesDialog(); }
+            public void tool(int kind) { showTool(kind); }
+            public void openMiru() { showMiru(); }
+            public void testMiru() { showPopup(MiruCue.demo()); }
         });
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
     }
@@ -288,6 +301,7 @@ public class MainActivity extends Activity {
             public void popupTest() { showPopup(MiruCue.demo()); }
             public void tool(int kind) { showTool(kind); }
             public void addApps() { pickGamesDialog(); }
+            public void remind(int minutes, String text) { scheduleReminder(minutes, text); }
         }, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
     }
 
