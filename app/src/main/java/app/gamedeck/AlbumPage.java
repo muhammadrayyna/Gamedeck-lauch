@@ -106,14 +106,12 @@ final class AlbumPage extends LinearLayout {
                 }
             });
             iv.setClipToOutline(true);
+            final int pos = i;
             iv.setOnClickListener(v -> {
-                try {
-                    Intent in = new Intent(Intent.ACTION_VIEW);
-                    in.setDataAndType(uri, video ? "video/*" : "image/*");
-                    in.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    getContext().startActivity(in);
-                } catch (Exception ignored) {
-                }
+                if (!(getContext() instanceof android.app.Activity)) return;
+                List<Uri> all = new ArrayList<>();
+                for (long x : ids) all.add(ContentUris.withAppendedId(base, x));
+                MediaViewer.show((android.app.Activity) getContext(), u, all, pos, video);
             });
             u.press(iv);
             row.addView(iv, u.lpm(cw, u.dp(70), 0, 0, 8, 0));
