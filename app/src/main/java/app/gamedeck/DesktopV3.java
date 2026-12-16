@@ -55,7 +55,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private final Ui u;
     private final Store store;
-    private final HomeV2.Host host;
+    private final DeskHost.Host host;
     private final int style;
     private final FrameLayout wallBox;
     private final FrameLayout area;
@@ -139,7 +139,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
     }
 
-    DesktopV3(Context c, Ui ui, Store store, HomeV2.Host host) {
+    DesktopV3(Context c, Ui ui, Store store, DeskHost.Host host) {
         super(c);
         this.u = ui;
         this.store = store;
@@ -250,7 +250,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         File wf = store.img("wall.jpg");
         if (m == 0 || m == 1) {
             int[] cols = m == 0 ? STYLE_WALL[style]
-                    : HomeV2.WALLS[Math.max(0, Math.min(HomeV2.WALLS.length - 1, store.geti("wallPreset", 0)))];
+                    : DeskHost.WALLS[Math.max(0, Math.min(DeskHost.WALLS.length - 1, store.geti("wallPreset", 0)))];
             View v = new View(getContext());
             v.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, cols));
             wallBox.addView(v, new LayoutParams(-1, -1));
@@ -531,8 +531,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         addWidget(cols.getChildCount());
         animateDesk = false;
         desk.setOnLongClickListener(v -> {
-            ctxMenu(u.dp(40) + leftW, u.dp(40) + topH, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…", "Tampilan QXO (v2)"},
-                    new Runnable[]{host::addApps, () -> open(8), () -> open(9), this::reload, () -> open(4), this::styleMenu, () -> switchDesign(1)});
+            ctxMenu(u.dp(40) + leftW, u.dp(40) + topH, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…"},
+                    new Runnable[]{host::addApps, () -> open(8), () -> open(9), this::reload, () -> open(4), this::styleMenu});
             return true;
         });
     }
@@ -595,10 +595,51 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     /** ubin ikon sistem: kotak berwarna dengan simbol */
-    private TextView sysTile(int page, float sp) {
+    private static final String[] ART = {null, "game", null, null, null, "album", null, "miru", "browser", "berkas"};
+    private static final android.graphics.Bitmap[] ARTBMP = new android.graphics.Bitmap[10];
+
+    /** ikon gambar bawaan untuk aplikasi sistem; null bila belum ada gambarnya */
+    private ImageView artIcon(int page) {
+        if (page < 0 || page >= ART.length || ART[page] == null) return null;
+        if (ARTBMP[page] == null) {
+            try (java.io.InputStream is = getContext().getAssets().open("ico/" + ART[page] + ".png")) {
+                ARTBMP[page] = android.graphics.BitmapFactory.decodeStream(is);
+            } catch (Exception ignored) { }
+        }
+        if (ARTBMP[page] == null) return null;
+        ImageView iv = new ImageView(getContext());
+        iv.setImageBitmap(ARTBMP[page]);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        return iv;
+    }
+
+    private static android.graphics.Bitmap BRAND;
+
+    /** logo AQXO untuk layar pemuatan; cadangan berupa lencana berlian */
+    private View brandLogo() {
+        if (BRAND == null) {
+            try (java.io.InputStream is = getContext().getAssets().open("brand/logo.png")) {
+                BRAND = android.graphics.BitmapFactory.decodeStream(is);
+            } catch (Exception ignored) { }
+        }
+        if (BRAND != null) {
+            ImageView iv = new ImageView(getContext());
+            iv.setImageBitmap(BRAND);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            return iv;
+        }
+        TextView t = u.tv("\u25C6", 32, 0xFF05060A, true);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(u.rr(u.accent, 20));
+        return t;
+    }
+
+    private View sysTile(int page, float sp) {
+        ImageView art = artIcon(page);
+        if (art != null) return art;
         TextView g = u.tv(GLYPH[page], sp, 0xFF05060A, true);
         g.setGravity(Gravity.CENTER);
-        g.setBackground(u.rr(page == 6 ? 0xFFB0B6C8 : page == 8 ? 0xFF38BDF8 : page == 9 ? 0xFFFB923C : HomeV2.BADGE[page - 1], 10));
+        g.setBackground(u.rr(page == 6 ? 0xFFB0B6C8 : page == 8 ? 0xFF38BDF8 : page == 9 ? 0xFFFB923C : DeskHost.BADGE[page - 1], 10));
         return g;
     }
 
@@ -624,7 +665,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private View sysIcon(final int page) {
-        View g = page == 7 ? miruFace() : sysTile(page, 16);
+        View g = sysTile(page, 16);
         final String name = page == 6 ? "Pengaturan" : page == 7 ? "Miru" : TITLES[page];
         LinearLayout c = u.vbox();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -650,11 +691,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         c.setOnLongClickListener(v -> { selPkg = g.pkg; host.gameMenu(g); return true; });
         u.press(c);
         return c;
-    }
-
-    private void switchDesign(int d) {
-        store.setDesign(d);
-        host.rebuild();
     }
 
     private void setStyle(int s) {
@@ -792,13 +828,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         rg.setStroke(u.dp(2), u.accent);
         ring.setBackground(rg);
         logoBox.addView(ring, new FrameLayout.LayoutParams(u.dp(76), u.dp(76), Gravity.CENTER));
-        final TextView logo = u.tv("\u25C6", 32, 0xFF05060A, true);
-        logo.setGravity(Gravity.CENTER);
-        logo.setBackground(u.rr(u.accent, style == CLS ? 4 : 20));
+        final View logo = brandLogo();
         logo.setElevation(u.dp(10));
-        logoBox.addView(logo, new FrameLayout.LayoutParams(u.dp(68), u.dp(68), Gravity.CENTER));
+        logoBox.addView(logo, new FrameLayout.LayoutParams(u.dp(112), u.dp(72), Gravity.CENTER));
         col.addView(logoBox, new LinearLayout.LayoutParams(u.dp(130), u.dp(130)));
-        final TextView name = u.tv("QXO", 22, fg, true);
+        final TextView name = u.tv("AQXO", 22, fg, true);
         name.setLetterSpacing(0.9f);
         col.addView(name, u.lpm(-2, -2, 0, 2, 0, 16));
         final FrameLayout track = new FrameLayout(getContext());
@@ -866,7 +900,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     final int k = i;
                     h.postDelayed(() -> who.setText(nm.substring(0, k)), 60L * i);
                 }
-                // nama menggantikan tulisan QXO di bawah logo
+                // nama menggantikan tulisan AQXO di bawah logo
                 name.animate().alpha(0f).setDuration(250).start();
                 col.animate().translationY(-u.dp(46)).setDuration(450).start();
                 greet.setTranslationY(u.dp(62));
@@ -1198,21 +1232,21 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void macTopContent() {
         topBarV.removeAllViews();
         TextView logo = u.tv("◆", 13, u.accent, true);
-        logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang QXO", "Pengaturan…", "Mulai ulang"},
-                new Runnable[]{() -> toast("QXO Launcher — gaya desktop Mac"), host::settings, this::boot}));
+        logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang AQXO", "Pengaturan…", "Mulai ulang"},
+                new Runnable[]{() -> toast("AQXO Launcher — gaya desktop Mac"), host::settings, this::boot}));
         topBarV.addView(logo, u.lpm(-2, -2, 0, 0, 14, 0));
-        topBarV.addView(u.tv(focused != null && !focused.min ? TITLES[focused.page] : "QXO", 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 14, 0));
+        topBarV.addView(u.tv(focused != null && !focused.min ? TITLES[focused.page] : "AQXO", 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 14, 0));
         String[] names = {"Berkas", "Sunting", "Tampilan", "Jendela", "Bantuan"};
         final Runnable[][] acts = {
                 {() -> open(1), () -> open(5), this::reload},
                 {host::random, host::settings},
-                {this::styleMenu, () -> switchDesign(1), () -> switchDesign(0)},
+                {this::styleMenu},
                 {this::minimizeAll, this::closeAll, () -> open(4)},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
                 {"Buka Pustaka", "Buka Album", "Segarkan desktop"},
                 {"Acak game", "Pengaturan…"},
-                {"Ganti gaya desktop…", "Tampilan QXO (v2)", "Tema v1 (lama)"},
+                {"Ganti gaya desktop…"},
                 {"Perkecil semua", "Tutup semua", "Studio"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
@@ -1375,8 +1409,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         topBarV.addView(new View(getContext()), u.lp(0, 1, 1f));
         topBarV.addView(u.tv(batteryText(), 11, 0xFFFFFFFF, false), u.lpm(-2, -2, 0, 0, 10, 0));
         TextView pw = u.tv("⏻", 14, 0xFFFFFFFF, true);
-        pw.setOnClickListener(v -> menuAt(v, new String[]{"Pengaturan…", "Ganti gaya desktop…", "Mulai ulang", "Tampilan QXO (v2)"},
-                new Runnable[]{host::settings, this::styleMenu, this::boot, () -> switchDesign(1)}));
+        pw.setOnClickListener(v -> menuAt(v, new String[]{"Pengaturan…", "Ganti gaya desktop…", "Mulai ulang"},
+                new Runnable[]{host::settings, this::styleMenu, this::boot}));
         u.press(pw);
         topBarV.addView(pw);
     }
@@ -1742,8 +1776,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             int[] base = new int[2];
             overlay.getLocationInWindow(base);
             ctxMenu(Math.max(0, loc[0] - base[0] - u.dp(60)), Math.max(0, loc[1] - base[1] - u.dp(170)),
-                    new String[]{"Ganti gaya desktop…", "Tampilan QXO (v2)", "Tema v1 (lama)", "Mulai ulang"},
-                    new Runnable[]{this::styleMenu, () -> switchDesign(1), () -> switchDesign(0), this::boot});
+                    new String[]{"Ganti gaya desktop…", "Mulai ulang"},
+                    new Runnable[]{this::styleMenu, this::boot});
         });
         u.press(pw);
         foot.addView(pw);

@@ -152,11 +152,11 @@ final class SetupWizard extends FrameLayout {
 
         switch (step) {
             case 0:
-                head("◈", "Selamat datang di QXO", "Peluncur game pribadimu. Atur tampilan, rak game, dan menu sesuai gayamu. Panduan singkat ini hanya sekali.");
+                head("◈", "Selamat datang di AQXO", "Peluncur game pribadimu. Atur tampilan, rak game, dan menu sesuai gayamu. Panduan singkat ini hanya sekali.");
                 body.addView(u.tv("• Tanpa root dan tanpa aplikasi tambahan\n• Semua pengaturan tersimpan di perangkat ini\n• Bisa diubah kapan saja di Pengaturan", 13, u.text, false));
                 break;
             case 1: {
-                head("\u263A", "Buat username", "Ini identitasmu di QXO. Miru dan layar desktop akan memanggilmu dengan nama ini. Bisa diganti lagi di Pengaturan.");
+                head("\u263A", "Buat username", "Ini identitasmu di AQXO. Miru dan layar desktop akan memanggilmu dengan nama ini. Bisa diganti lagi di Pengaturan.");
                 if (nameEt == null) nameEt = NameGate.field(getContext(), u, NameGate.get(store));
                 if (nameEt.getParent() instanceof ViewGroup) ((ViewGroup) nameEt.getParent()).removeView(nameEt);
                 body.addView(nameEt, new LinearLayout.LayoutParams(u.dp(300), -2));

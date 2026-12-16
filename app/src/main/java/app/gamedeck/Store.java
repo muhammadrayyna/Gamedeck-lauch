@@ -39,7 +39,7 @@ public class Store {
 
     private int designRaw() {
         int d = raw.getInt("design", 1);
-        return d == 0 ? 1 : d; // Tema v1 sudah dihapus
+        return 2; // hanya tampilan Desktop yang tersisa
     }
 
     /** gambar pilihan pengguna (latar, banner, karakter): Desktop punya berkasnya sendiri */
@@ -335,7 +335,7 @@ public class Store {
 
     // desain antarmuka: 1 desain baru (v2), 2 Desktop PC (Tema v1 sudah dihapus)
     public int design() { return designRaw(); }
-    public void setDesign(int v) { raw.edit().putInt("design", v == 0 ? 1 : v).apply(); }
+    public void setDesign(int v) { raw.edit().putInt("design", 2).apply(); }
 
     // ---- akses umum untuk pengaturan desain baru
     public int geti(String k, int d) { return p.getInt(k, d); }

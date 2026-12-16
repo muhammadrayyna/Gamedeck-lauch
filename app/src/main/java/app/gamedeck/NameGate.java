@@ -10,7 +10,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** layar untuk membuat atau mengganti username (identitas pengguna di QXO dan Miru) */
+/** layar untuk membuat atau mengganti username (identitas pengguna di AQXO dan Miru) */
 final class NameGate extends FrameLayout {
     interface Done { void saved(String name); }
 
@@ -50,7 +50,7 @@ final class NameGate extends FrameLayout {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.addView(u.tv("☺", 38, u.accent, true));
         col.addView(u.tv(cancellable ? "Ganti username" : "Siapa namamu?", 22, u.text, true), u.lpm(-2, -2, 0, 4, 0, 4));
-        TextView sub = u.tv("Username jadi identitasmu di QXO. Miru dan layar desktop akan memanggilmu dengan nama ini.", 12, u.muted, false);
+        TextView sub = u.tv("Username jadi identitasmu di AQXO. Miru dan layar desktop akan memanggilmu dengan nama ini.", 12, u.muted, false);
         sub.setGravity(Gravity.CENTER);
         col.addView(sub, u.lpm(u.dp(340), -2, 0, 0, 0, 14));
         final EditText et = field(c, u, get(store));

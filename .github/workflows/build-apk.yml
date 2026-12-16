@@ -32,4 +32,4 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk qxo.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest qxo.apk --target "${{ github.sha }}" --title "QXO APK" --notes "APK debug dari build otomatis. Unduh qxo.apk lalu pasang di HP."
+          gh release create latest qxo.apk --target "${{ github.sha }}" --title "AQXO APK" --notes "APK debug dari build otomatis. Unduh qxo.apk lalu pasang di HP."

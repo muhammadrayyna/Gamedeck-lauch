@@ -23,7 +23,7 @@ import android.widget.VideoView;
 import java.io.InputStream;
 import java.util.List;
 
-/** penampil gambar (zoom, geser) dan video di dalam QXO, tanpa membuka galeri */
+/** penampil gambar (zoom, geser) dan video di dalam AQXO, tanpa membuka galeri */
 final class MediaViewer extends FrameLayout {
     private static MediaViewer CUR;
 

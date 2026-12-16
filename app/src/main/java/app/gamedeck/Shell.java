@@ -1,6 +1,6 @@
 package app.gamedeck;
 
-/** Kerangka tampilan utama: desain baru (HomeV2) dan Desktop PC (DesktopV3) memakai antarmuka yang sama. */
+/** Kerangka tampilan utama: tampilan Desktop (DesktopV3). */
 interface Shell {
     void show(int page);
     void reload();

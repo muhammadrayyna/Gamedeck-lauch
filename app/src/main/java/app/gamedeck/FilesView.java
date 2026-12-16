@@ -27,7 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/** manajer berkas di dalam QXO, memakai folder yang dipilih pengguna (Storage Access Framework) */
+/** manajer berkas di dalam AQXO, memakai folder yang dipilih pengguna (Storage Access Framework) */
 final class FilesView extends FrameLayout {
     interface Host { void pickFolder(); }
 

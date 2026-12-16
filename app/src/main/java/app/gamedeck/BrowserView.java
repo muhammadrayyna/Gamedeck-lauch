@@ -12,7 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-/** browser mini di dalam QXO: WebView dengan tampilan desktop (bisa dialihkan ke seluler) */
+/** browser mini di dalam AQXO: WebView dengan tampilan desktop (bisa dialihkan ke seluler) */
 final class BrowserView extends LinearLayout {
     private static final String UA_DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
     private static final String HOME = "file:///android_asset/browser/home.html";

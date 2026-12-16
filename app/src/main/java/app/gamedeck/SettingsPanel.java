@@ -26,7 +26,7 @@ final class SettingsPanel extends FrameLayout {
     private static final String[] CATS = {"Akun dan Miru", "Tampilan", "Aplikasi dan alat", "Suara dan layar", "Tentang"};
     private static final String[] ICONS = {"\u263A", "\u25D0", "\u25A6", "\u266A", "\u24D8"};
     private static final String[] DESC = {
-            "Namamu di QXO dan pengaturan pendamping Miru.",
+            "Namamu di AQXO dan pengaturan pendamping Miru.",
             "Desain antarmuka, gaya desktop, latar, dan efek.",
             "Tambah aplikasi ke rak, serta browser dan berkas bawaan.",
             "Efek suara dan mode tata letak beranda.",
@@ -135,21 +135,6 @@ final class SettingsPanel extends FrameLayout {
 
     // ---------------------------------------------------------------- Tampilan
     private void look() {
-        sect("Desain antarmuka");
-        hint("Tiap desain punya pengaturan Studio sendiri, jadi tidak saling bercampur.");
-        String[] dn = {"", "Desain baru (v2)", "Desktop PC"};
-        String[] ds = {"", "Menu atas, korsel game besar", "Tampilan komputer: desktop, bilah tugas, jendela"};
-        for (int i = 2; i >= 1; i--) {
-            final int k = i;
-            LinearLayout r = u.choice("\u25C8", dn[i], ds[i], store.design() == i);
-            r.setOnClickListener(v -> {
-                if (store.design() == k) return;
-                store.setDesign(k);
-                dismiss();
-                host.designChanged();
-            });
-            add(r);
-        }
         if (store.design() == 2) {
             sect("Gaya desktop");
             hint("Meniru tata letak sistem operasi populer, tanpa memakai logo atau ikon aslinya.");
@@ -214,13 +199,13 @@ final class SettingsPanel extends FrameLayout {
             ver = pi.versionName;
             code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
         } catch (Exception ignored) { }
-        add(u.tv("QXO Launcher", 18, u.text, true));
+        add(u.tv("AQXO Launcher", 18, u.text, true));
         pane.addView(u.tv("Versi " + ver + "  \u00B7  build " + code, 12, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 10));
         sect("Fitur");
         hint("\u2022 Rak game dan beranda berkartu, dengan mode Jelajah, Handheld, Gamepad\n"
                 + "\u2022 Desktop PC: Windows, Mac, Ubuntu, Chromebook, dan klasik (tanpa logo aslinya)\n"
                 + "\u2022 Studio: tema, warna, latar foto atau video, banner, ikon\n"
-                + "\u2022 Browser dan Berkas bawaan, tanpa keluar dari QXO\n"
+                + "\u2022 Browser dan Berkas bawaan, tanpa keluar dari AQXO\n"
                 + "\u2022 Miru: pendamping yang muncul sendiri dan bisa mengatur app lewat chat");
         sect("Privasi");
         hint("Daftar game, username, sampul, dan pengaturan hanya disimpan di perangkat. Tidak ada akun dan tidak ada data yang dikirim. Hanya Browser yang memakai internet, atas perintahmu.");

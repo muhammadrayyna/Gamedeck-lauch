@@ -111,7 +111,7 @@ final class Bot {
             + "• buka <nama game>, acak game, game terakhir\n"
             + "• buka pustaka / statistik / fokus / studio / album / pengaturan\n"
             + "• ganti tema, tema <nama>, ganti warna\n"
-            + "• desktop, gaya windows / mac / ubuntu / chromebook / klasik, desain baru\n"
+            + "• desktop, gaya windows / mac / ubuntu / chromebook / klasik\n"
             + "• mode handheld / gamepad / jelajah\n"
             + "• latar polos / warna / aurora, redupkan latar\n"
             + "• efek suara, partikel, efek kaca, gerak latar (nyala / mati)\n"
@@ -145,7 +145,7 @@ final class Bot {
                 if (n < 1 || n > 720) return "Pengingat bisa diatur 1 menit sampai 12 jam.";
                 String t = rm.group(3).trim();
                 host.remind(n, t);
-                return "Oke" + cu() + ". Aku ingatkan " + n + " menit lagi" + (t.isEmpty() ? "" : ": " + t) + ". (Berlaku selama QXO masih berjalan.)";
+                return "Oke" + cu() + ". Aku ingatkan " + n + " menit lagi" + (t.isEmpty() ? "" : ": " + t) + ". (Berlaku selama AQXO masih berjalan.)";
             }
             return "Ketik misalnya: ingatkan 10 menit istirahat.";
         }
@@ -159,9 +159,9 @@ final class Bot {
                 ver = pi.versionName;
                 code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
             } catch (Exception ignored) { }
-            return "QXO Launcher versi " + ver + " (build " + code + "). Peluncur game pribadi dengan rak game, Desktop PC, Studio, Browser dan Berkas bawaan, serta aku, Miru. Semua data tersimpan di perangkat ini; hanya Browser yang memakai internet.";
+            return "AQXO Launcher versi " + ver + " (build " + code + "). Peluncur game pribadi dengan rak game, Desktop PC, Studio, Browser dan Berkas bawaan, serta aku, Miru. Semua data tersimpan di perangkat ini; hanya Browser yang memakai internet.";
         }
-        if (has(q, "kamu siapa", "siapa kamu", "siapa namamu")) return "Aku " + nm + ", pendamping di QXO. Aku bisa mengatur app, membuka game, mengingatkanmu, dan menemanimu ngobrol.";
+        if (has(q, "kamu siapa", "siapa kamu", "siapa namamu")) return "Aku " + nm + ", pendamping di AQXO. Aku bisa mengatur app, membuka game, mengingatkanmu, dan menemanimu ngobrol.";
         if (has(q, "apa kabar", "kabarmu")) return "Baik" + cu() + "! Terima kasih sudah bertanya. Kamu sendiri bagaimana?";
         if (has(q, "lagi apa")) return "Lagi menunggumu" + cu() + ". Mau main apa?";
         if (has(q, "bosan", "gabut")) {
@@ -247,11 +247,6 @@ final class Bot {
             later(host::rebuild);
             return "Masuk ke mode Desktop PC.";
         }
-        if (has(q, "desain baru", "tampilan v2", "tampilan baru", "beranda baru", "mode v2")) {
-            store.setDesign(1);
-            later(host::rebuild);
-            return "Pakai desain baru (v2).";
-        }
         if (has(q, "handheld")) return screen(1, "Handheld");
         if (has(q, "gamepad")) return screen(2, "Gamepad");
         if (has(q, "jelajah")) return screen(0, "Jelajah");
@@ -318,7 +313,7 @@ final class Bot {
         }
         if (has(q, "browser", "chrome", "internet", "peramban")) {
             later(() -> closer.run(() -> host.tool(8)));
-            return "Membuka browser QXO (tampilan desktop).";
+            return "Membuka browser AQXO (tampilan desktop).";
         }
         if (has(q, "berkas", "file manager", "manajer file", "manajer berkas")) {
             later(() -> closer.run(() -> host.tool(9)));

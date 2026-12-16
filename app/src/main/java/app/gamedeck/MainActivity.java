@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
             {0xFF2EE6A6, 0xFF2DC8FF, 0xFF030908, 0xFF0D1614, 0xFFEFFAF6, 0xFF7F9A92},
             {0xFFFFB020, 0xFFFF5A3D, 0xFF080602, 0xFF17120A, 0xFFFFF6E6, 0xFFA39274}
     };
-    private static final String[] THEME_NAMES = {"QXO Merah", "QXO Biru", "Mono", "Violet", "Mint", "Amber"};
+    private static final String[] THEME_NAMES = {"AQXO Merah", "AQXO Biru", "Mono", "Violet", "Mint", "Amber"};
     private static final String[] FX_NAMES = {"Mati", "Gelombang", "Piksel", "Hujan", "Blok", "Glitch", "Grid"};
 
     private Store store;
@@ -967,7 +967,7 @@ public class MainActivity extends Activity {
         v2 = null;
         if (store.design() != 0) {
             root.setVisibility(View.GONE);
-            final HomeV2.Host hostImpl = new HomeV2.Host() {
+            final DeskHost.Host hostImpl = new DeskHost.Host() {
                 public List<GameInfo> games() { return data.games; }
                 public List<GameInfo> others() { return data.others; }
                 public Drawable cover(GameInfo g) { return MainActivity.this.cover(g); }
@@ -1032,7 +1032,7 @@ public class MainActivity extends Activity {
                     rebuildTheme();
                 }
             };
-            v2 = store.design() == 2 ? new DesktopV3(this, newUi(), store, hostImpl) : new HomeV2(this, newUi(), store, hostImpl);
+            v2 = store.design() == 2 ? new DesktopV3(this, newUi(), store, hostImpl) : new DesktopV3(this, newUi(), store, hostImpl);
             outer.addView((View) v2, new FrameLayout.LayoutParams(MP, MP));
         }
         applyLed();
@@ -1972,7 +1972,7 @@ public class MainActivity extends Activity {
             hint.setBackground(hg);
         }
         hint.setPadding(dp(boxed ? 10 : 4), dp(boxed ? 6 : 0), dp(boxed ? 10 : 6), dp(boxed ? 6 : 0));
-        TextView logo = tv("QXO", 18, bc(), true);
+        TextView logo = tv("AQXO", 18, bc(), true);
         logo.setTypeface(fLabel());
         logo.setLetterSpacing(0.2f);
         logo.setShadowLayer(10f, 0f, 0f, bc());
@@ -2822,9 +2822,8 @@ public class MainActivity extends Activity {
 
     private int introRaw(boolean open) {
         int v = store.introOpen();
-        if (v == 0) return open ? R.raw.intro_open_1 : R.raw.intro_start_1;
-        if (v == 1) return open ? R.raw.intro_open_2 : R.raw.intro_start_2;
-        return 0;
+        if (v == 2) return 0; // dimatikan
+        return open ? R.raw.intro_open_1 : R.raw.intro_start_1;
     }
 
     /** memutar video intro layar penuh; done dipanggil sekali saat selesai, gagal, atau layar diketuk */
@@ -2855,7 +2854,7 @@ public class MainActivity extends Activity {
         root.setAlpha(0f);
         final FrameLayout[] holder = new FrameLayout[1];
         final FrameLayout o = outer;
-        holder[0] = playIntroVideo(raw, 6500, () -> {
+        holder[0] = playIntroVideo(raw, 7500, () -> {
             DesktopV3.bootReady();
             final FrameLayout sp = holder[0];
             if (sp != null) sp.animate().alpha(0f).setDuration(380).withEndAction(() -> o.removeView(sp)).start();
@@ -2869,7 +2868,7 @@ public class MainActivity extends Activity {
     private void previewIntro(int raw) {
         final FrameLayout[] holder = new FrameLayout[1];
         final FrameLayout o = outer;
-        holder[0] = playIntroVideo(raw, 6500, () -> {
+        holder[0] = playIntroVideo(raw, 7500, () -> {
             final FrameLayout sp = holder[0];
             if (sp != null) sp.animate().alpha(0f).setDuration(250).withEndAction(() -> o.removeView(sp)).start();
         });
@@ -3261,7 +3260,7 @@ public class MainActivity extends Activity {
         if (!hasUsageAccess()) {
             LinearLayout c = card();
             c.addView(tv("Butuh izin akses penggunaan", 16, text, true));
-            TextView d = tv("Android menyimpan lama pemakaian tiap aplikasi. Beri izin supaya QXO bisa menghitung lama kamu bermain. Datanya hanya dibaca di HP ini.", 13, muted, false);
+            TextView d = tv("Android menyimpan lama pemakaian tiap aplikasi. Beri izin supaya AQXO bisa menghitung lama kamu bermain. Datanya hanya dibaca di HP ini.", 13, muted, false);
             d.setPadding(0, dp(6), 0, dp(14));
             c.addView(d);
             TextView b = pill("Beri izin", true);
@@ -3403,7 +3402,7 @@ public class MainActivity extends Activity {
         col.setPadding(dp(16), dp(14), dp(16), dp(24));
         sv.addView(col);
         col.addView(heading("Mode Fokus"));
-        TextView d = tv("Saat aktif, QXO menyalakan mode Jangan Ganggu ketika kamu membuka game dari sini, lalu mengembalikannya begitu kamu kembali ke QXO. Notifikasi tidak muncul di tengah permainan.", 13, muted, false);
+        TextView d = tv("Saat aktif, AQXO menyalakan mode Jangan Ganggu ketika kamu membuka game dari sini, lalu mengembalikannya begitu kamu kembali ke AQXO. Notifikasi tidak muncul di tengah permainan.", 13, muted, false);
         d.setPadding(0, dp(8), 0, 0);
         col.addView(d);
 
@@ -3462,7 +3461,7 @@ public class MainActivity extends Activity {
     private void askPolicy() {
         new AlertDialog.Builder(this, R.style.GameDialog)
                 .setTitle("Izin Jangan Ganggu dibutuhkan")
-                .setMessage("Android meminta kamu memberi izin ini secara manual. Cari QXO di daftar lalu aktifkan.")
+                .setMessage("Android meminta kamu memberi izin ini secara manual. Cari AQXO di daftar lalu aktifkan.")
                 .setPositiveButton("Buka pengaturan", (d, w) ->
                         startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)))
                 .setNegativeButton("Nanti", null)
@@ -3677,7 +3676,7 @@ public class MainActivity extends Activity {
             store.setTextScale(i);
             rebuildTheme();
         }));
-        TextView sample = tv("QXO  ·  Contoh teks 123", 14, text, true);
+        TextView sample = tv("AQXO  ·  Contoh teks 123", 14, text, true);
         sample.setPadding(0, dp(10), 0, 0);
         sample.setTypeface(fLabel());
         s3.addView(sample);
@@ -3714,7 +3713,7 @@ public class MainActivity extends Activity {
             refreshCustom();
         }));
         sb.addView(swatchRow("Warna bar (logo, garis, tombol)", store.barColor(), c -> store.setBarColor(c)));
-        sb.addView(label("Logo QXO"), lpm(WC, WC, 0, 14, 0, 8));
+        sb.addView(label("Logo AQXO"), lpm(WC, WC, 0, 14, 0, 8));
         sb.addView(segmented(new String[]{"Tampil", "Sembunyi"}, store.barLogo() ? 0 : 1, i -> {
             store.setBarLogo(i == 0);
             refreshCustom();
@@ -3726,8 +3725,8 @@ public class MainActivity extends Activity {
         // ---- 5. intro dan suara
         LinearLayout s5 = vbox();
         s5.addView(label("Intro pembuka"), lpm(WC, WC, 0, 2, 0, 8));
-        s5.addView(pillRow(new String[]{"Intro 1 (merah)", "Intro 2 (biru)", "Mati"}, store.introOpen(), i -> {
-            store.setIntroOpen(i);
+        s5.addView(pillRow(new String[]{"Hidup", "Mati"}, store.introOpen() == 2 ? 1 : 0, i -> {
+            store.setIntroOpen(i == 0 ? 0 : 2);
             refreshCustom();
             int r = introRaw(true);
             if (r != 0) previewIntro(r);
@@ -3739,8 +3738,7 @@ public class MainActivity extends Activity {
             if (i == 0) sfx.play("ok");
             showTab(3);
         }));
-        String[] introNames = {"Intro 1 (merah)", "Intro 2 (biru)", "Tanpa intro"};
-        custSection(col, contents, chevs, "▶", "Intro dan suara", introNames[Math.max(0, Math.min(2, store.introOpen()))]
+        custSection(col, contents, chevs, "▶", "Intro dan suara", (store.introOpen() == 2 ? "tanpa intro" : "intro hidup")
                 + "  ·  " + (store.sound() ? "suara hidup" : "suara mati"), s5);
 
         // ---- 6. LED
@@ -3750,7 +3748,7 @@ public class MainActivity extends Activity {
 
         // ---- 7. layar utama
         LinearLayout s7 = vbox();
-        TextView hd = tv("Pilih QXO sebagai aplikasi layar utama supaya langsung terbuka saat menekan tombol Home.", 12, muted, false);
+        TextView hd = tv("Pilih AQXO sebagai aplikasi layar utama supaya langsung terbuka saat menekan tombol Home.", 12, muted, false);
         hd.setPadding(0, dp(2), 0, dp(12));
         s7.addView(hd);
         TextView hb = pill("Buka pengaturan", true);
@@ -3762,7 +3760,7 @@ public class MainActivity extends Activity {
             }
         });
         s7.addView(hb, lp(WC, WC));
-        custSection(col, contents, chevs, "⌂", "Layar utama", "Jadikan QXO launcher", s7);
+        custSection(col, contents, chevs, "⌂", "Layar utama", "Jadikan AQXO launcher", s7);
         return sv;
     }
 
