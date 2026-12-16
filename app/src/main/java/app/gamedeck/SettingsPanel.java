@@ -136,6 +136,11 @@ final class SettingsPanel extends FrameLayout {
     // ---------------------------------------------------------------- Tampilan
     private void look() {
         if (store.design() == 2) {
+            sect("Widget jam");
+            hint("Kotak jam, tanggal, sapaan, dan baterai di sudut desktop.");
+            add(u.toggle("Tampilkan widget", "Ketuk widget untuk membuka menu cepat", store.getb("deskWidget", true), b -> { store.putb("deskWidget", b); host.rebuild(); }));
+            add(u.chips(new String[]{"Kiri", "Kanan"}, store.geti("deskWidgetPos", store.geti("osStyle", 0) == 1 ? 1 : 0) == 1 ? 0 : 1, i -> { store.puti("deskWidgetPos", i == 0 ? 1 : 0); host.rebuild(); }));
+            add(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskWidgetSize", 1), i -> { store.puti("deskWidgetSize", i); host.rebuild(); }));
             sect("Gaya desktop");
             hint("Meniru tata letak sistem operasi populer, tanpa memakai logo atau ikon aslinya.");
             String[] sd = {"Bilah tugas, menu Start, ikon di tengah", "Menu atas, dock yang membesar, Launchpad", "Panel atas, dock kiri, Aktivitas", "Rak bawah, peluncur gelembung", "Bilah abu-abu bertepi timbul, gaya lawas"};

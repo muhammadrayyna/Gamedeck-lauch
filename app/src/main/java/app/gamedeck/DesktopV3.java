@@ -539,20 +539,25 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** widget jam, tanggal, sapaan, dan baterai di area kosong desktop */
     private void addWidget(int colCount) {
+        if (!store.getb("deskWidget", true)) return;
         float dpw = desk.getWidth() / u.dp(1);
         if (colCount * 62 + 200 > dpw) return;
+        int sz = store.geti("deskWidgetSize", 1);
+        float k = sz == 0 ? 0.75f : sz == 2 ? 1.25f : 1f;
+        boolean left = store.geti("deskWidgetPos", style == MAC ? 1 : 0) == 1;
         LinearLayout w = u.vbox();
+        w.setMinimumWidth(u.dp(170 * k));
         w.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(12));
         GradientDrawable g = u.rr(0x55101218, 18);
         g.setStroke(u.dp(1), 0x22FFFFFF);
         w.setBackground(g);
-        w.addView(clock("HH:mm", 36, 0xFFFFFFFF, true));
-        w.addView(clock("EEEE, d MMMM", 12, 0xFFC9CEDC, false));
-        w.addView(u.tv("Halo, " + who() + "!", 13, u.accent, true), u.lpm(-2, -2, 0, 6, 0, 0));
-        w.addView(u.tv(batteryText(), 11, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 2, 0, 0));
+        w.addView(clock("HH:mm", 34 * k, 0xFFFFFFFF, true));
+        w.addView(clock("EEEE, d MMMM", 12 * k, 0xFFC9CEDC, false));
+        w.addView(u.tv("Halo, " + who() + "!", 13 * k, u.accent, true), u.lpm(-2, -2, 0, 6, 0, 0));
+        w.addView(u.tv(batteryText(), 11 * k, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 2, 0, 0));
         w.setOnClickListener(v -> { host.tick(); host.quick(); });
         u.press(w);
-        LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | (style == MAC ? Gravity.START : Gravity.END));
+        LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
         lp.setMargins(u.dp(8), u.dp(4), u.dp(8), 0);
         w.setAlpha(0f);
         w.setTranslationY(-u.dp(10));
@@ -984,6 +989,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         tc.setFormat24Hour(fmt);
         tc.setFormat12Hour(fmt);
         tc.setTextSize(sp);
+        tc.setSingleLine(true);
         tc.setTextColor(color);
         if (bold) tc.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         return tc;
