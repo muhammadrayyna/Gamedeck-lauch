@@ -185,15 +185,6 @@ final class SettingsPanel extends FrameLayout {
             if (b) sfx.play("ok");
             host.changed();
         }));
-        sect("Mode layar beranda");
-        hint("Jelajah: korsel dan kartu info. Handheld: judul besar dan tombol Mulai. Gamepad: navigasi ala kontroler.");
-        String[] mn = {"Jelajah", "Handheld", "Gamepad"};
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            LinearLayout r = u.choice("\u25AD", mn[i], i == 0 ? "Beranda berkartu" : i == 1 ? "Judul besar dan tombol Mulai" : "Navigasi ala kontroler", store.screenMode() == i);
-            r.setOnClickListener(v -> { store.setScreenMode(k); host.changed(); render(); });
-            add(r);
-        }
     }
 
     // ---------------------------------------------------------------- Tentang

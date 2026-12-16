@@ -112,7 +112,6 @@ final class Bot {
             + "• buka pustaka / statistik / fokus / studio / album / pengaturan\n"
             + "• ganti tema, tema <nama>, ganti warna\n"
             + "• desktop, gaya windows / mac / ubuntu / chromebook / klasik\n"
-            + "• mode handheld / gamepad / jelajah\n"
             + "• latar polos / warna / aurora, redupkan latar\n"
             + "• efek suara, partikel, efek kaca, gerak latar (nyala / mati)\n"
             + "• karakter nyala / mati / kiri / kanan / besar / kecil\n"
@@ -247,9 +246,6 @@ final class Bot {
             later(host::rebuild);
             return "Masuk ke mode Desktop PC.";
         }
-        if (has(q, "handheld")) return screen(1, "Handheld");
-        if (has(q, "gamepad")) return screen(2, "Gamepad");
-        if (has(q, "jelajah")) return screen(0, "Jelajah");
 
         // ---- warna dan tema
         String[] tn = host.themeNames();
@@ -361,11 +357,5 @@ final class Bot {
     private String toggleKey(String key, boolean def, boolean on, String name) {
         store.putb(key, on);
         return applied(name + " " + onoff(on) + ".");
-    }
-
-    private String screen(int mode, String name) {
-        store.setScreenMode(mode);
-        later(host::rebuild);
-        return "Mode layar " + name + ".";
     }
 }

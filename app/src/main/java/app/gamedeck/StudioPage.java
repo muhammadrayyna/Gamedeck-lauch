@@ -195,8 +195,6 @@ final class StudioPage extends LinearLayout {
 
     // ---------------------------------------------------------------- desain
     private void design(LinearLayout col) {
-        col.addView(u.sec("Mode layar beranda"));
-        col.addView(u.chips(new String[]{"Jelajah", "Handheld", "Gamepad"}, store.screenMode(), i -> store.setScreenMode(i)));
         col.addView(u.sec("Bentuk kartu game"));
         col.addView(u.chips(new String[]{"Poster", "Kotak", "Lebar"}, store.geti("cardStyle", 0), i -> store.puti("cardStyle", i)));
         col.addView(u.slider("Ukuran kartu", 70, 120, store.geti("cardSize", 100), "%", v -> store.puti("cardSize", v)),

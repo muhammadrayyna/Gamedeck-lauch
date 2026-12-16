@@ -18,7 +18,7 @@ import android.widget.TextView;
 final class SetupWizard extends FrameLayout {
     interface Done { void finished(); }
 
-    private static final int STEPS = 8;
+    private static final int STEPS = 7;
     private android.widget.EditText nameEt;
     private final Ui u;
     private final Store store;
@@ -183,12 +183,6 @@ final class SetupWizard extends FrameLayout {
                 head("\u2665", "Kenalan dengan Miru", "Miru adalah pendampingmu. Dia muncul sendiri dari samping atau bawah layar saat HP panas, baterai tipis, atau ada pengingat. Ketik apa saja di chat Miru untuk mengatur app.");
                 body.addView(u.toggle("Miru muncul sebagai bubble", "Bisa dimatikan kapan saja", store.getb("popOn", true), b -> store.putb("popOn", b)), u.lpm(-1, -2, 0, 4, 0, 0));
                 break;
-            case 6:
-                head("▭", "Mode layar", "Pilih tata letak utama. Bisa diganti lagi lewat menu.");
-                String[] mn = {"Jelajah", "Handheld", "Gamepad"};
-                String[] ms = {"Beranda berkartu: game terakhir, statistik, pintasan", "Judul besar dan tombol Mulai, seperti konsol genggam", "Navigasi bergaya kontroler, fokus ke tombol"};
-                for (int i = 0; i < 3; i++) body.addView(modeRow(i, mn[i], ms[i]));
-                break;
             default:
                 head("✓", "Siap, " + NameGate.get(store) + "!", "Pengaturanmu tersimpan. Semua tampilan bisa diubah di menu Studio.");
                 break;
@@ -206,13 +200,6 @@ final class SetupWizard extends FrameLayout {
     private View charRow(final int i, String t) {
         LinearLayout r = u.choice("\u263A", t, null, store.geti("charKind", 0) == i);
         r.setOnClickListener(v -> { store.puti("charKind", i); store.puts("charName", new String[]{"Nova", "Kiko", "Bolt", "Pudding"}[i]); render(); });
-        r.setLayoutParams(u.lpm(-1, -2, 0, 0, 0, 10));
-        return r;
-    }
-
-    private View modeRow(final int i, String t, String s) {
-        LinearLayout r = u.choice("▭", t, s, store.screenMode() == i);
-        r.setOnClickListener(v -> { store.setScreenMode(i); render(); });
         r.setLayoutParams(u.lpm(-1, -2, 0, 0, 0, 10));
         return r;
     }

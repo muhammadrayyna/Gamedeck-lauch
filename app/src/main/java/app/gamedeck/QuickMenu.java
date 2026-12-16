@@ -32,15 +32,6 @@ final class QuickMenu extends FrameLayout {
             if (b) sfx.play("ok");
             host.changed();
         }), u.lpm(-1, -2, 0, 0, 0, 8));
-        String[] mn = {"Jelajah", "Handheld", "Gamepad"};
-        final TextView mode = u.button("Mode layar: " + mn[store.screenMode()] + "  ›", false);
-        mode.setOnClickListener(v -> {
-            int n = (store.screenMode() + 1) % 3;
-            store.setScreenMode(n);
-            mode.setText("Mode layar: " + mn[n] + "  ›");
-            host.changed();
-        });
-        card.addView(mode, u.lpm(-1, -2, 0, 0, 0, 8));
         LinearLayout r1 = u.hbox();
         TextView miru = u.button("Chat Miru", false);
         miru.setOnClickListener(v -> { dismiss(); host.openMiru(); });

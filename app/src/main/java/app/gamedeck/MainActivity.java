@@ -112,7 +112,6 @@ public class MainActivity extends Activity {
     private FrameLayout outer, launchLayer;
     private Shell v2;
     private BackdropView backdrop;
-    private NeonFrame frameView;
     private WebView fxWeb;
     private boolean fxReady;
     private final StringBuilder fxPending = new StringBuilder();
@@ -941,7 +940,6 @@ public class MainActivity extends Activity {
         outer = new FrameLayout(this);
         popup = null;
         backdrop = null;
-        frameView = null;
         if (store.ui() != 0) {
             backdrop = new BackdropView(this);
             backdrop.setAlpha(0f);
@@ -1056,10 +1054,6 @@ public class MainActivity extends Activity {
             insB = b;
             root.setPadding(l, t, r, b);
             if (v2 != null) v2.setInsets(l, t, r, b);
-            if (frameView != null) {
-                int[] li = ledInsets();
-                frameView.setInsets(li[0], li[1], li[2], li[3]);
-            }
             return ins;
         });
         setContentView(outer);
@@ -1068,38 +1062,8 @@ public class MainActivity extends Activity {
         showTab(tab);
     }
 
-    private NeonFrame.Cfg ledCfg() {
-        NeonFrame.Cfg c = new NeonFrame.Cfg();
-        c.mode = store.ledMode();
-        c.c1 = store.ledC1() != 0 ? store.ledC1() : accent;
-        c.c2 = store.ledC2() != 0 ? store.ledC2() : accent2();
-        c.thick = store.ledThick();
-        c.glow = store.ledGlow();
-        c.radius = store.ledRadius();
-        c.inset = store.ledInset();
-        c.arm = store.ledArm();
-        c.speed = store.ledSpeed();
-        c.sides = store.ledSides();
-        return c;
-    }
-
-    private void applyLed() {
-        if (outer == null) return;
-        if (store.ledMode() == 6) {
-            if (frameView != null) {
-                outer.removeView(frameView);
-                frameView = null;
-            }
-            return;
-        }
-        if (frameView == null) {
-            frameView = new NeonFrame(this);
-            outer.addView(frameView, new FrameLayout.LayoutParams(MP, MP));
-        }
-        int[] li = ledInsets();
-        frameView.setInsets(li[0], li[1], li[2], li[3]);
-        frameView.setConfig(ledCfg());
-    }
+    /** LED tepi layar sudah dihapus; dibiarkan kosong supaya pemanggilan lama tetap aman */
+    private void applyLed() { }
 
     private void refreshCustom() {
         int sy = 0;
@@ -1208,87 +1172,6 @@ public class MainActivity extends Activity {
         float[] hsv = new float[3];
         Color.colorToHSV(c, hsv);
         return hsv[0];
-    }
-
-    private View ledSection() {
-        LinearLayout box = vbox();
-        box.addView(label("LED / RGB tepi layar"), lpm(WC, WC, 0, 22, 0, 8));
-        String[] modes = {"Sudut", "Penuh", "Garis", "Pelangi", "Napas", "Kejar", "Mati"};
-        box.addView(pillRow(modes, store.ledMode(), i -> {
-            store.setLedMode(i);
-            applyLed();
-            refreshCustom();
-        }));
-        int m = store.ledMode();
-        if (m == 6) return box;
-        if (m != 3) {
-            box.addView(swatchRow("Warna 1", store.ledC1(), c -> store.setLedC1(c)));
-            box.addView(seek("Rona warna 1 (geser untuk warna bebas)", 0, 359, (int) hueOf(store.ledC1()), h -> {
-                store.setLedC1(Color.HSVToColor(new float[]{h, 0.85f, 1f}));
-                applyLed();
-            }, "\u00B0"));
-            box.addView(swatchRow("Warna 2", store.ledC2(), c -> store.setLedC2(c)));
-            box.addView(seek("Rona warna 2 (geser untuk warna bebas)", 0, 359, (int) hueOf(store.ledC2() != 0 ? store.ledC2() : accent2()), h -> {
-                store.setLedC2(Color.HSVToColor(new float[]{h, 0.85f, 1f}));
-                applyLed();
-            }, "\u00B0"));
-        }
-        box.addView(seek("Ketebalan", 1, 12, store.ledThick(), v -> {
-            store.setLedThick(v);
-            applyLed();
-        }, " dp"));
-        box.addView(seek("Cahaya (glow)", 0, 100, store.ledGlow(), v -> {
-            store.setLedGlow(v);
-            applyLed();
-        }, "%"));
-        if (m != 2) {
-            box.addView(seek("Lengkung sudut", 0, 60, store.ledRadius(), v -> {
-                store.setLedRadius(v);
-                applyLed();
-            }, " dp"));
-        }
-        box.addView(seek("Jarak dari tepi", 0, 30, store.ledInset(), v -> {
-            store.setLedInset(v);
-            applyLed();
-        }, " dp"));
-        if (m == 0) {
-            box.addView(seek("Panjang lengan sudut", 10, 45, store.ledArm(), v -> {
-                store.setLedArm(v);
-                applyLed();
-            }, "%"));
-        }
-        if (m == 3 || m == 4 || m == 5) {
-            box.addView(label("Kecepatan"), lpm(WC, WC, 0, 14, 0, 6));
-            box.addView(segmented(new String[]{"Lambat", "Sedang", "Cepat"}, store.ledSpeed(), i -> {
-                store.setLedSpeed(i);
-                applyLed();
-                refreshCustom();
-            }));
-        }
-        TextView safe = pill(store.ledSafe() ? "Hindari area kamera: ya" : "Hindari area kamera: tidak", store.ledSafe());
-        safe.setOnClickListener(v -> {
-            store.setLedSafe(!store.ledSafe());
-            applyLed();
-            refreshCustom();
-        });
-        box.addView(safe, lpm(WC, WC, 0, 14, 0, 0));
-        box.addView(label("Sisi yang menyala"), lpm(WC, WC, 0, 14, 0, 6));
-        LinearLayout sides = hbox();
-        String[] sn = {"Atas", "Bawah", "Kiri", "Kanan"};
-        for (int i = 0; i < 4; i++) {
-            final int bit = 1 << i;
-            TextView p = pill(sn[i], (store.ledSides() & bit) != 0);
-            p.setOnClickListener(v -> {
-                int cur = store.ledSides() ^ bit;
-                if (cur == 0) cur = bit;
-                store.setLedSides(cur);
-                applyLed();
-                refreshCustom();
-            });
-            sides.addView(p, lpm(WC, WC, 0, 0, 8, 0));
-        }
-        box.addView(sides);
-        return box;
     }
 
     private View fontPicker() {
@@ -2092,7 +1975,6 @@ public class MainActivity extends Activity {
         col.addView(accRow(
                 accTile("\u2699", "Preferensi", 0xFF2ED573, v -> showTab(3)),
                 accTile("\u25A6", "Tampilan", 0xFFEF5350, v -> uiDialog()),
-                accTile("\u25CD", "LED Tepi Layar", 0xFF7C4DFF, v -> showTab(3)),
                 accTile("\u25A4", "Wallpaper", 0xFFFF9800, v -> {
                     Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -3740,11 +3622,6 @@ public class MainActivity extends Activity {
         }));
         custSection(col, contents, chevs, "▶", "Intro dan suara", (store.introOpen() == 2 ? "tanpa intro" : "intro hidup")
                 + "  ·  " + (store.sound() ? "suara hidup" : "suara mati"), s5);
-
-        // ---- 6. LED
-        LinearLayout s6 = vbox();
-        s6.addView(ledSection());
-        custSection(col, contents, chevs, "◌", "LED tepi layar", "Warna dan gaya garis tepi", s6);
 
         // ---- 7. layar utama
         LinearLayout s7 = vbox();
