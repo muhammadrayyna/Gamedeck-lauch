@@ -53,6 +53,8 @@ final class BrowserView extends LinearLayout {
         bar.addView(url, u.lp(0, u.dp(30), 1f));
         bar.addView(chip(u, "\u2212", () -> zoom(1.2f)), u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
         bar.addView(chip(u, "+", () -> zoom(1 / 1.2f)), u.lpm(u.dp(28), u.dp(28), 4, 0, 0, 0));
+        TextView ext = chip(u, "\u2197", () -> { if (wv != null && wv.getUrl() != null && !wv.getUrl().startsWith("file:")) openExternal(wv.getUrl()); });
+        bar.addView(ext, u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
         modeBtn = chip(u, "Desktop", () -> setDesktop(!desktop));
         modeBtn.setPadding(u.dp(10), 0, u.dp(10), 0);
         bar.addView(modeBtn, u.lpm(-2, u.dp(28), 6, 0, 0, 0));
@@ -75,6 +77,15 @@ final class BrowserView extends LinearLayout {
             s.setUseWideViewPort(true);
             mobileUa = s.getUserAgentString();
             wv.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest rq) {
+                    String h = rq.getUrl().getHost();
+                    if (h != null && (h.equals("accounts.google.com") || h.endsWith(".accounts.google.com"))) {
+                        openExternal(rq.getUrl().toString());
+                        android.widget.Toast.makeText(getContext(), "Google memblokir login di browser tersemat, jadi dibuka di Chrome.", android.widget.Toast.LENGTH_LONG).show();
+                        return true;
+                    }
+                    return false;
+                }
                 @Override public void onPageCommitVisible(WebView v, String u2) { fitWidth(); }
                 @Override public void onPageFinished(WebView v, String u2) {
                     fitWidth();
@@ -126,6 +137,12 @@ final class BrowserView extends LinearLayout {
         } catch (Exception e) {
             addView(u.tv("WebView tidak tersedia di perangkat ini.", 13, u.muted, false));
         }
+    }
+
+    private void openExternal(String url) {
+        try {
+            getContext().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (Exception ignored) { }
     }
 
     private TextView chip(Ui u, String t, Runnable r) {
