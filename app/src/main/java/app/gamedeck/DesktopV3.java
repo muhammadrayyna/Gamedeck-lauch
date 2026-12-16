@@ -804,6 +804,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     // ---------------------------------------------------------------- layar boot
 
+    private static boolean BOOTING;
+    private static long bootStart;
+
+    /** true selama layar pemuatan desktop tampil (dipakai agar Miru tidak muncul di tengah loading) */
+    static boolean isBooting() {
+        return BOOTING && System.currentTimeMillis() - bootStart < 25000;
+    }
+
     /** dipanggil Activity saat video intro selesai (atau tidak ada), agar boot mulai sesudahnya */
     static void bootReady() {
         READY = true;
@@ -839,6 +847,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void boot() {
+        BOOTING = true;
+        bootStart = System.currentTimeMillis();
         closeOverlay();
         if (bootLayer != null && bootLayer.getParent() != null) removeView(bootLayer);
         hideChrome();
@@ -955,6 +965,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 pulse.cancel();
                 bl.animate().alpha(0f).setDuration(520).withEndAction(() -> removeView(bl)).start();
                 revealChrome();
+                h.postDelayed(() -> BOOTING = false, 900);
             }, 3900);
         };
         if (READY) go.run();

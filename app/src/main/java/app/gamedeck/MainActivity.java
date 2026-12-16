@@ -322,7 +322,7 @@ public class MainActivity extends Activity {
     };
 
     private boolean popupAllowed() {
-        if (outer == null || popup != null || launching || !store.setupDone()) return false;
+        if (outer == null || popup != null || launching || !store.setupDone() || DesktopV3.isBooting() || launchLayer != null) return false;
         for (int i = 0; i < outer.getChildCount(); i++) {
             View c = outer.getChildAt(i);
             if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay || c instanceof NameGate) return false;
