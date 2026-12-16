@@ -545,16 +545,47 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int sz = store.geti("deskWidgetSize", 1);
         float k = sz == 0 ? 0.75f : sz == 2 ? 1.25f : 1f;
         boolean left = store.geti("deskWidgetPos", style == MAC ? 1 : 0) == 1;
+        int model = store.geti("deskWidgetModel", 0);
+        boolean boxed = model <= 2 || model == 5;
         LinearLayout w = u.vbox();
-        w.setMinimumWidth(u.dp(170 * k));
-        w.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(12));
-        GradientDrawable g = u.rr(0x55101218, 18);
-        g.setStroke(u.dp(1), 0x22FFFFFF);
-        w.setBackground(g);
-        w.addView(clock("HH:mm", 34 * k, 0xFFFFFFFF, true));
-        w.addView(clock("EEEE, d MMMM", 12 * k, 0xFFC9CEDC, false));
-        w.addView(u.tv("Halo, " + who() + "!", 13 * k, u.accent, true), u.lpm(-2, -2, 0, 6, 0, 0));
-        w.addView(u.tv(batteryText(), 11 * k, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 2, 0, 0));
+        if (model == 0 || model == 5) w.setMinimumWidth(u.dp(170 * k));
+        if (boxed) {
+            w.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(12));
+            GradientDrawable g = u.rr(0x55101218, 18);
+            g.setStroke(u.dp(1), 0x22FFFFFF);
+            w.setBackground(g);
+        } else {
+            w.setPadding(u.dp(8), u.dp(4), u.dp(8), u.dp(4));
+        }
+        float den = getResources().getDisplayMetrics().density;
+        if (model == 0) {
+            w.addView(clock("HH:mm", 34 * k, 0xFFFFFFFF, true));
+            w.addView(clock("EEEE, d MMMM", 12 * k, 0xFFC9CEDC, false));
+            w.addView(u.tv("Halo, " + who() + "!", 13 * k, u.accent, true), u.lpm(-2, -2, 0, 6, 0, 0));
+            w.addView(u.tv(batteryText(), 11 * k, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 2, 0, 0));
+        } else if (model == 1 || model == 2) {
+            ClockView cv = new ClockView(getContext());
+            cv.setup(model, u.accent, 0xFFFFFFFF, 0xFFC9CEDC, k, android.graphics.Typeface.DEFAULT_BOLD, den, false);
+            if (model == 2) w.setGravity(Gravity.CENTER_HORIZONTAL);
+            w.addView(cv);
+            w.addView(u.tv("Halo, " + who() + "!", 13 * k, u.accent, true), u.lpm(-2, -2, 0, 6, 0, 0));
+            w.addView(u.tv(batteryText(), 11 * k, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 2, 0, 0));
+        } else if (model == 3) {
+            ClockView cv = new ClockView(getContext());
+            cv.setup(3, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFC9CEDC, k, android.graphics.Typeface.DEFAULT_BOLD, den, false);
+            w.addView(cv);
+            TextClock dt = clock("EEEE, d MMMM", 12 * k, 0xFFFFFFFF, false);
+            dt.setShadowLayer(u.dp(2), 0, u.dp(1), 0xCC000000);
+            w.addView(dt);
+        } else if (model == 4) {
+            ClockView cv = new ClockView(getContext());
+            cv.setup(4, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFC9CEDC, k, android.graphics.Typeface.DEFAULT_BOLD, den, false);
+            w.addView(cv);
+        } else {
+            w.addView(u.tv("Halo, " + who() + "!", 18 * k, 0xFFFFFFFF, true));
+            w.addView(clock("EEEE, d MMMM", 12 * k, 0xFFC9CEDC, false), u.lpm(-2, -2, 0, 4, 0, 0));
+            w.addView(u.tv("Baterai " + batteryText(), 12 * k, u.accent, true), u.lpm(-2, -2, 0, 8, 0, 0));
+        }
         w.setOnClickListener(v -> { host.tick(); host.quick(); });
         u.press(w);
         LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
@@ -1478,15 +1509,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         shelf.setBackground(u.rr(0xE61F222B, 26));
         shelf.setElevation(u.dp(8));
         addChrome(shelf, gp(-2, u.dp(38), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-        statusPill = u.hbox();
-        statusPill.setGravity(Gravity.CENTER_VERTICAL);
-        statusPill.setPadding(u.dp(14), 0, u.dp(14), 0);
-        statusPill.setBackground(u.rr(0xE61F222B, 22));
-        statusPill.setElevation(u.dp(8));
-        statusPill.setOnClickListener(v -> { host.tick(); host.quick(); });
-        statusPill.addView(u.tv(batteryText(), 12, u.text, true), u.lpm(-2, -2, 0, 0, 10, 0));
-        statusPill.addView(clock("HH:mm", 13, u.text, true));
-        addChrome(statusPill, gp(-2, u.dp(30), Gravity.BOTTOM | Gravity.END));
     }
 
     private void chrContent() {

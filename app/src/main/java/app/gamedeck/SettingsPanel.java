@@ -139,6 +139,7 @@ final class SettingsPanel extends FrameLayout {
             sect("Widget jam");
             hint("Kotak jam, tanggal, sapaan, dan baterai di sudut desktop.");
             add(u.toggle("Tampilkan widget", "Ketuk widget untuk membuka menu cepat", store.getb("deskWidget", true), b -> { store.putb("deskWidget", b); host.rebuild(); }));
+            add(u.chips(new String[]{"Kartu", "Digital + tanggal", "Analog", "Besar", "Minimal", "Sapaan"}, store.geti("deskWidgetModel", 0), i -> { store.puti("deskWidgetModel", i); host.rebuild(); }));
             add(u.chips(new String[]{"Kiri", "Kanan"}, store.geti("deskWidgetPos", store.geti("osStyle", 0) == 1 ? 1 : 0) == 1 ? 0 : 1, i -> { store.puti("deskWidgetPos", i == 0 ? 1 : 0); host.rebuild(); }));
             add(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskWidgetSize", 1), i -> { store.puti("deskWidgetSize", i); host.rebuild(); }));
             sect("Gaya desktop");
