@@ -20,6 +20,7 @@ final class DeskHost {
         View page(int oldTab);   // 1 statistik, 2 fokus
         View advanced();         // pengaturan lama (tema, LED, font, jam, intro)
         void settings();
+        default void console() { }
         void quick();
         Set<String> favs();
         void toggleFav(String pkg);

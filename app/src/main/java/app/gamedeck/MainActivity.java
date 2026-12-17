@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
     private Sfx sfx;
     private FrameLayout outer, launchLayer;
     private Shell v2;
+    private DeskHost.Host deskHost;
     private BackdropView backdrop;
     private WebView fxWeb;
     private boolean fxReady;
@@ -273,6 +274,19 @@ public class MainActivity extends Activity {
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
     }
 
+    private void showConsole() {
+        if (deskHost == null) return;
+        for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof ConsoleMode) return;
+        outer.addView(new ConsoleMode(this, newUi(), store, deskHost), new FrameLayout.LayoutParams(MP, MP));
+    }
+
+    private ConsoleMode topConsole() {
+        int n = outer == null ? 0 : outer.getChildCount();
+        if (n == 0) return null;
+        View t = outer.getChildAt(n - 1);
+        return t instanceof ConsoleMode ? (ConsoleMode) t : null;
+    }
+
     private void showMiru() {
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof MiruRoom) return;
         outer.addView(new MiruRoom(this, newUi(), store, new Bot.Host() {
@@ -280,6 +294,7 @@ public class MainActivity extends Activity {
             public void launch(GameInfo g) { MainActivity.this.launch(g); }
             public void open(int page) { if (v2 != null) v2.show(page); }
             public void settings() { showSettings(); }
+            public void console() { showConsole(); }
             public void quick() { showQuickMenu(); }
             public void random() { playRandomV2(); }
             public boolean dnd() { return policyOk() && nm().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL; }
@@ -324,7 +339,7 @@ public class MainActivity extends Activity {
         if (outer == null || popup != null || launching || !store.setupDone() || DesktopV3.isBooting() || launchLayer != null) return false;
         for (int i = 0; i < outer.getChildCount(); i++) {
             View c = outer.getChildAt(i);
-            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay || c instanceof NameGate) return false;
+            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay || c instanceof NameGate || c instanceof ConsoleMode) return false;
         }
         return true;
     }
@@ -406,6 +421,7 @@ public class MainActivity extends Activity {
         int n = outer.getChildCount();
         if (n > 0) {
             View top = outer.getChildAt(n - 1);
+            if (top instanceof ConsoleMode) { ((ConsoleMode) top).back(); return; }
             if (top instanceof SettingsPanel) { ((SettingsPanel) top).dismiss(); return; }
             if (top instanceof QuickMenu) { ((QuickMenu) top).dismiss(); return; }
             if (top instanceof MiruRoom) { ((MiruRoom) top).dismiss(); return; }
@@ -981,6 +997,7 @@ public class MainActivity extends Activity {
                 public View page(int t) { return t == 1 ? buildStats() : buildFocus(); }
                 public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
+            public void console() { showConsole(); }
                 public void quick() { showQuickMenu(); }
                 public void assistant() { showAssistant(); }
                 public void miru() { showMiru(); }
@@ -1030,6 +1047,7 @@ public class MainActivity extends Activity {
                     rebuildTheme();
                 }
             };
+            deskHost = hostImpl;
             v2 = store.design() == 2 ? new DesktopV3(this, newUi(), store, hostImpl) : new DesktopV3(this, newUi(), store, hostImpl);
             outer.addView((View) v2, new FrameLayout.LayoutParams(MP, MP));
         }
@@ -2529,6 +2547,8 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int k, KeyEvent e) {
+        ConsoleMode cm = topConsole();
+        if (cm != null) return cm.key(k) || super.onKeyDown(k, e);
         if (v2 != null && !overlayOpen() && v2.key(k)) return true;
         if (tab == 0 && store.ui() != 0 && psCurrent != null) {
             if (store.ui() == 2) {

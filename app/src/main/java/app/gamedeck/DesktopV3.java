@@ -38,8 +38,8 @@ import java.util.List;
 final class DesktopV3 extends FrameLayout implements Shell {
     static final int WIN = 0, MAC = 1, UBU = 2, CHR = 3, CLS = 4;
     static final String[] STYLES = {"Windows", "Mac", "Ubuntu", "Chromebook", "Klasik"};
-    private static final String[] TITLES = {"Desktop", "Pustaka", "Statistik", "Fokus", "Studio", "Album", "Pengaturan", "Miru", "Browser", "Berkas"};
-    private static final String[] GLYPH = {"⌂", "▦", "▲", "◎", "✦", "▣", "⚙", "♥", "◍", "▤"};
+    private static final String[] TITLES = {"Desktop", "Pustaka", "Statistik", "Fokus", "Studio", "Album", "Pengaturan", "Miru", "Browser", "Berkas", "Konsol"};
+    private static final String[] GLYPH = {"⌂", "▦", "▲", "◎", "✦", "▣", "⚙", "♥", "◍", "▤", "◈"};
     private static final int[][] STYLE_WALL = {
             {0xFF04101F, 0xFF0A3558, 0xFF0F6B8A},
             {0xFF140F3A, 0xFF5B2A86, 0xFFE0788A},
@@ -82,7 +82,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final android.os.Handler hd = new android.os.Handler();
     private final java.util.Random rnd = new java.util.Random();
     private int deskRows = 1, deskTotal = 0, selIdx = -1;
-    private static final int[] SYSORD = {1, 2, 3, 5, 4, 8, 9, 6, 7};
+    private static final int[] SYSORD = {1, 2, 3, 5, 4, 8, 9, 6, 7, 10};
     private static android.graphics.Bitmap FACE;
 
     private final class Win {
@@ -325,7 +325,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case android.view.KeyEvent.KEYCODE_ENTER:
                 if (selIdx < 0 || selIdx >= deskTotal) { selectIdx(0); return true; }
                 host.tick();
-                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) host.settings(); else if (pg == 7) host.miru(); else open(pg); }
+                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) host.settings(); else if (pg == 7) host.miru(); else if (pg == 10) host.console(); else open(pg); }
                 else { List<GameInfo> g = deskGames(); int k = selIdx - SYSORD.length; if (k < g.size()) host.launch(g.get(k)); }
                 return true;
             default: return false;
@@ -683,7 +683,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (art != null) return art;
         TextView g = u.tv(GLYPH[page], sp, 0xFF05060A, true);
         g.setGravity(Gravity.CENTER);
-        g.setBackground(u.rr(page == 6 ? 0xFFB0B6C8 : page == 8 ? 0xFF38BDF8 : page == 9 ? 0xFFFB923C : DeskHost.BADGE[page - 1], 10));
+        g.setBackground(u.rr(page == 6 ? 0xFFB0B6C8 : page == 8 ? 0xFF38BDF8 : page == 9 ? 0xFFFB923C : page == 10 ? 0xFF7C5CFF : DeskHost.BADGE[page - 1], 10));
         return g;
     }
 
@@ -710,7 +710,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private View sysIcon(final int page) {
         View g = sysTile(page, 16);
-        final String name = page == 6 ? "Pengaturan" : page == 7 ? "Miru" : TITLES[page];
+        final String name = page == 6 ? "Pengaturan" : page == 7 ? "Miru" : page == 10 ? "Konsol" : TITLES[page];
         LinearLayout c = u.vbox();
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(u.dp(3), u.dp(5), u.dp(3), u.dp(3));
@@ -726,7 +726,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         t.setShadowLayer(u.dp(2), 0, u.dp(1), 0xCC000000);
         c.addView(t, u.lpm(-1, -2, 0, 3, 0, 0));
         }
-        c.setOnClickListener(v -> { host.tick(); if (page == 6) host.settings(); else if (page == 7) host.miru(); else open(page); });
+        c.setOnClickListener(v -> { host.tick(); if (page == 6) host.settings(); else if (page == 7) host.miru(); else if (page == 10) host.console(); else open(page); });
         u.press(c);
         return c;
     }
@@ -1951,7 +1951,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         content.removeAllViews();
         content.addView(u.tv("Disematkan", 13, u.text, true), u.lpm(-2, -2, 2, 0, 0, 8));
         List<Object> items = new ArrayList<>();
-        for (int p : new int[]{1, 2, 3, 5, 4, 8, 9, 6, 7}) items.add(p);
+        for (int p : new int[]{1, 2, 3, 5, 4, 8, 9, 6, 7, 10}) items.add(p);
         List<GameInfo> gl = new ArrayList<>(host.games());
         Collections.sort(gl, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
         for (int i = 0; i < Math.min(3, gl.size()); i++) items.add(gl.get(i));
@@ -2049,6 +2049,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private int titleH() { return u.dp(style == CLS ? 24 : 30); }
 
     private void open(final int page) {
+        if (page == 10) { host.console(); return; }
         if (!((page >= 1 && page <= 5) || page == 8 || page == 9)) return;
         Win ex = find(page);
         if (ex != null) {
