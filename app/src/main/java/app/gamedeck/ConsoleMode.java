@@ -183,16 +183,23 @@ final class ConsoleMode extends FrameLayout {
         return h;
     }
 
-    private View hintBar(String[][] items) {
+    private View hintBar(String[][] items, Runnable... acts) {
         if (!store.getb("con_hints", true)) return new View(getContext());
         LinearLayout row = u.hbox();
         row.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        for (String[] it : items) {
-            View h = hint(it[0], it[1]);
-            row.addView(h, u.lpm(-2, -2, 18, 0, 0, 0));
+        for (int i = 0; i < items.length; i++) {
+            View h = hint(items[i][0], items[i][1]);
+            final Runnable a = i < acts.length ? acts[i] : null;
+            if (a != null) {
+                h.setPadding(dp(6), dp(6), dp(6), dp(6));
+                h.setOnClickListener(v -> { host.tick(); a.run(); });
+            }
+            row.addView(h, u.lpm(-2, -2, 8, 0, 0, 0));
         }
         return row;
     }
+
+    private void detailSel() { if (sel >= 0 && sel < cur.size()) host.gameMenu(cur.get(sel)); }
 
     // ------------------------------------------------------------ layar pilih pengguna
     private void showUser() {
@@ -227,7 +234,7 @@ final class ConsoleMode extends FrameLayout {
         power.setOnClickListener(v -> exit());
         f.addView(power, new LayoutParams(dp(40), dp(40), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
-        View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}});
+        View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}}, this::goHome, this::exit);
         f.addView(hb, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END));
 
         av.setOnClickListener(v -> { host.tick(); goHome(); });
@@ -280,8 +287,10 @@ final class ConsoleMode extends FrameLayout {
             android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(24, 14, android.graphics.Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(bm);
             cv.drawColor(0xFF10121A);
+            android.graphics.Rect old = cover.copyBounds();
             cover.setBounds(-6, -14, 30, 28);
             cover.draw(cv);
+            cover.setBounds(old);
             android.graphics.drawable.BitmapDrawable bd = new android.graphics.drawable.BitmapDrawable(getResources(), bm);
             bd.setFilterBitmap(true);
             return bd;
@@ -405,7 +414,8 @@ final class ConsoleMode extends FrameLayout {
         heroTag.setBackground(u.rr(0x99222630, 14));
         f.addView(heroTag, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.775f, 0.06f, 0));
 
-        View hb = hintBar(new String[][]{{"\u2261", "Opsi"}, {"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}});
+        View hb = hintBar(new String[][]{{"\u2261", "Opsi"}, {"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}},
+                this::toggleSettings, this::openLib, this::detailSel, this::launchSel);
         f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.06f, 0.035f));
 
         swap(f);
@@ -455,7 +465,7 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             boolean on = i == sel;
-            float sc = on ? (stage == ST_LIB ? 1.1f : 1.75f) : 1f;
+            float sc = on ? (stage == ST_LIB ? 1.0f : 1.75f) : 1f;
             int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
             if (stage == ST_HOME) {
                 c.setPivotX(0f);
@@ -471,8 +481,8 @@ final class ConsoleMode extends FrameLayout {
             }
             c.setTranslationZ(on ? dp(6) : 0);
             if (c instanceof ImageView) {
-                GradientDrawable g = u.rr(0xFF0B0C12, 9);
-                if (on) g.setStroke(dp(1), 0xCCFFFFFF);
+                GradientDrawable g = u.rr(0xFF0B0C12, stage == ST_LIB ? 3 : 9);
+                if (on) g.setStroke(dp(stage == ST_LIB ? 2 : 1), 0xEEFFFFFF);
                 c.setBackground(g);
             }
         }
@@ -511,68 +521,90 @@ final class ConsoleMode extends FrameLayout {
         buildLib();
     }
 
+    private static final String[] LIBTABS = {"Terpasang", "Favorit", "Terakhir"};
+
     private void buildLib() {
         cards.clear();
         tabViews.clear();
         cur = listFor(tab);
         if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
-        heroTitle = null;
         heroSub = null;
+        heroTag = null;
         bgImg.animate().alpha(0f).setDuration(200).start();
+        setBackgroundColor(0xFF06070B);
 
         FrameLayout f = new FrameLayout(getContext());
-        f.setPadding(dp(28), dp(12), dp(28), dp(12));
 
-        LinearLayout head = u.hbox();
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        View back = circle("\u2039", 34, 0x33FFFFFF, 0xFFFFFFFF);
-        back.setOnClickListener(v -> { host.tick(); closeLib(); });
-        head.addView(back);
-        head.addView(u.tv("Pustaka Game", 18, 0xFFFFFFFF, true), u.lpm(-2, -2, 12, 0, 18, 0));
-        for (int i = 0; i < TABS.length; i++) {
+        // ubin pustaka di kiri atas, judul, dan tab
+        TextView tile = u.tv("\u25A6", 15, 0xFFFFFFFF, true);
+        tile.setGravity(Gravity.CENTER);
+        tile.setBackground(u.rr(0x33FFFFFF, 8));
+        tile.setOnClickListener(v -> { host.tick(); closeLib(); });
+        int ts = Math.round(sw() * 0.036f);
+        f.addView(tile, fp(ts, ts, Gravity.TOP | Gravity.START, 0.03f, 0.05f, 0, 0));
+        f.addView(u.tv("Pustaka Game", 13, 0xFFFFFFFF, false), fp(-2, -2, Gravity.TOP | Gravity.START, 0.094f, 0.05f, 0, 0));
+        LinearLayout tabs = u.hbox();
+        for (int i = 0; i < LIBTABS.length; i++) {
             final int ti = i;
-            TextView t = u.tv(TABS[i], 13, 0xFFFFFFFF, true);
-            t.setPadding(dp(14), dp(6), dp(14), dp(6));
+            TextView t = u.tv(LIBTABS[i], 13, 0xFFFFFFFF, false);
+            t.setPadding(0, dp(4), dp(22), dp(4));
             t.setOnClickListener(v -> { host.tick(); setTab(ti); });
             tabViews.add(t);
-            head.addView(t, u.lpm(-2, -2, 0, 0, 4, 0));
+            tabs.addView(t);
         }
         paintTabs();
-        f.addView(head, new LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
+        f.addView(tabs, fp(-2, -2, Gravity.TOP | Gravity.START, 0.094f, 0.125f, 0, 0));
 
+        // tombol urutan di kiri
+        TextView sort = u.tv(store.geti("con_sort", 0) == 1 ? "A\u2193" : "\u21E3", 13, 0xFFFFFFFF, true);
+        sort.setGravity(Gravity.CENTER);
+        sort.setBackground(u.rr(0x33FFFFFF, 40));
+        sort.setOnClickListener(v -> { host.tick(); store.puti("con_sort", store.geti("con_sort", 0) == 1 ? 0 : 1); sel = 0; buildLib(); });
+        int ss = Math.round(sw() * 0.034f);
+        f.addView(sort, fp(ss, ss, Gravity.TOP | Gravity.START, 0.032f, 0.34f, 0, 0));
+
+        // grid: 5 kolom, mulai dari 9,4% kiri sampai 94,5% kanan
+        libCols = cardMul() < 0.9f ? 6 : cardMul() > 1.1f ? 4 : 5;
+        int gp = Math.round(sw() * 0.01f);
+        int cs = Math.round((sw() * 0.851f - (libCols - 1) * gp) / libCols);
         libScroll = new ScrollView(getContext());
         libScroll.setVerticalScrollBarEnabled(false);
+        libScroll.setClipChildren(false);
         LinearLayout col = u.vbox();
-        col.setPadding(dp(4), dp(14), dp(4), dp(40));
-        int cs = Math.round(sw() * 0.085f * cardMul());
-        int w = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
-        libCols = Math.max(3, (w - dp(80)) / (cs + dp(14)));
+        col.setPadding(4, 4, 4, sh());
         LinearLayout row = null;
         for (int i = 0; i < cur.size(); i++) {
             if (i % libCols == 0) {
                 row = u.hbox();
-                col.addView(row, u.lpm(-2, -2, 0, 0, 0, 14));
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+                rp.bottomMargin = gp;
+                col.addView(row, rp);
             }
             View c = card(cur.get(i), i, cs);
             cards.add(c);
             LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(cs, cs);
-            cp2.rightMargin = dp(14);
+            cp2.rightMargin = gp;
             row.addView(c, cp2);
         }
         if (cur.isEmpty()) col.addView(u.tv("Tidak ada game di sini.", 13, 0xAAFFFFFF, false));
         libScroll.addView(col);
-        LayoutParams ll = new LayoutParams(-1, -1);
-        ll.topMargin = dp(52);
-        f.addView(libScroll, ll);
+        f.addView(libScroll, fp(-1, -1, Gravity.TOP | Gravity.START, 0.094f - 4f / sw(), 0.27f, 0, 0));
 
-        View hb = hintBar(new String[][]{{"B", "Kembali"}, {"A", "Main"}, {"X", "Detail"}});
-        f.addView(hb, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END));
+        // nama game terpilih di kiri bawah
+        heroTitle = u.tv("", 13, 0xFFFFFFFF, true);
+        heroTitle.setMaxLines(1);
+        f.addView(heroTitle, fp(-2, -2, Gravity.BOTTOM | Gravity.START, 0.094f, 0, 0, 0.04f));
+
+        View hb = hintBar(new String[][]{{"B", "Kembali"}, {"X", "Detail"}, {"A", "Main"}},
+                this::closeLib, this::detailSel, this::launchSel);
+        f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.055f, 0.035f));
         swap(f);
         focusSel(false);
     }
 
     private void closeLib() {
         stage = ST_HOME;
+        setBackground(wallGradient());
         buildHome();
     }
 
