@@ -38,6 +38,7 @@ import java.util.Set;
 final class ConsoleMode extends FrameLayout {
     private static final int ST_USER = 0, ST_HOME = 1, ST_LIB = 2;
     private static final String[] TABS = {"Semua", "Favorit", "Terakhir"};
+    private static final int MAX_CATS = 6;
     private static final String[] WALLN = {"Ungu", "Biru", "Hijau", "Indigo", "Merah", "Abu"};
 
     private final DeskHost.Host host;
@@ -109,7 +110,7 @@ final class ConsoleMode extends FrameLayout {
         setAlpha(0f);
         animate().alpha(1f).setDuration(260).start();
 
-        tab = Math.max(0, Math.min(TABS.length - 1, store.geti("con_tab", 0)));
+        tab = Math.max(0, Math.min(tabCount() - 1, store.geti("con_tab", 0)));
         if (store.getb("con_skipuser", false)) goHome(); else showUser();
     }
 
@@ -266,7 +267,12 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < popRows.size(); i++) popRows.get(i).setBackground(i == popIdx ? u.rr(0x33FFFFFF, 10) : null);
     }
 
-    private void closePop() {
+    private boolean catDirty;
+
+    private void closePop() { closePop(false); }
+
+    private void closePop(boolean quiet) {
+        if (catDirty && !quiet) { catDirty = false; rebuildStage(); }
         if (popSheet == null) return;
         final View v = popSheet;
         popSheet = null;
@@ -279,7 +285,7 @@ final class ConsoleMode extends FrameLayout {
     private void gameSheet() {
         if (sel < 0 || sel >= cur.size()) return;
         final GameInfo g = cur.get(sel);
-        closePop();
+        closePop(true);
         popRows.clear();
         popActs.clear();
         popIdx = 0;
@@ -304,6 +310,7 @@ final class ConsoleMode extends FrameLayout {
         if (logoFile(getContext(), g.pkg).exists()) {
             addPop(col, "Hapus logo judul", () -> { logoFile(getContext(), g.pkg).delete(); closePop(); refresh(); });
         }
+        addPop(col, "Kategori", () -> catSheet(g));
         addPop(col, "Menu game lainnya", () -> { closePop(); host.gameMenu(g); });
         ov.addView(col, new LayoutParams(Math.round(sw() * 0.4f), -2, Gravity.CENTER));
         addView(ov, new LayoutParams(-1, -1));
@@ -324,8 +331,7 @@ final class ConsoleMode extends FrameLayout {
             if (!vf.equals(curVid)) {
                 curVid = vf;
                 vidSlot.removeAllViews();
-                VideoWallView v = new VideoWallView(getContext(), vf);
-                v.setBackgroundColor(0);
+                VideoWallView v = makeVideo(vf);
                 v.setAlpha(0f);
                 vidSlot.addView(v, new LayoutParams(-1, -1));
                 v.animate().alpha(1f).setDuration(500).start();
@@ -366,7 +372,7 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void menuSheet(String title, String[] labels, Runnable[] acts) {
-        closePop();
+        closePop(true);
         popRows.clear();
         popActs.clear();
         popIdx = 0;
@@ -385,6 +391,74 @@ final class ConsoleMode extends FrameLayout {
         paintPop();
         ov.setAlpha(0f);
         ov.animate().alpha(1f).setDuration(140).start();
+    }
+
+    private void catSheet(final GameInfo g) {
+        final List<String> cs = cats();
+        List<String> labels = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        for (int i = 0; i < cs.size(); i++) {
+            final int k = i;
+            final Set<String> m = members(i);
+            labels.add((m.contains(g.pkg) ? "\u25CF  " : "\u25CB  ") + cs.get(i));
+            acts.add(() -> {
+                Set<String> mm = members(k);
+                if (!mm.remove(g.pkg)) mm.add(g.pkg);
+                saveMembers(k, mm);
+                catDirty = true;
+                catSheet(g);
+            });
+        }
+        if (cs.size() < MAX_CATS) {
+            labels.add("+  Kategori baru");
+            acts.add(() -> askCategory(() -> { catDirty = true; catSheet(g); }));
+        }
+        if (cs.isEmpty() && cs.size() >= MAX_CATS) return;
+        menuSheet("Kategori: " + g.label, labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
+    }
+
+    private void askCategory(final Runnable after) {
+        final android.widget.EditText et = new android.widget.EditText(getContext());
+        et.setSingleLine(true);
+        et.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(14)});
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("Kategori baru")
+                .setView(et)
+                .setPositiveButton("Simpan", (d, w) -> {
+                    String n = et.getText().toString().replace("\u0001", "").replace(";", "").trim();
+                    List<String> l = cats();
+                    if (!n.isEmpty() && l.size() < MAX_CATS && !l.contains(n)) {
+                        l.add(n);
+                        saveCats(l);
+                    }
+                    after.run();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void deleteCategory(final int idx) {
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle("Hapus kategori?")
+                .setMessage("Game tidak ikut terhapus, hanya kategorinya.")
+                .setPositiveButton("Hapus", (d, w) -> {
+                    List<String> l = cats();
+                    if (idx >= l.size()) return;
+                    List<Set<String>> ms = new ArrayList<>();
+                    for (int i = 0; i < l.size(); i++) ms.add(members(i));
+                    l.remove(idx);
+                    ms.remove(idx);
+                    for (int i = 0; i < 8; i++) store.puts("con_cm_" + i, "");
+                    saveCats(l);
+                    for (int i = 0; i < ms.size(); i++) saveMembers(i, ms.get(i));
+                    int dead = TABS.length + idx;
+                    if (tab == dead) tab = 0; else if (tab > dead) tab--;
+                    sel = 0;
+                    if (settingsSheet != null) { closeSettings(); toggleSettings(); }
+                    rebuildStage();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void photoMenu() {
@@ -570,6 +644,40 @@ final class ConsoleMode extends FrameLayout {
     }
 
     // ------------------------------------------------------------ data game
+    private List<String> cats() {
+        List<String> l = new ArrayList<>();
+        String sv = store.gets("con_cats", "");
+        if (!sv.isEmpty()) for (String x : sv.split("\u0001")) if (!x.trim().isEmpty()) l.add(x);
+        return l;
+    }
+
+    private void saveCats(List<String> l) {
+        StringBuilder b = new StringBuilder();
+        for (String x : l) { if (b.length() > 0) b.append('\u0001'); b.append(x); }
+        store.puts("con_cats", b.toString());
+    }
+
+    private Set<String> members(int i) {
+        Set<String> m = new java.util.LinkedHashSet<>();
+        String sv = store.gets("con_cm_" + i, "");
+        if (!sv.isEmpty()) for (String x : sv.split(";")) if (!x.isEmpty()) m.add(x);
+        return m;
+    }
+
+    private void saveMembers(int i, Set<String> m) {
+        StringBuilder b = new StringBuilder();
+        for (String x : m) { if (b.length() > 0) b.append(';'); b.append(x); }
+        store.puts("con_cm_" + i, b.toString());
+    }
+
+    private int tabCount() { return TABS.length + cats().size(); }
+
+    private String tabName(int i, boolean lib) {
+        if (i < TABS.length) return lib && i == 0 ? "Terpasang" : TABS[i];
+        List<String> c = cats();
+        return i - TABS.length < c.size() ? c.get(i - TABS.length) : "";
+    }
+
     private List<GameInfo> listFor(int t) {
         List<GameInfo> all = new ArrayList<>(host.games());
         if (store.geti("con_sort", 0) == 1) {
@@ -579,12 +687,30 @@ final class ConsoleMode extends FrameLayout {
         }
         if (t == 0) return all;
         List<GameInfo> out = new ArrayList<>();
+        Set<String> cm = t >= TABS.length ? members(t - TABS.length) : null;
         Set<String> fav = host.favs();
         for (GameInfo g : all) {
             if (t == 1 && fav.contains(g.pkg)) out.add(g);
             else if (t == 2 && store.lastPlayed(g.pkg) > 0) out.add(g);
+            else if (t >= TABS.length && cm != null && cm.contains(g.pkg)) out.add(g);
         }
         return out;
+    }
+
+    private VideoWallView makeVideo(java.io.File f) {
+        VideoWallView v = new VideoWallView(getContext(), f);
+        v.setBackgroundColor(0);
+        v.setVolume(vidVol());
+        return v;
+    }
+
+    private float vidVol() { return store.getb("con_vidsound", false) ? store.geti("con_vidvol", 60) / 100f : 0f; }
+
+    private void applyVidVolume() {
+        for (int i = 0; i < vidSlot.getChildCount(); i++) {
+            View c = vidSlot.getChildAt(i);
+            if (c instanceof VideoWallView) ((VideoWallView) c).setVolume(vidVol());
+        }
     }
 
     private void clearVideo() {
@@ -606,8 +732,7 @@ final class ConsoleMode extends FrameLayout {
             if (!vf.equals(curVid)) {
                 curVid = vf;
                 vidSlot.removeAllViews();
-                VideoWallView v = new VideoWallView(getContext(), vf);
-                v.setBackgroundColor(0);
+                VideoWallView v = makeVideo(vf);
                 v.setAlpha(0f);
                 vidSlot.addView(v, new LayoutParams(-1, -1));
                 v.animate().alpha(1f).setDuration(500).start();
@@ -676,16 +801,19 @@ final class ConsoleMode extends FrameLayout {
         // kiri atas: tab kategori
         LinearLayout tabs = u.hbox();
         tabs.setGravity(Gravity.CENTER_VERTICAL);
-        for (int i = 0; i < TABS.length; i++) {
+        for (int i = 0; i < tabCount(); i++) {
             final int ti = i;
-            TextView t = u.tv(TABS[i], 13, 0xFFFFFFFF, false);
+            TextView t = u.tv(tabName(i, false), 13, 0xFFFFFFFF, false);
             t.setPadding(dp(6), dp(4), dp(14), dp(4));
             t.setOnClickListener(v -> { host.tick(); setTab(ti); });
             tabViews.add(t);
             tabs.addView(t);
         }
         paintTabs();
-        f.addView(tabs, fp(-2, -2, Gravity.TOP | Gravity.START, 0.054f, 0.035f, 0, 0));
+        HorizontalScrollView tabsSv = new HorizontalScrollView(getContext());
+        tabsSv.setHorizontalScrollBarEnabled(false);
+        tabsSv.addView(tabs);
+        f.addView(tabsSv, fp(Math.round(sw() * 0.6f), -2, Gravity.TOP | Gravity.START, 0.054f, 0.035f, 0, 0));
 
         // kanan atas: cari (pustaka), pengaturan, pengguna, jam
         LinearLayout tr = u.hbox();
@@ -826,7 +954,8 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void setTab(int t) {
-        t = (t + TABS.length) % TABS.length;
+        int tc = tabCount();
+        t = (t + tc) % tc;
         if (t == tab && stage == ST_HOME) return;
         tab = t;
         sel = 0;
@@ -910,7 +1039,6 @@ final class ConsoleMode extends FrameLayout {
         buildLib();
     }
 
-    private static final String[] LIBTABS = {"Terpasang", "Favorit", "Terakhir"};
 
     private void buildLib() {
         cards.clear();
@@ -936,16 +1064,19 @@ final class ConsoleMode extends FrameLayout {
         f.addView(tile, fp(ts, ts, Gravity.TOP | Gravity.START, 0.03f, 0.05f, 0, 0));
         f.addView(u.tv("Pustaka Game", 13, 0xFFFFFFFF, false), fp(-2, -2, Gravity.TOP | Gravity.START, 0.094f, 0.05f, 0, 0));
         LinearLayout tabs = u.hbox();
-        for (int i = 0; i < LIBTABS.length; i++) {
+        for (int i = 0; i < tabCount(); i++) {
             final int ti = i;
-            TextView t = u.tv(LIBTABS[i], 13, 0xFFFFFFFF, false);
+            TextView t = u.tv(tabName(i, true), 13, 0xFFFFFFFF, false);
             t.setPadding(0, dp(4), dp(22), dp(4));
             t.setOnClickListener(v -> { host.tick(); setTab(ti); });
             tabViews.add(t);
             tabs.addView(t);
         }
         paintTabs();
-        f.addView(tabs, fp(-2, -2, Gravity.TOP | Gravity.START, 0.094f, 0.125f, 0, 0));
+        HorizontalScrollView libTabsSv = new HorizontalScrollView(getContext());
+        libTabsSv.setHorizontalScrollBarEnabled(false);
+        libTabsSv.addView(tabs);
+        f.addView(libTabsSv, fp(Math.round(sw() * 0.7f), -2, Gravity.TOP | Gravity.START, 0.094f, 0.125f, 0, 0));
 
         // tombol urutan di kiri
         TextView sort = u.tv(store.geti("con_sort", 0) == 1 ? "A\u2193" : "\u21E3", 13, 0xFFFFFFFF, true);
@@ -1001,13 +1132,124 @@ final class ConsoleMode extends FrameLayout {
     }
 
     // ------------------------------------------------------------ pengaturan konsol (terpisah dari Desktop)
+    private static final class Ctl {
+        View v;
+        int kind;       // 0 chip, 1 toggle, 2 slider, 3 tombol
+        int idx, n, min, max;
+        LinearLayout row;
+        android.widget.SeekBar sb;
+        java.util.function.IntConsumer cb;
+    }
+
+    private final List<Ctl> ctls = new ArrayList<>();
+    private int ctlIdx;
+    private ScrollView settingsSv;
+
+    private View sChips(String[] labels, int sel, final java.util.function.IntConsumer cb) {
+        final Ctl c = new Ctl();
+        c.kind = 0;
+        c.idx = sel;
+        c.n = labels.length;
+        android.widget.HorizontalScrollView hs = u.chips(labels, sel, i -> { c.idx = i; cb.accept(i); });
+        c.v = hs;
+        c.row = (LinearLayout) hs.getChildAt(0);
+        ctls.add(c);
+        return hs;
+    }
+
+    private View sToggle(String title, String sub, boolean on, java.util.function.Consumer<Boolean> cb) {
+        Ctl c = new Ctl();
+        c.kind = 1;
+        c.v = u.toggle(title, sub, on, cb);
+        ctls.add(c);
+        return c.v;
+    }
+
+    private View sSlider(String label, int min, int max, int val, String unit, final java.util.function.IntConsumer cb) {
+        Ctl c = new Ctl();
+        c.kind = 2;
+        c.min = min;
+        c.max = max;
+        c.cb = cb;
+        LinearLayout box = u.slider(label, min, max, val, unit, cb);
+        c.sb = (android.widget.SeekBar) box.getChildAt(1);
+        c.v = box;
+        ctls.add(c);
+        return box;
+    }
+
+    private View sBtn(String label, boolean primary, final Runnable r) {
+        TextView t = u.tv(label, 13, primary ? 0xFF05060A : 0xFFFFFFFF, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(11), 0, dp(11));
+        GradientDrawable g = u.rr(primary ? 0xFFFFFFFF : 0x22FFFFFF, 22);
+        if (!primary) g.setStroke(dp(1), 0x55FFFFFF);
+        t.setBackground(g);
+        t.setOnClickListener(v -> r.run());
+        Ctl c = new Ctl();
+        c.kind = 3;
+        c.v = t;
+        ctls.add(c);
+        return t;
+    }
+
+    private void paintCtl() {
+        for (int i = 0; i < ctls.size(); i++) {
+            View v = ctls.get(i).v;
+            if (i == ctlIdx) {
+                GradientDrawable fg = new GradientDrawable();
+                fg.setCornerRadius(dp(14));
+                fg.setStroke(dp(2), 0xFFFFFFFF);
+                v.setForeground(fg);
+            } else v.setForeground(null);
+        }
+        if (settingsSv != null && ctlIdx < ctls.size()) {
+            final View v = ctls.get(ctlIdx).v;
+            settingsSv.post(() -> settingsSv.smoothScrollTo(0, Math.max(0, v.getTop() - dp(90))));
+        }
+    }
+
+    /** gamepad di panel pengaturan: atas bawah pindah, kiri kanan ubah, A pilih */
+    private boolean settingsKey(int k) {
+        if (ctls.isEmpty()) return true;
+        if (k == KeyEvent.KEYCODE_DPAD_UP) { ctlIdx = Math.max(0, ctlIdx - 1); paintCtl(); return true; }
+        if (k == KeyEvent.KEYCODE_DPAD_DOWN) { ctlIdx = Math.min(ctls.size() - 1, ctlIdx + 1); paintCtl(); return true; }
+        Ctl c = ctls.get(ctlIdx);
+        int d = k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : k == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+        if (d != 0) {
+            if (c.kind == 0) {
+                int ni = Math.max(0, Math.min(c.n - 1, c.idx + d));
+                if (ni != c.idx && ni < c.row.getChildCount()) {
+                    View chip = c.row.getChildAt(ni);
+                    chip.performClick();
+                    final android.widget.HorizontalScrollView hs = (android.widget.HorizontalScrollView) c.v;
+                    hs.post(() -> hs.smoothScrollTo(Math.max(0, chip.getLeft() - dp(20)), 0));
+                }
+            } else if (c.kind == 2 && c.sb != null) {
+                int step = Math.max(1, (c.max - c.min) / 10);
+                int np = Math.max(0, Math.min(c.max - c.min, c.sb.getProgress() + d * step));
+                c.sb.setProgress(np);
+                c.cb.accept(np + c.min);
+            }
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+            if (c.kind == 1 || c.kind == 3) c.v.performClick();
+            return true;
+        }
+        return false;
+    }
+
     private void toggleSettings() {
         if (settingsSheet != null) { closeSettings(); return; }
         final FrameLayout sheet = new FrameLayout(getContext());
         sheet.setBackgroundColor(0x66000000);
         sheet.setOnClickListener(v -> closeSettings());
 
+        ctls.clear();
+        ctlIdx = 0;
         ScrollView sv = new ScrollView(getContext());
+        settingsSv = sv;
         sv.setBackground(u.rr(0xF2101218, 0));
         LinearLayout col = u.vbox();
         col.setPadding(dp(20), dp(18), dp(20), dp(24));
@@ -1016,67 +1258,75 @@ final class ConsoleMode extends FrameLayout {
 
         col.addView(u.sec("Rak game"));
         col.addView(u.tv("Ukuran kartu", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
-        col.addView(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_card", 1), i -> { store.puti("con_card", i); rebuildStage(); }));
+        col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_card", 1), i -> { store.puti("con_card", i); rebuildStage(); }));
         col.addView(u.tv("Pembesaran kartu terpilih", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
-        col.addView(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_scale", 1), i -> { store.puti("con_scale", i); rebuildStage(); }));
+        col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_scale", 1), i -> { store.puti("con_scale", i); rebuildStage(); }));
         col.addView(u.tv("Bingkai kartu terpilih", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
-        col.addView(u.chips(new String[]{"Putih", "Warna aksen", "Tanpa"}, store.geti("con_focus", 0), i -> { store.puti("con_focus", i); rebuildStage(); }));
+        col.addView(sChips(new String[]{"Putih", "Warna aksen", "Tanpa"}, store.geti("con_focus", 0), i -> { store.puti("con_focus", i); rebuildStage(); }));
         col.addView(u.tv("Urutan game", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
-        col.addView(u.chips(new String[]{"Terakhir dimainkan", "Nama A-Z"}, store.geti("con_sort", 0), i -> { store.puti("con_sort", i); sel = 0; rebuildStage(); }));
+        col.addView(sChips(new String[]{"Terakhir dimainkan", "Nama A-Z"}, store.geti("con_sort", 0), i -> { store.puti("con_sort", i); sel = 0; rebuildStage(); }));
         col.addView(u.tv("Tab saat dibuka", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
-        col.addView(u.chips(new String[]{"Semua", "Favorit", "Terakhir"}, store.geti("con_tab", 0), i -> store.puti("con_tab", i)));
-        col.addView(u.toggle("Animasi geser", "Kartu bergeser halus saat berpindah", store.getb("con_anim", true), b -> store.putb("con_anim", b)),
+        col.addView(sChips(new String[]{"Semua", "Favorit", "Terakhir"}, store.geti("con_tab", 0), i -> store.puti("con_tab", i)));
+        col.addView(sToggle("Animasi geser", "Kartu bergeser halus saat berpindah", store.getb("con_anim", true), b -> store.putb("con_anim", b)),
                 u.lpm(-1, -2, 0, 8, 0, 0));
 
         col.addView(u.sec("Latar belakang"));
-        col.addView(u.chips(new String[]{"Banner kustom", "Suasana warna", "Warna polos"}, store.geti("con_bg", 0), i -> { store.puti("con_bg", i); rebuildStage(); }));
-        col.addView(u.slider("Kecerahan latar", 20, 100, store.geti("con_bright", 100), "%", v -> { store.puti("con_bright", v); bgImg.setAlpha(0.95f * v / 100f); vidSlot.setAlpha(v / 100f); }),
+        col.addView(sChips(new String[]{"Banner kustom", "Suasana warna", "Warna polos"}, store.geti("con_bg", 0), i -> { store.puti("con_bg", i); rebuildStage(); }));
+        col.addView(sSlider("Kecerahan latar", 20, 100, store.geti("con_bright", 100), "%", v -> { store.puti("con_bright", v); bgImg.setAlpha(0.95f * v / 100f); vidSlot.setAlpha(v / 100f); }),
                 u.lpm(-1, -2, 0, 8, 0, 0));
-        col.addView(u.toggle("Putar video banner", "Video hanya diputar bila game punya banner video. Menambah pemakaian baterai.", store.getb("con_video", true),
+        col.addView(sToggle("Suara banner video", "Hidupkan agar video banner bersuara. Mati bawaannya.", store.getb("con_vidsound", false),
+                b -> { store.putb("con_vidsound", b); applyVidVolume(); }), u.lpm(-1, -2, 0, 8, 0, 0));
+        col.addView(sSlider("Volume banner video", 0, 100, store.geti("con_vidvol", 60), "%", v -> { store.puti("con_vidvol", v); applyVidVolume(); }),
+                u.lpm(-1, -2, 0, 8, 0, 0));
+        col.addView(sToggle("Putar video banner", "Video hanya diputar bila game punya banner video. Menambah pemakaian baterai.", store.getb("con_video", true),
                 b -> { store.putb("con_video", b); refresh(); }), u.lpm(-1, -2, 0, 8, 0, 0));
         col.addView(u.tv("Warna latar polos dan suasana", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
-        col.addView(u.chips(WALLN, store.geti("con_wall", 3), i -> { store.puti("con_wall", i); setBackground(wallGradient()); }));
-        col.addView(u.toggle("Partikel cahaya", "Titik cahaya yang melayang pelan", store.getb("con_bokeh", false), b -> {
+        col.addView(sChips(WALLN, store.geti("con_wall", 3), i -> { store.puti("con_wall", i); setBackground(wallGradient()); }));
+        col.addView(sToggle("Partikel cahaya", "Titik cahaya yang melayang pelan", store.getb("con_bokeh", false), b -> {
             store.putb("con_bokeh", b);
             bokeh.setVisibility(b ? VISIBLE : GONE);
         }), u.lpm(-1, -2, 0, 8, 0, 0));
 
         col.addView(u.sec("Judul dan tombol"));
         col.addView(u.tv("Ukuran judul game", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
-        col.addView(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_titlesz", 1), i -> { store.puti("con_titlesz", i); rebuildStage(); }));
-        col.addView(u.toggle("Keterangan di bawah judul", "Terakhir dimainkan", store.getb("con_showdesc", true), b -> { store.putb("con_showdesc", b); rebuildStage(); }),
+        col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_titlesz", 1), i -> { store.puti("con_titlesz", i); rebuildStage(); }));
+        col.addView(sToggle("Keterangan di bawah judul", "Terakhir dimainkan", store.getb("con_showdesc", true), b -> { store.putb("con_showdesc", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 8, 0, 0));
-        col.addView(u.toggle("Tombol Main dan menu", "Pil Main dan tombol titik tiga", store.getb("con_showbtns", true), b -> { store.putb("con_showbtns", b); rebuildStage(); }),
+        col.addView(sToggle("Tombol Main dan menu", "Pil Main dan tombol titik tiga", store.getb("con_showbtns", true), b -> { store.putb("con_showbtns", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
-        col.addView(u.toggle("Chip status", "Sudah atau belum dimainkan", store.getb("con_showtag", true), b -> { store.putb("con_showtag", b); rebuildStage(); }),
+        col.addView(sToggle("Chip status", "Sudah atau belum dimainkan", store.getb("con_showtag", true), b -> { store.putb("con_showtag", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
-        col.addView(u.toggle("Jam dan baterai", "Di pojok kanan atas", store.getb("con_clock", true), b -> { store.putb("con_clock", b); rebuildStage(); }),
+        col.addView(sToggle("Jam dan baterai", "Di pojok kanan atas", store.getb("con_clock", true), b -> { store.putb("con_clock", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
-        col.addView(u.toggle("Jam 24 jam", "Matikan untuk format AM/PM", store.getb("con_clock24", true), b -> { store.putb("con_clock24", b); if (clockTv != null) clockTv.setText(clockText()); }),
+        col.addView(sToggle("Jam 24 jam", "Matikan untuk format AM/PM", store.getb("con_clock24", true), b -> { store.putb("con_clock24", b); if (clockTv != null) clockTv.setText(clockText()); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
         col.addView(u.tv("Banner video dan logo judul PNG diatur per game: tekan Detail (X) atau tombol titik tiga.", 11, 0x99FFFFFF, false),
                 u.lpm(-2, -2, 2, 8, 0, 0));
 
-        col.addView(u.sec("Lainnya"));
-        col.addView(u.toggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),
-                u.lpm(-1, -2, 0, 4, 0, 0));
-        col.addView(u.toggle("Petunjuk tombol", "Bilah petunjuk di kanan bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
-                u.lpm(-1, -2, 0, 6, 0, 0));
-        TextView reset = u.tv("Atur ulang pengaturan Konsol", 13, 0xFFFFFFFF, true);
-        reset.setGravity(Gravity.CENTER);
-        reset.setPadding(0, dp(11), 0, dp(11));
-        GradientDrawable rg = u.rr(0x22FFFFFF, 22);
-        rg.setStroke(dp(1), 0x55FFFFFF);
-        reset.setBackground(rg);
-        reset.setOnClickListener(v -> { resetSettings(); closeSettings(); rebuildStage(); setBackground(wallGradient()); });
-        col.addView(reset, u.lpm(-1, -2, 0, 14, 0, 0));
+        col.addView(u.sec("Kategori"));
+        col.addView(u.tv("Buat kategori sendiri (misalnya Balapan atau RPG), lalu isi lewat Detail > Kategori pada game.", 11, 0x99FFFFFF, false),
+                u.lpm(-2, -2, 2, 0, 0, 6));
+        List<String> cl = cats();
+        for (int ci = 0; ci < cl.size(); ci++) {
+            final int cidx = ci;
+            col.addView(sBtn("Hapus kategori: " + cl.get(ci), false, () -> deleteCategory(cidx)), u.lpm(-1, -2, 0, 6, 0, 0));
+        }
+        if (cl.size() < MAX_CATS) {
+            col.addView(sBtn("+ Tambah kategori", false, () -> askCategory(() -> {
+                if (settingsSheet != null) { closeSettings(); toggleSettings(); }
+                rebuildStage();
+            })), u.lpm(-1, -2, 0, 6, 0, 0));
+        }
 
-        TextView out = u.tv("Keluar ke Desktop", 14, 0xFF05060A, true);
-        out.setGravity(Gravity.CENTER);
-        out.setPadding(0, dp(11), 0, dp(11));
-        out.setBackground(u.rr(0xFFFFFFFF, 22));
-        out.setOnClickListener(v -> exit());
-        col.addView(out, u.lpm(-1, -2, 0, 18, 0, 0));
+        col.addView(u.sec("Lainnya"));
+        col.addView(u.tv("Mode saat AQXO dibuka", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
+        col.addView(sChips(new String[]{"Desktop", "Konsol"}, store.geti("startMode", 0), i -> store.puti("startMode", i)));
+        col.addView(sToggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),
+                u.lpm(-1, -2, 0, 4, 0, 0));
+        col.addView(sToggle("Petunjuk tombol", "Bilah petunjuk di kanan bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
+                u.lpm(-1, -2, 0, 6, 0, 0));
+        col.addView(sBtn("Atur ulang pengaturan Konsol", false, () -> { resetSettings(); closeSettings(); rebuildStage(); setBackground(wallGradient()); }), u.lpm(-1, -2, 0, 14, 0, 0));
+        col.addView(sBtn("Keluar ke Desktop", true, this::exit), u.lpm(-1, -2, 0, 10, 0, 0));
         sv.addView(col);
         sheet.addView(sv, new LayoutParams(dp(330), -1, Gravity.END));
         sv.setOnClickListener(v -> { });
@@ -1084,6 +1334,7 @@ final class ConsoleMode extends FrameLayout {
         settingsSheet = sheet;
         sheet.setAlpha(0f);
         sheet.animate().alpha(1f).setDuration(160).start();
+        paintCtl();
     }
 
     /** mengembalikan semua pengaturan Konsol ke bawaan (banner dan logo per game tidak dihapus) */
@@ -1143,7 +1394,7 @@ final class ConsoleMode extends FrameLayout {
         if (settingsSheet != null) {
             if (k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE) { closeSettings(); return true; }
             if (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU) { closeSettings(); return true; }
-            return false;
+            return settingsKey(k);
         }
         boolean ok = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER;
         if (stage == ST_USER) {

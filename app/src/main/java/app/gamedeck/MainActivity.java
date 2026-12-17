@@ -348,6 +348,16 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private static boolean autoConsoleDone;
+
+    /** bila "Mode saat dibuka" = Konsol: buka Konsol sekali saat AQXO dimulai, setelah intro selesai */
+    private void maybeAutoConsole() {
+        if (autoConsoleDone || store.geti("startMode", 0) != 1) return;
+        if (!store.setupDone() || NameGate.get(store).isEmpty()) return;
+        autoConsoleDone = true;
+        outer.postDelayed(this::showConsole, 700);
+    }
+
     private void showConsole() {
         if (deskHost == null) return;
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof ConsoleMode) return;
@@ -2827,6 +2837,7 @@ public class MainActivity extends Activity {
         final int raw = introRaw(true);
         if (raw == 0) {
             DesktopV3.bootReady();
+            maybeAutoConsole();
             return;
         }
         root.setAlpha(0f);
@@ -2834,6 +2845,7 @@ public class MainActivity extends Activity {
         final FrameLayout o = outer;
         holder[0] = playIntroVideo(raw, 7500, () -> {
             DesktopV3.bootReady();
+            maybeAutoConsole();
             final FrameLayout sp = holder[0];
             if (sp != null) sp.animate().alpha(0f).setDuration(380).withEndAction(() -> o.removeView(sp)).start();
             root.setTranslationY(dp(18));

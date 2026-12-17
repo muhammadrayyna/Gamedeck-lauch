@@ -142,6 +142,9 @@ final class SettingsPanel extends FrameLayout {
             add(u.chips(new String[]{"Kartu", "Digital + tanggal", "Analog", "Besar", "Minimal", "Sapaan"}, store.geti("deskWidgetModel", 0), i -> { store.puti("deskWidgetModel", i); host.rebuild(); }));
             add(u.chips(new String[]{"Kiri", "Kanan"}, store.geti("deskWidgetPos", store.geti("osStyle", 0) == 1 ? 1 : 0) == 1 ? 0 : 1, i -> { store.puti("deskWidgetPos", i == 0 ? 1 : 0); host.rebuild(); }));
             add(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskWidgetSize", 1), i -> { store.puti("deskWidgetSize", i); host.rebuild(); }));
+            sect("Mode saat dibuka");
+            hint("Pilih tampilan yang langsung muncul setelah intro selesai. Konsol juga bisa dibuka dari ikon Konsol di Desktop.");
+            add(u.chips(new String[]{"Desktop", "Konsol"}, store.geti("startMode", 0), i -> store.puti("startMode", i)));
             sect("Gaya desktop");
             hint("Meniru tata letak sistem operasi populer, tanpa memakai logo atau ikon aslinya.");
             String[] sd = {"Bilah tugas, menu Start, ikon di tengah", "Menu atas, dock yang membesar, Launchpad", "Panel atas, dock kiri, Aktivitas", "Rak bawah, peluncur gelembung", "Bilah abu-abu bertepi timbul, gaya lawas"};

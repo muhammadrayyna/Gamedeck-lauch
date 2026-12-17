@@ -19,6 +19,13 @@ final class VideoWallView extends FrameLayout implements TextureView.SurfaceText
     private Surface surface;
     private int vw, vh;
     private boolean prepared, wantPlay = true;
+    private float vol = 0f;
+
+    /** volume 0..1; bawaan bisu */
+    void setVolume(float v) {
+        vol = Math.max(0f, Math.min(1f, v));
+        try { if (mp != null) mp.setVolume(vol, vol); } catch (Exception ignored) { }
+    }
 
     VideoWallView(Context c, File f) {
         super(c);
@@ -37,7 +44,7 @@ final class VideoWallView extends FrameLayout implements TextureView.SurfaceText
             mp.setDataSource(file.getAbsolutePath());
             mp.setSurface(surface);
             mp.setLooping(true);
-            mp.setVolume(0f, 0f);
+            mp.setVolume(vol, vol);
             mp.setOnVideoSizeChangedListener((m, w, h) -> { vw = w; vh = h; fit(); });
             mp.setOnPreparedListener(m -> {
                 prepared = true;
