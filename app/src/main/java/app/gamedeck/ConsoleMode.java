@@ -54,7 +54,8 @@ final class ConsoleMode extends FrameLayout {
     private int sel = 0;
     private List<GameInfo> cur = new ArrayList<>();
     private final List<View> cards = new ArrayList<>();
-    private HorizontalScrollView shelfScroll;
+    private Shelf shelf;
+    private int shelfCs, shelfGap;
     private ScrollView libScroll;
     private TextView heroTitle, heroSub;
     private TextView clockTv;
@@ -88,7 +89,7 @@ final class ConsoleMode extends FrameLayout {
         addView(scrim, new LayoutParams(-1, -1));
 
         bokeh = new BokehView(c);
-        bokeh.setVisibility(store.getb("con_bokeh", true) ? VISIBLE : GONE);
+        bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
         addView(bokeh, new LayoutParams(-1, -1));
 
         stageBox = new FrameLayout(c);
@@ -257,13 +258,35 @@ final class ConsoleMode extends FrameLayout {
             return;
         }
         Drawable d = host.banner(g);
+        float target = 0.95f;
+        if (d == null) {
+            d = ambient(host.cover(g));
+            target = 0.8f;
+        }
         if (d == null) {
             bgImg.animate().alpha(0f).setDuration(200).start();
             return;
         }
         bgImg.setImageDrawable(d);
-        bgImg.setAlpha(0.2f);
-        ObjectAnimator.ofFloat(bgImg, View.ALPHA, 0.2f, 1f).setDuration(380).start();
+        bgImg.setAlpha(0.15f);
+        ObjectAnimator.ofFloat(bgImg, View.ALPHA, 0.15f, target).setDuration(420).start();
+    }
+
+    /** latar suasana dari warna ikon game: gambar kecil diperbesar sehingga halus seperti buram */
+    private Drawable ambient(Drawable cover) {
+        if (cover == null) return null;
+        try {
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(24, 14, android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bm);
+            cv.drawColor(0xFF10121A);
+            cover.setBounds(-6, -14, 30, 28);
+            cover.draw(cv);
+            android.graphics.drawable.BitmapDrawable bd = new android.graphics.drawable.BitmapDrawable(getResources(), bm);
+            bd.setFilterBitmap(true);
+            return bd;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------ layar utama
@@ -329,35 +352,34 @@ final class ConsoleMode extends FrameLayout {
         hero.addView(heroSub, u.lpm(-2, -2, 0, 2, 0, 0));
         int csz = cardPx();
         LayoutParams hl = new LayoutParams(dp(300), -2, Gravity.BOTTOM | Gravity.START);
-        hl.leftMargin = focusPx() - Math.round(csz * 0.11f);
-        hl.bottomMargin = Math.round(sh() * 0.07f);
+        hl.leftMargin = focusPx();
+        hl.bottomMargin = Math.round(sh() * 0.075f);
         f.addView(hero, hl);
 
         // rak horizontal
         int cs = cardPx();
         int gap = Math.round(sw() * 0.012f);
-        shelfScroll = new HorizontalScrollView(getContext());
-        shelfScroll.setHorizontalScrollBarEnabled(false);
-        shelfScroll.setClipChildren(false);
-        shelfScroll.setClipToPadding(false);
-        LinearLayout row = u.hbox();
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(focusPx(), Math.round(cs * 0.25f), sw(), Math.round(cs * 0.25f));
-        row.setClipChildren(false);
+        shelf = new Shelf(getContext(), Math.round((cs + gap) * 0.5f), d -> {
+            int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
+            if (ns != sel) { sel = ns; focusSel(true); }
+        });
+        shelf.setClipChildren(false);
+        shelfCs = cs;
+        shelfGap = gap;
         for (int i = 0; i < cur.size(); i++) {
             View c = card(cur.get(i), i, cs);
             cards.add(c);
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(cs, cs);
-            cp.rightMargin = gap;
-            row.addView(c, cp);
+            shelf.addView(c, new LayoutParams(cs, cs, Gravity.BOTTOM | Gravity.START));
         }
         if (cur.isEmpty()) {
-            row.addView(u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 13, 0xAAFFFFFF, false));
+            TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 13, 0xAAFFFFFF, false);
+            LayoutParams el = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            el.leftMargin = focusPx();
+            shelf.addView(em, el);
         }
-        shelfScroll.addView(row);
-        LayoutParams sl = new LayoutParams(-1, Math.round(cs * 1.5f), Gravity.BOTTOM);
-        sl.bottomMargin = Math.round(sh() * 0.105f);
-        f.addView(shelfScroll, sl);
+        LayoutParams sl = new LayoutParams(-1, Math.round(cs * 1.35f), Gravity.BOTTOM);
+        sl.bottomMargin = Math.round(sh() * 0.14f);
+        f.addView(shelf, sl);
 
         View hb = hintBar(new String[][]{{"\u2261", "Opsi"}, {"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}});
         f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.06f, 0.035f));
@@ -414,9 +436,17 @@ final class ConsoleMode extends FrameLayout {
             boolean on = i == sel;
             float sc = on ? (stage == ST_LIB ? 1.1f : 1.22f) : 1f;
             int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
-            if (csp > 0) { c.setPivotX(csp / 2f); c.setPivotY(csp * 0.97f); }
-            if (animate) c.animate().scaleX(sc).scaleY(sc).setDuration(140).start();
-            else { c.setScaleX(sc); c.setScaleY(sc); }
+            if (stage == ST_HOME) {
+                c.setPivotX(0f);
+                c.setPivotY(csp);
+                int tx = focusPx() + (i - sel) * (shelfCs + shelfGap) + (i > sel ? Math.round(shelfCs * 0.22f) : 0);
+                if (animate) c.animate().translationX(tx).scaleX(sc).scaleY(sc).setDuration(170).start();
+                else { c.setTranslationX(tx); c.setScaleX(sc); c.setScaleY(sc); }
+            } else {
+                if (csp > 0) { c.setPivotX(csp / 2f); c.setPivotY(csp / 2f); }
+                if (animate) c.animate().scaleX(sc).scaleY(sc).setDuration(140).start();
+                else { c.setScaleX(sc); c.setScaleY(sc); }
+            }
             c.setTranslationZ(on ? dp(6) : 0);
             if (c instanceof ImageView) {
                 GradientDrawable g = u.rr(0xFF0B0C12, 14);
@@ -433,13 +463,7 @@ final class ConsoleMode extends FrameLayout {
                     : "Belum pernah dimainkan");
         }
         if (g != null && stage == ST_HOME) applyBackdrop(g);
-        if (stage == ST_HOME && shelfScroll != null && sel < cards.size()) {
-            final View c = cards.get(sel);
-            shelfScroll.post(() -> {
-                int target = c.getLeft() - focusPx();
-                if (animate) shelfScroll.smoothScrollTo(Math.max(0, target), 0);
-                else shelfScroll.scrollTo(Math.max(0, target), 0);
-            });
+        if (false) {
         } else if (stage == ST_LIB && libScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
             libScroll.post(() -> {
@@ -552,7 +576,7 @@ final class ConsoleMode extends FrameLayout {
         col.addView(u.chips(new String[]{"Terakhir dimainkan", "Nama A-Z"}, store.geti("con_sort", 0), i -> { store.puti("con_sort", i); sel = 0; rebuildStage(); }));
 
         col.addView(u.sec("Lainnya"));
-        col.addView(u.toggle("Partikel cahaya", "Titik cahaya yang melayang pelan", store.getb("con_bokeh", true), b -> {
+        col.addView(u.toggle("Partikel cahaya", "Titik cahaya yang melayang pelan", store.getb("con_bokeh", false), b -> {
             store.putb("con_bokeh", b);
             bokeh.setVisibility(b ? VISIBLE : GONE);
         }), u.lpm(-1, -2, 0, 4, 0, 0));
@@ -641,6 +665,46 @@ final class ConsoleMode extends FrameLayout {
         sel = ns;
         focusSel(true);
         return true;
+    }
+
+    /** rak kartu: geser horizontal berpindah satu kartu tiap jarak tertentu */
+    private static final class Shelf extends FrameLayout {
+        private final int stepPx;
+        private final java.util.function.IntConsumer cb;
+        private final int slop;
+        private float downX, anchor;
+        private boolean drag;
+
+        Shelf(Context c, int stepPx, java.util.function.IntConsumer cb) {
+            super(c);
+            this.stepPx = Math.max(24, stepPx);
+            this.cb = cb;
+            this.slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN: downX = anchor = e.getX(); drag = false; break;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (Math.abs(e.getX() - downX) > slop) { drag = true; anchor = e.getX(); return true; }
+                    break;
+                default: break;
+            }
+            return false;
+        }
+
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && drag) {
+                float dx = anchor - e.getX();
+                while (Math.abs(dx) >= stepPx) {
+                    int dir = dx > 0 ? 1 : -1;
+                    cb.accept(dir);
+                    anchor -= dir * stepPx;
+                    dx = anchor - e.getX();
+                }
+            }
+            return true;
+        }
     }
 
     // ------------------------------------------------------------ partikel cahaya (gambar sendiri)
