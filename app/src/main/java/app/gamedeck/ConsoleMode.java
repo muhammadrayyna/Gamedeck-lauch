@@ -112,6 +112,9 @@ final class ConsoleMode extends FrameLayout {
         stageBox = new FrameLayout(c);
         addView(stageBox, new LayoutParams(-1, -1));
 
+        buddy = new ConsoleBuddy(c, store, u.accent, this::userName);
+        addView(buddy, new LayoutParams(-1, -1));
+
         if (!instant) {
             setAlpha(0f);
             animate().alpha(1f).setDuration(260).start();
@@ -267,23 +270,10 @@ final class ConsoleMode extends FrameLayout {
         wave.setClipChildren(false);
         addView(wave, new LayoutParams(-1, -1));
 
-        // gelombang: tiga cincin dan satu bidang lembut yang membesar
-        View fill = ringView(base, (u.accent & 0xFFFFFF) | 0x26000000, 0, true);
-        fill.setX(cx - base / 2f);
-        fill.setY(cy - base / 2f);
-        wave.addView(fill);
-        fill.animate().scaleX(maxScale).scaleY(maxScale).alpha(0f).setDuration(1500)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f)).start();
-        for (int i = 0; i < 3; i++) {
-            View r = ringView(base, i == 1 ? u.accent : 0xFFFFFFFF, i == 0 ? 3 : 2, false);
-            r.setX(cx - base / 2f);
-            r.setY(cy - base / 2f);
-            r.setAlpha(0f);
-            wave.addView(r);
-            r.animate().alpha(0.85f).setDuration(80).setStartDelay(260L * i).withEndAction(() ->
-                    r.animate().scaleX(maxScale).scaleY(maxScale).alpha(0f).setDuration(1250)
-                            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start()).start();
-        }
+        // gelombang air: riak bergelombang yang melebar dari foto
+        WaterRippleView water = new WaterRippleView(getContext(), cx, cy, base / 2f, maxR, u.accent);
+        wave.addView(water, new LayoutParams(-1, -1));
+        water.start(1900);
 
         // cincin pemuatan berputar mengelilingi foto
         int sp = dp(112);
@@ -335,6 +325,63 @@ final class ConsoleMode extends FrameLayout {
             }).start();
             spin.stop();
         }, 1450);
+    }
+
+    /** riak air: beberapa gelombang dengan tepi bergelombang, puncak terang, lembah gelap, memudar saat melebar */
+    private static final class WaterRippleView extends View {
+        private final float cx, cy, r0, maxR;
+        private final int accent;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        private float t;
+
+        WaterRippleView(Context c, float cx, float cy, float r0, float maxR, int accent) {
+            super(c);
+            this.cx = cx; this.cy = cy; this.r0 = r0; this.maxR = maxR; this.accent = accent;
+            p.setStyle(Paint.Style.STROKE);
+        }
+
+        void start(long ms) {
+            an.setDuration(ms);
+            an.setInterpolator(new android.view.animation.LinearInterpolator());
+            an.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
+            an.start();
+        }
+
+        private void ring(Canvas c, float r, float amp, float ph, int lobes, float w, int col) {
+            path.reset();
+            final int n = 120;
+            for (int i = 0; i <= n; i++) {
+                double th = i * 2 * Math.PI / n;
+                float rr = r * (1f + amp * (float) (Math.sin(lobes * th + ph) + 0.5 * Math.sin((lobes + 3) * th - ph * 1.3)));
+                float x = cx + rr * (float) Math.cos(th), y = cy + rr * (float) Math.sin(th);
+                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            }
+            path.close();
+            p.setStrokeWidth(w);
+            p.setColor(col);
+            c.drawPath(path, p);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float d = getResources().getDisplayMetrics().density;
+            for (int i = 0; i < 5; i++) {
+                float lt = (t * 1.0f - i * 0.11f) / 0.62f;
+                if (lt <= 0f || lt >= 1f) continue;
+                float e = 1f - (1f - lt) * (1f - lt) * (1f - lt);
+                float r = r0 + (maxR - r0) * e;
+                float fade = (1f - lt) * Math.min(1f, lt * 8f);
+                float amp = 0.028f * (1f - lt * 0.6f);
+                float ph = t * 9f + i * 1.7f;
+                int lobes = 5 + (i % 3);
+                float w = (10f + 14f * lt) * d;
+                ring(c, r, amp, ph, lobes, w * 1.6f, ((int) (fade * 40) << 24) | (accent & 0xFFFFFF));
+                ring(c, r * 0.965f, amp, ph + 0.4f, lobes, w * 0.9f, ((int) (fade * 70) << 24) | 0x0A2A5A);
+                ring(c, r, amp, ph, lobes, w * 0.6f, ((int) (fade * 120) << 24) | 0x7FE3FF);
+                ring(c, r * 1.012f, amp, ph, lobes, 2.2f * d, ((int) (fade * 230) << 24) | 0xFFFFFF);
+            }
+        }
     }
 
     /** cincin pemuatan: busur berputar di atas jejak tipis */
@@ -655,6 +702,7 @@ final class ConsoleMode extends FrameLayout {
 
     private void showUser() {
         stage = ST_USER;
+        buddyStage(0);
         clockTv = null;
         heroTitle = null;
         heroSub = null;
@@ -955,12 +1003,20 @@ final class ConsoleMode extends FrameLayout {
     }
 
     // ------------------------------------------------------------ layar utama
+    private ConsoleBuddy buddy;
+    private boolean rebuildBuddy;
+
+    private void buddyStage(int st) {
+        if (buddy != null) buddy.setStage(st);
+    }
+
     private void goHome() {
         stage = ST_HOME;
         buildHome();
     }
 
     private void buildHome() {
+        buddyStage(settingsSheet != null ? 3 : 1);
         tabViews.clear();
         cards.clear();
         cur = listFor(tab);
@@ -1131,6 +1187,7 @@ final class ConsoleMode extends FrameLayout {
         tab = t;
         sel = 0;
         store.puti("con_curtab", t);
+        if (buddy != null) buddy.onTab(tabName(t, false));
         if (stage == ST_LIB) buildLib(); else buildHome();
     }
 
@@ -1184,6 +1241,7 @@ final class ConsoleMode extends FrameLayout {
                     : "Belum pernah dimainkan");
         }
         if (g != null && stage == ST_HOME) applyBackdrop(g);
+        if (g != null && stage == ST_HOME && buddy != null) buddy.onSelect(g.pkg, g.label, store.lastPlayed(g.pkg) > 0);
         if (false) {
         } else if (stage == ST_LIB && libScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
@@ -1204,6 +1262,7 @@ final class ConsoleMode extends FrameLayout {
         if (sel < 0 || sel >= cur.size()) return;
         store.puts("con_lastpkg", cur.get(sel).pkg);
         store.puti("con_curtab", tab);
+        if (buddy != null) buddy.onLaunch(cur.get(sel).label);
         host.launch(cur.get(sel));
     }
 
@@ -1215,6 +1274,7 @@ final class ConsoleMode extends FrameLayout {
 
 
     private void buildLib() {
+        buddyStage(2);
         cards.clear();
         tabViews.clear();
         cur = listFor(tab);
@@ -1300,6 +1360,7 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void closeLib() {
+        if (buddy != null) buddy.onLibraryClosed();
         stage = ST_HOME;
         setBackground(wallGradient());
         buildHome();
@@ -1493,6 +1554,15 @@ final class ConsoleMode extends FrameLayout {
         }
 
         col.addView(u.sec("Lainnya"));
+        col.addView(u.sec("Karakter"));
+        col.addView(sToggle("Karakter Miru di Konsol", "Berjalan di rak game dan bereaksi pada pilihanmu", store.getb("con_buddy", true), b -> { store.putb("con_buddy", b); buddyStage(3); }),
+                u.lpm(-1, -2, 0, 4, 0, 0));
+        col.addView(sToggle("Karakter bicara", "Bubble kata-kata di atas kepalanya", store.getb("con_buddytalk", true), b -> store.putb("con_buddytalk", b)),
+                u.lpm(-1, -2, 0, 6, 0, 0));
+        col.addView(u.tv("Seberapa aktif", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 10, 0, 2));
+        col.addView(sChips(new String[]{"Tenang", "Normal", "Aktif"}, store.geti("con_buddyact", 1), i -> store.puti("con_buddyact", i)));
+        col.addView(u.tv("Ukuran karakter (berlaku setelah pengaturan ditutup)", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 10, 0, 2));
+        col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_buddysz", 1), i -> { store.puti("con_buddysz", i); rebuildBuddy = true; }));
         col.addView(sToggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),
                 u.lpm(-1, -2, 0, 4, 0, 0));
         col.addView(sToggle("Petunjuk tombol", "Bilah petunjuk di kanan bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
@@ -1504,6 +1574,7 @@ final class ConsoleMode extends FrameLayout {
         sv.setOnClickListener(v -> { });
         addView(sheet, new LayoutParams(-1, -1));
         settingsSheet = sheet;
+        buddyStage(3);
         sheet.setAlpha(0f);
         sheet.animate().alpha(1f).setDuration(160).start();
         paintCtl();
@@ -1511,11 +1582,11 @@ final class ConsoleMode extends FrameLayout {
 
     /** mengembalikan semua pengaturan Konsol ke bawaan (banner dan logo per game tidak dihapus) */
     private void resetSettings() {
-        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz"};
-        int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1};
+        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz", "con_buddyact", "con_buddysz"};
+        int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1, 1, 1};
         for (int i = 0; i < ik.length; i++) store.puti(ik[i], iv[i]);
-        String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints"};
-        boolean[] bv = {true, true, false, true, true, true, true, true, false, true};
+        String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints", "con_buddy", "con_buddytalk"};
+        boolean[] bv = {true, true, false, true, true, true, true, true, false, true, true, true};
         for (int i = 0; i < bk.length; i++) store.putb(bk[i], bv[i]);
         bokeh.setVisibility(GONE);
         refresh();
@@ -1525,6 +1596,13 @@ final class ConsoleMode extends FrameLayout {
         if (settingsSheet == null) return;
         final View s = settingsSheet;
         settingsSheet = null;
+        if (rebuildBuddy) {
+            rebuildBuddy = false;
+            if (buddy != null) { buddy.destroy(); removeView(buddy); }
+            buddy = new ConsoleBuddy(getContext(), store, u.accent, this::userName);
+            addView(buddy, 1 + indexOfChild(stageBox), new LayoutParams(-1, -1));
+        }
+        if (stage == ST_HOME) { buddyStage(1); if (buddy != null) buddy.onSettingsClosed(); }
         s.animate().alpha(0f).setDuration(140).withEndAction(() -> removeView(s)).start();
     }
 

@@ -65,6 +65,7 @@ final class Skins {
         String nm = store.gets("charName", "Miru");
         if (nm.equals("Nova") || nm.equals("Kiko") || nm.equals("Bolt") || nm.equals("Pudding")) store.puts("charName", "Miru");
         String want = store.gets("charSkin", "");
+        if (want.equals("miru_gaun_merah")) { want = "miru_kimono_biru"; store.puts("charSkin", want); }
         String dir = "emo";
         for (Skin s : list(c)) if (s.id.equals(want)) dir = s.dir;
         if (!dir.equals(active)) {
