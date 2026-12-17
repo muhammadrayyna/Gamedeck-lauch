@@ -271,6 +271,7 @@ public class MainActivity extends Activity {
             public void changed() { if (v2 != null) v2.reload(); }
             public void rebuild() { rebuildTheme(); }
             public void openStudio() { if (v2 != null) v2.show(4); }
+            public void conMode(int m) { setMode(m); }
             public void designChanged() { rebuildTheme(); }
             public void addApps() { pickGamesDialog(); }
             public void tool(int kind) { showTool(kind); }

@@ -21,6 +21,7 @@ final class SettingsPanel extends FrameLayout {
         void tool(int kind);
         void openMiru();
         void testMiru();
+        default void conMode(int mode) { }
     }
 
     private static final String[] CATS = {"Akun dan Miru", "Tampilan", "Aplikasi dan alat", "Suara dan layar", "Tentang"};
