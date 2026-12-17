@@ -1428,7 +1428,7 @@ final class ConsoleMode extends FrameLayout {
         LinearLayout col = u.vbox();
         col.setPadding(dp(20), dp(18), dp(20), dp(24));
         col.addView(u.tv("Pengaturan Konsol", 17, 0xFFFFFFFF, true));
-        col.addView(u.tv("Terpisah dari pengaturan Desktop.", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 6));
+        col.addView(u.tv("Terpisah dari pengaturan Desktop. Saat Konsol aktif, Desktop dimatikan total.", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 6));
 
         col.addView(u.sec("Rak game"));
         col.addView(u.tv("Ukuran kartu", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
@@ -1493,14 +1493,12 @@ final class ConsoleMode extends FrameLayout {
         }
 
         col.addView(u.sec("Lainnya"));
-        col.addView(u.tv("Mode saat AQXO dibuka", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
-        col.addView(sChips(new String[]{"Desktop", "Konsol"}, store.geti("startMode", 0), i -> store.puti("startMode", i)));
         col.addView(sToggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),
                 u.lpm(-1, -2, 0, 4, 0, 0));
         col.addView(sToggle("Petunjuk tombol", "Bilah petunjuk di kanan bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
         col.addView(sBtn("Atur ulang pengaturan Konsol", false, () -> { resetSettings(); closeSettings(); rebuildStage(); setBackground(wallGradient()); }), u.lpm(-1, -2, 0, 14, 0, 0));
-        col.addView(sBtn("Keluar ke Desktop", true, this::exit), u.lpm(-1, -2, 0, 10, 0, 0));
+        col.addView(sBtn("Pindah ke mode Desktop", true, this::exit), u.lpm(-1, -2, 0, 10, 0, 0));
         sv.addView(col);
         sheet.addView(sv, new LayoutParams(dp(330), -1, Gravity.END));
         sv.setOnClickListener(v -> { });
@@ -1537,18 +1535,15 @@ final class ConsoleMode extends FrameLayout {
     }
 
     // ------------------------------------------------------------ keluar, tombol
+    /** pindah ke mode Desktop: Konsol dimatikan total dan Desktop dibangun */
     void exit() {
         store.putb("conOpen", false);
-        animate().alpha(0f).setDuration(200).withEndAction(() -> {
-            ViewGroup p = (ViewGroup) getParent();
-            if (p != null) p.removeView(this);
-        }).start();
+        animate().alpha(0f).setDuration(180).withEndAction(() -> host.conMode(0)).start();
     }
 
     /** tombol daya: bila Konsol adalah mode awal, tawarkan menutup AQXO; bila tidak, langsung ke Desktop */
     private void powerMenu() {
-        if (store.geti("startMode", 0) != 1) { exit(); return; }
-        menuSheet("Keluar dari Konsol", new String[]{"Tutup AQXO (kembali ke layar HP)", "Buka Desktop AQXO", "Batal"}, new Runnable[]{
+        menuSheet("Keluar dari Konsol", new String[]{"Tutup AQXO (kembali ke layar HP)", "Pindah ke mode Desktop", "Batal"}, new Runnable[]{
                 () -> { closePop(); host.conClose(); },
                 () -> { closePop(); exit(); },
                 this::closePop});

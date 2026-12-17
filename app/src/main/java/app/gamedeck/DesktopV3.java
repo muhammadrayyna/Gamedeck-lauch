@@ -185,7 +185,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (!BOOTED) {
             BOOTED = true;
             // mode Konsol saat dibuka: tidak perlu layar pemuatan desktop, Konsol langsung tampil setelah intro
-            if ((store.geti("startMode", 0) == 1 || store.getb("conOpen", false)) && store.setupDone() && !NameGate.get(store).isEmpty()) {
+            if (store.geti("startMode", 0) == 1 && store.setupDone() && !NameGate.get(store).isEmpty()) {
                 desk.post(this::buildDesktop);
             } else {
                 boot();

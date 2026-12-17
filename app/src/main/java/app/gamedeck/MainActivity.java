@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
         else {
             DesktopV3.bootReady();
             // activity dibuat ulang (misalnya setelah game berat ditutup): kembalikan Konsol bila sebelumnya terbuka
-            if (store.getb("conOpen", false) && store.setupDone() && !NameGate.get(store).isEmpty()) {
+            if (store.geti("startMode", 0) == 1 && store.setupDone() && !NameGate.get(store).isEmpty()) {
                 outer.post(() -> showConsole(true, true));
             }
         }
@@ -356,6 +356,15 @@ public class MainActivity extends Activity {
 
     private static boolean autoConsoleDone;
 
+    /** beralih mode AQXO: 0 Desktop, 1 Konsol. Mode yang tidak aktif tidak dibuat dan tidak berjalan sama sekali. */
+    private void setMode(int m) {
+        store.puti("startMode", m);
+        store.putb("conOpen", m == 1);
+        autoConsoleDone = false;
+        rebuildTheme();
+        if (m == 1) outer.post(() -> showConsole(true, false));
+    }
+
     /** bila "Mode saat dibuka" = Konsol: buka Konsol sekali saat AQXO dimulai, setelah intro selesai */
     private void maybeAutoConsole() {
         boolean resume = store.getb("conOpen", false);
@@ -387,9 +396,10 @@ public class MainActivity extends Activity {
             public void launch(GameInfo g) { MainActivity.this.launch(g); }
             public void open(int page) { if (v2 != null) v2.show(page); }
             public void settings() { showSettings(); }
-            public void console() { showConsole(); }
+            public void console() { setMode(1); }
             public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
             public void conClose() { moveTaskToBack(true); }
+            public void conMode(int m) { setMode(m); }
             public void quick() { showQuickMenu(); }
             public void random() { playRandomV2(); }
             public boolean dnd() { return policyOk() && nm().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL; }
@@ -1092,9 +1102,10 @@ public class MainActivity extends Activity {
                 public View page(int t) { return t == 1 ? buildStats() : buildFocus(); }
                 public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
-            public void console() { showConsole(); }
+            public void console() { setMode(1); }
             public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
             public void conClose() { moveTaskToBack(true); }
+            public void conMode(int m) { setMode(m); }
                 public void quick() { showQuickMenu(); }
                 public void assistant() { showAssistant(); }
                 public void miru() { showMiru(); }
@@ -1145,7 +1156,9 @@ public class MainActivity extends Activity {
                 }
             };
             deskHost = hostImpl;
-            v2 = store.design() == 2 ? new DesktopV3(this, newUi(), store, hostImpl) : new DesktopV3(this, newUi(), store, hostImpl);
+            // mode Konsol: Desktop dimatikan total (tidak dibuat sama sekali); mode Desktop: Konsol tidak dibuka
+            boolean conMode = store.geti("startMode", 0) == 1 && store.setupDone() && !NameGate.get(store).isEmpty();
+            v2 = conMode ? new NullShell(this) : new DesktopV3(this, newUi(), store, hostImpl);
             outer.addView((View) v2, new FrameLayout.LayoutParams(MP, MP));
         }
         applyLed();
