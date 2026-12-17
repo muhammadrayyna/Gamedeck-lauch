@@ -22,6 +22,7 @@ final class DeskHost {
         void settings();
         default void console() { }
         default void conPick(String pkg, int kind) { }
+        default void conClose() { }
         void quick();
         Set<String> favs();
         void toggleFav(String pkg);

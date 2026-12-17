@@ -355,13 +355,15 @@ public class MainActivity extends Activity {
         if (autoConsoleDone || store.geti("startMode", 0) != 1) return;
         if (!store.setupDone() || NameGate.get(store).isEmpty()) return;
         autoConsoleDone = true;
-        outer.postDelayed(this::showConsole, 700);
+        showConsole(true);
     }
 
-    private void showConsole() {
+    private void showConsole() { showConsole(false); }
+
+    private void showConsole(boolean instant) {
         if (deskHost == null) return;
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof ConsoleMode) return;
-        outer.addView(new ConsoleMode(this, newUi(), store, deskHost), new FrameLayout.LayoutParams(MP, MP));
+        outer.addView(new ConsoleMode(this, newUi(), store, deskHost, instant), new FrameLayout.LayoutParams(MP, MP));
     }
 
     private ConsoleMode topConsole() {
@@ -380,6 +382,7 @@ public class MainActivity extends Activity {
             public void settings() { showSettings(); }
             public void console() { showConsole(); }
             public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
+            public void conClose() { moveTaskToBack(true); }
             public void quick() { showQuickMenu(); }
             public void random() { playRandomV2(); }
             public boolean dnd() { return policyOk() && nm().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL; }
@@ -1084,6 +1087,7 @@ public class MainActivity extends Activity {
                 public void settings() { showSettings(); }
             public void console() { showConsole(); }
             public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
+            public void conClose() { moveTaskToBack(true); }
                 public void quick() { showQuickMenu(); }
                 public void assistant() { showAssistant(); }
                 public void miru() { showMiru(); }

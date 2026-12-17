@@ -78,7 +78,9 @@ final class ConsoleMode extends FrameLayout {
         }
     };
 
-    ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host) {
+    ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host) { this(c, ui, store, host, false); }
+
+    ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host, boolean instant) {
         super(c);
         this.u = ui;
         this.store = store;
@@ -107,8 +109,10 @@ final class ConsoleMode extends FrameLayout {
         stageBox = new FrameLayout(c);
         addView(stageBox, new LayoutParams(-1, -1));
 
-        setAlpha(0f);
-        animate().alpha(1f).setDuration(260).start();
+        if (!instant) {
+            setAlpha(0f);
+            animate().alpha(1f).setDuration(260).start();
+        }
 
         tab = Math.max(0, Math.min(tabCount() - 1, store.geti("con_tab", 0)));
         if (store.getb("con_skipuser", false)) goHome(); else showUser();
@@ -582,10 +586,10 @@ final class ConsoleMode extends FrameLayout {
         }
 
         View power = iconBtn(0, 34, 0x26FFFFFF);
-        power.setOnClickListener(v -> { host.tick(); exit(); });
+        power.setOnClickListener(v -> { host.tick(); powerMenu(); });
         f.addView(power, fp(dp(34), dp(34), Gravity.TOP | Gravity.START, 0.03f, 0.05f, 0, 0));
 
-        View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}}, this::goHome, this::exit);
+        View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}}, this::goHome, this::powerMenu);
         f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.055f, 0.035f));
         swap(f);
     }
@@ -1370,13 +1374,22 @@ final class ConsoleMode extends FrameLayout {
         }).start();
     }
 
+    /** tombol daya: bila Konsol adalah mode awal, tawarkan menutup AQXO; bila tidak, langsung ke Desktop */
+    private void powerMenu() {
+        if (store.geti("startMode", 0) != 1) { exit(); return; }
+        menuSheet("Keluar dari Konsol", new String[]{"Tutup AQXO (kembali ke layar HP)", "Buka Desktop AQXO", "Batal"}, new Runnable[]{
+                () -> { closePop(); host.conClose(); },
+                () -> { closePop(); exit(); },
+                this::closePop});
+    }
+
     /** tombol kembali: menutup lapisan paling atas dulu */
     boolean back() {
         if (popSheet != null) { closePop(); return true; }
         if (settingsSheet != null) { closeSettings(); return true; }
         if (stage == ST_LIB) { closeLib(); return true; }
         if (stage == ST_HOME && !store.getb("con_skipuser", false)) { showUser(); return true; }
-        exit();
+        powerMenu();
         return true;
     }
 
@@ -1399,7 +1412,7 @@ final class ConsoleMode extends FrameLayout {
         boolean ok = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER;
         if (stage == ST_USER) {
             if (ok) { goHome(); return true; }
-            if (k == KeyEvent.KEYCODE_BUTTON_B) { exit(); return true; }
+            if (k == KeyEvent.KEYCODE_BUTTON_B) { powerMenu(); return true; }
             return false;
         }
         if (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU) { toggleSettings(); return true; }
