@@ -55,6 +55,14 @@ final class ConsoleMode extends FrameLayout {
     private List<GameInfo> cur = new ArrayList<>();
     private final List<View> cards = new ArrayList<>();
     private Shelf shelf;
+    private FrameLayout vidSlot;
+    private java.io.File curVid;
+    private ImageView heroLogo;
+    private final java.util.HashMap<String, android.graphics.Bitmap> bmCache = new java.util.HashMap<>();
+    private FrameLayout popSheet;
+    private final List<Runnable> popActs = new ArrayList<>();
+    private final List<TextView> popRows = new ArrayList<>();
+    private int popIdx;
     private TextView heroTag;
     private int shelfCs, shelfGap;
     private ScrollView libScroll;
@@ -82,6 +90,8 @@ final class ConsoleMode extends FrameLayout {
         bgImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
         bgImg.setAlpha(0f);
         addView(bgImg, new LayoutParams(-1, -1));
+        vidSlot = new FrameLayout(c);
+        addView(vidSlot, new LayoutParams(-1, -1));
 
         View scrim = new View(c);
         GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -99,10 +109,47 @@ final class ConsoleMode extends FrameLayout {
         setAlpha(0f);
         animate().alpha(1f).setDuration(260).start();
 
+        tab = Math.max(0, Math.min(TABS.length - 1, store.geti("con_tab", 0)));
         if (store.getb("con_skipuser", false)) goHome(); else showUser();
     }
 
     // ------------------------------------------------------------ dasar
+    static java.io.File dir(Context c) { java.io.File d = new java.io.File(c.getFilesDir(), "console"); if (!d.exists()) d.mkdirs(); return d; }
+    private static String safe(String pkg) { return pkg.replaceAll("[^A-Za-z0-9._]", "_"); }
+    static java.io.File bannerImg(Context c, String pkg) { return new java.io.File(dir(c), safe(pkg) + "_bn.jpg"); }
+    static java.io.File bannerVid(Context c, String pkg) { return new java.io.File(dir(c), safe(pkg) + "_bv.mp4"); }
+    static java.io.File logoFile(Context c, String pkg) { return new java.io.File(dir(c), safe(pkg) + "_logo.png"); }
+
+    private android.graphics.Bitmap decode(java.io.File f, int max) {
+        String key = f.getAbsolutePath() + "@" + f.lastModified();
+        android.graphics.Bitmap c = bmCache.get(key);
+        if (c != null) return c;
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            int sm = 1;
+            while (o.outWidth / sm > max || o.outHeight / sm > max) sm *= 2;
+            android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
+            o2.inSampleSize = sm;
+            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o2);
+            if (b != null) {
+                if (bmCache.size() >= 6) bmCache.clear();
+                bmCache.put(key, b);
+            }
+            return b;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** dipanggil setelah banner atau logo kustom disimpan atau dihapus */
+    void refresh() {
+        bmCache.clear();
+        curVid = null;
+        if (stage != ST_USER) focusSel(false);
+    }
+
     private int dp(int v) { return u.dp(v); }
     private int sw() { android.util.DisplayMetrics m = getResources().getDisplayMetrics(); return Math.max(m.widthPixels, m.heightPixels); }
     private int sh() { android.util.DisplayMetrics m = getResources().getDisplayMetrics(); return Math.min(m.widthPixels, m.heightPixels); }
@@ -199,7 +246,67 @@ final class ConsoleMode extends FrameLayout {
         return row;
     }
 
-    private void detailSel() { if (sel >= 0 && sel < cur.size()) host.gameMenu(cur.get(sel)); }
+    private void detailSel() { gameSheet(); }
+
+    private void addPop(LinearLayout col, String label, Runnable r) {
+        TextView t = u.tv(label, 13, 0xFFFFFFFF, false);
+        t.setPadding(dp(14), dp(11), dp(14), dp(11));
+        t.setOnClickListener(v -> { host.tick(); r.run(); });
+        popRows.add(t);
+        popActs.add(r);
+        col.addView(t, u.lpm(-1, -2, 0, 2, 0, 0));
+    }
+
+    private void paintPop() {
+        for (int i = 0; i < popRows.size(); i++) popRows.get(i).setBackground(i == popIdx ? u.rr(0x33FFFFFF, 10) : null);
+    }
+
+    private void closePop() {
+        if (popSheet == null) return;
+        final View v = popSheet;
+        popSheet = null;
+        popRows.clear();
+        popActs.clear();
+        v.animate().alpha(0f).setDuration(120).withEndAction(() -> removeView(v)).start();
+    }
+
+    /** menu kecil untuk game terpilih: banner (gambar atau video) dan logo judul PNG */
+    private void gameSheet() {
+        if (sel < 0 || sel >= cur.size()) return;
+        final GameInfo g = cur.get(sel);
+        closePop();
+        popRows.clear();
+        popActs.clear();
+        popIdx = 0;
+        final FrameLayout ov = new FrameLayout(getContext());
+        ov.setBackgroundColor(0x88000000);
+        ov.setOnClickListener(v -> closePop());
+        LinearLayout col = u.vbox();
+        col.setPadding(dp(12), dp(14), dp(12), dp(12));
+        col.setBackground(u.rr(0xF2151821, 16));
+        col.setOnClickListener(v -> { });
+        col.addView(u.tv(g.label, 15, 0xFFFFFFFF, true), u.lpm(-2, -2, 14, 0, 0, 8));
+        addPop(col, "Ganti banner (gambar atau video)", () -> { closePop(); host.conPick(g.pkg, 0); });
+        if (bannerImg(getContext(), g.pkg).exists() || bannerVid(getContext(), g.pkg).exists()) {
+            addPop(col, "Hapus banner kustom", () -> {
+                bannerImg(getContext(), g.pkg).delete();
+                bannerVid(getContext(), g.pkg).delete();
+                closePop();
+                refresh();
+            });
+        }
+        addPop(col, "Ganti logo judul (PNG)", () -> { closePop(); host.conPick(g.pkg, 1); });
+        if (logoFile(getContext(), g.pkg).exists()) {
+            addPop(col, "Hapus logo judul", () -> { logoFile(getContext(), g.pkg).delete(); closePop(); refresh(); });
+        }
+        addPop(col, "Menu game lainnya", () -> { closePop(); host.gameMenu(g); });
+        ov.addView(col, new LayoutParams(Math.round(sw() * 0.4f), -2, Gravity.CENTER));
+        addView(ov, new LayoutParams(-1, -1));
+        popSheet = ov;
+        paintPop();
+        ov.setAlpha(0f);
+        ov.animate().alpha(1f).setDuration(140).start();
+    }
 
     // ------------------------------------------------------------ layar pilih pengguna
     private void showUser() {
@@ -260,13 +367,45 @@ final class ConsoleMode extends FrameLayout {
         return out;
     }
 
+    private void clearVideo() {
+        curVid = null;
+        vidSlot.removeAllViews();
+    }
+
     private void applyBackdrop(GameInfo g) {
-        if (store.geti("con_bg", 0) != 0 || g == null) {
+        int mode = store.geti("con_bg", 0);
+        float k = store.geti("con_bright", 100) / 100f;
+        if (mode == 2 || g == null) {
+            clearVideo();
             bgImg.animate().alpha(0f).setDuration(200).start();
             return;
         }
-        Drawable d = host.banner(g);
+        java.io.File vf = bannerVid(getContext(), g.pkg);
+        if (mode == 0 && store.getb("con_video", true) && vf.exists()) {
+            bgImg.animate().alpha(0f).setDuration(200).start();
+            if (!vf.equals(curVid)) {
+                curVid = vf;
+                vidSlot.removeAllViews();
+                VideoWallView v = new VideoWallView(getContext(), vf);
+                v.setBackgroundColor(0);
+                v.setAlpha(0f);
+                vidSlot.addView(v, new LayoutParams(-1, -1));
+                v.animate().alpha(1f).setDuration(500).start();
+            }
+            vidSlot.setAlpha(k);
+            return;
+        }
+        clearVideo();
+        Drawable d = null;
         float target = 0.95f;
+        if (mode == 0) {
+            java.io.File bi = bannerImg(getContext(), g.pkg);
+            if (bi.exists()) {
+                android.graphics.Bitmap bm = decode(bi, 1600);
+                if (bm != null) d = new android.graphics.drawable.BitmapDrawable(getResources(), bm);
+            }
+            if (d == null) d = host.banner(g);
+        }
         if (d == null) {
             d = ambient(host.cover(g));
             target = 0.8f;
@@ -276,8 +415,8 @@ final class ConsoleMode extends FrameLayout {
             return;
         }
         bgImg.setImageDrawable(d);
-        bgImg.setAlpha(0.15f);
-        ObjectAnimator.ofFloat(bgImg, View.ALPHA, 0.15f, target).setDuration(420).start();
+        bgImg.setAlpha(0.15f * k);
+        ObjectAnimator.ofFloat(bgImg, View.ALPHA, 0.15f * k, target * k).setDuration(420).start();
     }
 
     /** latar suasana dari warna ikon game: gambar kecil diperbesar sehingga halus seperti buram */
@@ -340,9 +479,11 @@ final class ConsoleMode extends FrameLayout {
         av.setGravity(Gravity.CENTER);
         av.setBackground(u.rr(u.accent, 100));
         tr.addView(av, u.lpm(dp(22), dp(22), 0, 0, 16, 0));
-        int b = battery();
-        if (b >= 0) tr.addView(u.tv(b + "%", 11, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 0, 12, 0));
-        tr.addView(clockView(13));
+        if (store.getb("con_clock", true)) {
+            int b = battery();
+            if (b >= 0) tr.addView(u.tv(b + "%", 11, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 0, 12, 0));
+            tr.addView(clockView(13));
+        }
         f.addView(tr, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.035f, 0.035f, 0));
 
         // deretan ikon game kecil di atas; kartu terpilih sedikit lebih besar
@@ -380,12 +521,21 @@ final class ConsoleMode extends FrameLayout {
 
         // judul besar, keterangan, tombol
         LinearLayout hero = u.vbox();
-        heroTitle = u.tv("", 24, 0xFFFFFFFF, false);
+        heroLogo = new ImageView(getContext());
+        heroLogo.setAdjustViewBounds(true);
+        heroLogo.setScaleType(ImageView.ScaleType.FIT_START);
+        heroLogo.setMaxHeight(Math.round(sh() * 0.17f));
+        heroLogo.setMaxWidth(Math.round(sw() * 0.4f));
+        heroLogo.setVisibility(GONE);
+        hero.addView(heroLogo, new LinearLayout.LayoutParams(-2, -2));
+        int tsz = store.geti("con_titlesz", 1);
+        heroTitle = u.tv("", tsz == 0 ? 19 : tsz == 2 ? 30 : 24, 0xFFFFFFFF, false);
         heroTitle.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
         heroTitle.setMaxLines(1);
         heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         heroSub = u.tv("", 12, 0xBBFFFFFF, false);
         heroSub.setMaxLines(2);
+        heroSub.setVisibility(store.getb("con_showdesc", true) ? VISIBLE : GONE);
         hero.addView(heroTitle);
         hero.addView(heroSub, u.lpm(-2, -2, 0, Math.round(sh() * 0.035f / u.d), 0, 0));
         LinearLayout acts = u.hbox();
@@ -398,10 +548,11 @@ final class ConsoleMode extends FrameLayout {
         TextView more = u.tv("\u22EF", 16, 0xFFFFFFFF, true);
         more.setGravity(Gravity.CENTER);
         more.setBackground(u.rr(0x992A2F3A, 22));
-        more.setOnClickListener(v -> { if (sel < cur.size()) host.gameMenu(cur.get(sel)); });
+        more.setOnClickListener(v -> { host.tick(); detailSel(); });
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Math.round(sh() * 0.09f), Math.round(sh() * 0.09f));
         mp.leftMargin = dp(10);
         acts.addView(more, mp);
+        acts.setVisibility(store.getb("con_showbtns", true) ? VISIBLE : GONE);
         hero.addView(acts, u.lpm(-2, -2, 0, Math.round(sh() * 0.05f / u.d), 0, 0));
         LayoutParams hl = new LayoutParams(Math.round(sw() * 0.55f), -2, Gravity.TOP | Gravity.START);
         hl.leftMargin = focusPx() - dp(2);
@@ -412,6 +563,7 @@ final class ConsoleMode extends FrameLayout {
         heroTag = u.tv("", 11, 0xFFFFFFFF, true);
         heroTag.setPadding(dp(10), dp(5), dp(10), dp(5));
         heroTag.setBackground(u.rr(0x99222630, 14));
+        heroTag.setVisibility(store.getb("con_showtag", true) ? VISIBLE : GONE);
         f.addView(heroTag, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.775f, 0.06f, 0));
 
         View hb = hintBar(new String[][]{{"\u2261", "Opsi"}, {"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}},
@@ -465,14 +617,15 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             boolean on = i == sel;
-            float sc = on ? (stage == ST_LIB ? 1.0f : 1.75f) : 1f;
+            float sc = on ? (stage == ST_LIB ? 1.0f : homeScale()) : 1f;
+            int dur = store.getb("con_anim", true) ? 170 : 0;
             int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
             if (stage == ST_HOME) {
                 c.setPivotX(0f);
                 c.setPivotY(0f);
-                int tx = focusPx() + (i - sel) * (shelfCs + shelfGap) + (i > sel ? Math.round(shelfCs * 0.75f) : 0);
+                int tx = focusPx() + (i - sel) * (shelfCs + shelfGap) + (i > sel ? Math.round(shelfCs * (homeScale() - 1f)) : 0);
                 float al = tx < Math.round(sw() * 0.044f) + shelfCs ? 0f : 1f;
-                if (animate) c.animate().translationX(tx).scaleX(sc).scaleY(sc).alpha(al).setDuration(170).start();
+                if (animate) c.animate().translationX(tx).scaleX(sc).scaleY(sc).alpha(al).setDuration(dur).start();
                 else { c.setTranslationX(tx); c.setScaleX(sc); c.setScaleY(sc); c.setAlpha(al); }
             } else {
                 if (csp > 0) { c.setPivotX(csp / 2f); c.setPivotY(csp / 2f); }
@@ -482,12 +635,22 @@ final class ConsoleMode extends FrameLayout {
             c.setTranslationZ(on ? dp(6) : 0);
             if (c instanceof ImageView) {
                 GradientDrawable g = u.rr(0xFF0B0C12, stage == ST_LIB ? 3 : 9);
-                if (on) g.setStroke(dp(stage == ST_LIB ? 2 : 1), 0xEEFFFFFF);
+                int fm = store.geti("con_focus", 0);
+                if (on && fm != 2) g.setStroke(dp(stage == ST_LIB ? 2 : 1), fm == 1 ? u.accent : 0xEEFFFFFF);
                 c.setBackground(g);
             }
         }
         GameInfo g = sel < cur.size() ? cur.get(sel) : null;
-        if (heroTitle != null) heroTitle.setText(g == null ? "AQXO Konsol" : g.label);
+        if (heroTitle != null) {
+            android.graphics.Bitmap lg = null;
+            if (g != null && stage == ST_HOME && logoFile(getContext(), g.pkg).exists()) lg = decode(logoFile(getContext(), g.pkg), 1000);
+            if (heroLogo != null) {
+                heroLogo.setImageBitmap(lg);
+                heroLogo.setVisibility(lg != null ? VISIBLE : GONE);
+            }
+            heroTitle.setVisibility(lg != null ? GONE : VISIBLE);
+            heroTitle.setText(g == null ? "AQXO Konsol" : g.label);
+        }
         if (heroTag != null) {
             long lp2 = g == null ? 0 : store.lastPlayed(g.pkg);
             heroTag.setText(g == null ? "" : lp2 > 0 ? "\u25CF  Sudah dimainkan" : "\u25CF  Belum dimainkan");
@@ -510,6 +673,11 @@ final class ConsoleMode extends FrameLayout {
         }
     }
 
+    private float homeScale() {
+        int m = store.geti("con_scale", 1);
+        return m == 0 ? 1.4f : m == 2 ? 2.1f : 1.75f;
+    }
+
     private void launchSel() {
         if (sel < 0 || sel >= cur.size()) return;
         host.launch(cur.get(sel));
@@ -530,6 +698,8 @@ final class ConsoleMode extends FrameLayout {
         if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
         heroSub = null;
         heroTag = null;
+        heroLogo = null;
+        clearVideo();
         bgImg.animate().alpha(0f).setDuration(200).start();
         setBackgroundColor(0xFF06070B);
 
@@ -622,28 +792,62 @@ final class ConsoleMode extends FrameLayout {
         col.addView(u.tv("Pengaturan Konsol", 17, 0xFFFFFFFF, true));
         col.addView(u.tv("Terpisah dari pengaturan Desktop.", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 6));
 
-        col.addView(u.sec("Ukuran kartu"));
+        col.addView(u.sec("Rak game"));
+        col.addView(u.tv("Ukuran kartu", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
         col.addView(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_card", 1), i -> { store.puti("con_card", i); rebuildStage(); }));
+        col.addView(u.tv("Pembesaran kartu terpilih", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
+        col.addView(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_scale", 1), i -> { store.puti("con_scale", i); rebuildStage(); }));
+        col.addView(u.tv("Bingkai kartu terpilih", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
+        col.addView(u.chips(new String[]{"Putih", "Warna aksen", "Tanpa"}, store.geti("con_focus", 0), i -> { store.puti("con_focus", i); rebuildStage(); }));
+        col.addView(u.tv("Urutan game", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
+        col.addView(u.chips(new String[]{"Terakhir dimainkan", "Nama A-Z"}, store.geti("con_sort", 0), i -> { store.puti("con_sort", i); sel = 0; rebuildStage(); }));
+        col.addView(u.tv("Tab saat dibuka", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
+        col.addView(u.chips(new String[]{"Semua", "Favorit", "Terakhir"}, store.geti("con_tab", 0), i -> store.puti("con_tab", i)));
+        col.addView(u.toggle("Animasi geser", "Kartu bergeser halus saat berpindah", store.getb("con_anim", true), b -> store.putb("con_anim", b)),
+                u.lpm(-1, -2, 0, 8, 0, 0));
 
         col.addView(u.sec("Latar belakang"));
-        col.addView(u.chips(new String[]{"Banner game", "Warna polos"}, store.geti("con_bg", 0), i -> { store.puti("con_bg", i); rebuildStage(); }));
-        col.addView(u.sec("Warna latar"));
+        col.addView(u.chips(new String[]{"Banner kustom", "Suasana warna", "Warna polos"}, store.geti("con_bg", 0), i -> { store.puti("con_bg", i); rebuildStage(); }));
+        col.addView(u.slider("Kecerahan latar", 20, 100, store.geti("con_bright", 100), "%", v -> { store.puti("con_bright", v); bgImg.setAlpha(0.95f * v / 100f); vidSlot.setAlpha(v / 100f); }),
+                u.lpm(-1, -2, 0, 8, 0, 0));
+        col.addView(u.toggle("Putar video banner", "Video hanya diputar bila game punya banner video. Menambah pemakaian baterai.", store.getb("con_video", true),
+                b -> { store.putb("con_video", b); refresh(); }), u.lpm(-1, -2, 0, 8, 0, 0));
+        col.addView(u.tv("Warna latar polos dan suasana", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
         col.addView(u.chips(WALLN, store.geti("con_wall", 3), i -> { store.puti("con_wall", i); setBackground(wallGradient()); }));
-
-        col.addView(u.sec("Urutan game"));
-        col.addView(u.chips(new String[]{"Terakhir dimainkan", "Nama A-Z"}, store.geti("con_sort", 0), i -> { store.puti("con_sort", i); sel = 0; rebuildStage(); }));
-
-        col.addView(u.sec("Lainnya"));
         col.addView(u.toggle("Partikel cahaya", "Titik cahaya yang melayang pelan", store.getb("con_bokeh", false), b -> {
             store.putb("con_bokeh", b);
             bokeh.setVisibility(b ? VISIBLE : GONE);
-        }), u.lpm(-1, -2, 0, 4, 0, 0));
-        col.addView(u.toggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),
+        }), u.lpm(-1, -2, 0, 8, 0, 0));
+
+        col.addView(u.sec("Judul dan tombol"));
+        col.addView(u.tv("Ukuran judul game", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
+        col.addView(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_titlesz", 1), i -> { store.puti("con_titlesz", i); rebuildStage(); }));
+        col.addView(u.toggle("Keterangan di bawah judul", "Terakhir dimainkan", store.getb("con_showdesc", true), b -> { store.putb("con_showdesc", b); rebuildStage(); }),
+                u.lpm(-1, -2, 0, 8, 0, 0));
+        col.addView(u.toggle("Tombol Main dan menu", "Pil Main dan tombol titik tiga", store.getb("con_showbtns", true), b -> { store.putb("con_showbtns", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
-        col.addView(u.toggle("Petunjuk tombol", "Tampilkan bilah petunjuk di bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
+        col.addView(u.toggle("Chip status", "Sudah atau belum dimainkan", store.getb("con_showtag", true), b -> { store.putb("con_showtag", b); rebuildStage(); }),
+                u.lpm(-1, -2, 0, 6, 0, 0));
+        col.addView(u.toggle("Jam dan baterai", "Di pojok kanan atas", store.getb("con_clock", true), b -> { store.putb("con_clock", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
         col.addView(u.toggle("Jam 24 jam", "Matikan untuk format AM/PM", store.getb("con_clock24", true), b -> { store.putb("con_clock24", b); if (clockTv != null) clockTv.setText(clockText()); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
+        col.addView(u.tv("Banner video dan logo judul PNG diatur per game: tekan Detail (X) atau tombol titik tiga.", 11, 0x99FFFFFF, false),
+                u.lpm(-2, -2, 2, 8, 0, 0));
+
+        col.addView(u.sec("Lainnya"));
+        col.addView(u.toggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),
+                u.lpm(-1, -2, 0, 4, 0, 0));
+        col.addView(u.toggle("Petunjuk tombol", "Bilah petunjuk di kanan bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
+                u.lpm(-1, -2, 0, 6, 0, 0));
+        TextView reset = u.tv("Atur ulang pengaturan Konsol", 13, 0xFFFFFFFF, true);
+        reset.setGravity(Gravity.CENTER);
+        reset.setPadding(0, dp(11), 0, dp(11));
+        GradientDrawable rg = u.rr(0x22FFFFFF, 22);
+        rg.setStroke(dp(1), 0x55FFFFFF);
+        reset.setBackground(rg);
+        reset.setOnClickListener(v -> { resetSettings(); closeSettings(); rebuildStage(); setBackground(wallGradient()); });
+        col.addView(reset, u.lpm(-1, -2, 0, 14, 0, 0));
 
         TextView out = u.tv("Keluar ke Desktop", 14, 0xFF05060A, true);
         out.setGravity(Gravity.CENTER);
@@ -658,6 +862,18 @@ final class ConsoleMode extends FrameLayout {
         settingsSheet = sheet;
         sheet.setAlpha(0f);
         sheet.animate().alpha(1f).setDuration(160).start();
+    }
+
+    /** mengembalikan semua pengaturan Konsol ke bawaan (banner dan logo per game tidak dihapus) */
+    private void resetSettings() {
+        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz"};
+        int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1};
+        for (int i = 0; i < ik.length; i++) store.puti(ik[i], iv[i]);
+        String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints"};
+        boolean[] bv = {true, true, false, true, true, true, true, true, false, true};
+        for (int i = 0; i < bk.length; i++) store.putb(bk[i], bv[i]);
+        bokeh.setVisibility(GONE);
+        refresh();
     }
 
     private void closeSettings() {
@@ -683,6 +899,7 @@ final class ConsoleMode extends FrameLayout {
 
     /** tombol kembali: menutup lapisan paling atas dulu */
     boolean back() {
+        if (popSheet != null) { closePop(); return true; }
         if (settingsSheet != null) { closeSettings(); return true; }
         if (stage == ST_LIB) { closeLib(); return true; }
         if (stage == ST_HOME && !store.getb("con_skipuser", false)) { showUser(); return true; }
@@ -691,6 +908,16 @@ final class ConsoleMode extends FrameLayout {
     }
 
     boolean key(int k) {
+        if (popSheet != null) {
+            if (k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE) { closePop(); return true; }
+            if (k == KeyEvent.KEYCODE_DPAD_UP) { popIdx = Math.max(0, popIdx - 1); paintPop(); return true; }
+            if (k == KeyEvent.KEYCODE_DPAD_DOWN) { popIdx = Math.min(popRows.size() - 1, popIdx + 1); paintPop(); return true; }
+            if (k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+                if (popIdx < popActs.size()) popActs.get(popIdx).run();
+                return true;
+            }
+            return true;
+        }
         if (settingsSheet != null) {
             if (k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE) { closeSettings(); return true; }
             if (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU) { closeSettings(); return true; }
@@ -707,7 +934,7 @@ final class ConsoleMode extends FrameLayout {
         if (k == KeyEvent.KEYCODE_BUTTON_R1) { setTab(tab + 1); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_B) { back(); return true; }
         if (ok) { launchSel(); return true; }
-        if (k == KeyEvent.KEYCODE_BUTTON_X) { if (sel < cur.size()) host.gameMenu(cur.get(sel)); return true; }
+        if (k == KeyEvent.KEYCODE_BUTTON_X) { detailSel(); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_Y) { if (stage == ST_HOME) openLib(); else closeLib(); return true; }
         int n = cur.size();
         if (n == 0) return false;

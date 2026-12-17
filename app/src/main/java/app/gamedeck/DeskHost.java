@@ -21,6 +21,7 @@ final class DeskHost {
         View advanced();         // pengaturan lama (tema, LED, font, jam, intro)
         void settings();
         default void console() { }
+        default void conPick(String pkg, int kind) { }
         void quick();
         Set<String> favs();
         void toggleFav(String pkg);

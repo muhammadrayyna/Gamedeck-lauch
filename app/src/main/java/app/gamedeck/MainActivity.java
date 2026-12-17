@@ -274,6 +274,80 @@ public class MainActivity extends Activity {
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
     }
 
+    private static final int REQ_CON = 9051;
+    private String conPkg;
+    private int conKind;
+
+    private void conPickMedia(String pkg, int kind) {
+        conPkg = pkg;
+        conKind = kind;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        if (kind == 0) {
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+        } else {
+            i.setType("image/*");
+        }
+        try { startActivityForResult(i, REQ_CON); } catch (Exception e) { toast("Tidak bisa membuka pemilih berkas."); }
+    }
+
+    private Bitmap decodeSampled(Uri uri, int max) throws IOException {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        InputStream in = getContentResolver().openInputStream(uri);
+        BitmapFactory.decodeStream(in, null, o);
+        if (in != null) in.close();
+        int sm = 1;
+        while (o.outWidth / sm > max || o.outHeight / sm > max) sm *= 2;
+        BitmapFactory.Options o2 = new BitmapFactory.Options();
+        o2.inSampleSize = sm;
+        in = getContentResolver().openInputStream(uri);
+        Bitmap b = BitmapFactory.decodeStream(in, null, o2);
+        if (in != null) in.close();
+        return b;
+    }
+
+    /** menyimpan banner (gambar atau video) atau logo judul kustom milik satu game untuk mode Konsol */
+    private void saveConsoleMedia(final Uri uri) {
+        final String pkg = conPkg;
+        final int kind = conKind;
+        if (pkg == null) return;
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                String mt = getContentResolver().getType(uri);
+                if (mt == null) mt = "";
+                if (kind == 0 && mt.startsWith("video/")) {
+                    File out = ConsoleMode.bannerVid(this, pkg);
+                    try (InputStream in = getContentResolver().openInputStream(uri); FileOutputStream os = new FileOutputStream(out)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while (in != null && (n = in.read(buf)) > 0) os.write(buf, 0, n);
+                    }
+                    ConsoleMode.bannerImg(this, pkg).delete();
+                    ok = out.length() > 0;
+                } else {
+                    Bitmap bm = decodeSampled(uri, kind == 0 ? 2000 : 1000);
+                    if (bm != null) {
+                        File out = kind == 0 ? ConsoleMode.bannerImg(this, pkg) : ConsoleMode.logoFile(this, pkg);
+                        try (FileOutputStream os = new FileOutputStream(out)) {
+                            bm.compress(kind == 0 ? Bitmap.CompressFormat.JPEG : Bitmap.CompressFormat.PNG, 90, os);
+                        }
+                        if (kind == 0) ConsoleMode.bannerVid(this, pkg).delete();
+                        ok = true;
+                    }
+                }
+            } catch (Exception ignored) { }
+            final boolean fin = ok;
+            runOnUiThread(() -> {
+                ConsoleMode c = topConsole();
+                if (c != null) c.refresh();
+                toast(fin ? "Tersimpan." : "Gagal menyimpan berkas.");
+            });
+        }).start();
+    }
+
     private void showConsole() {
         if (deskHost == null) return;
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof ConsoleMode) return;
@@ -295,6 +369,7 @@ public class MainActivity extends Activity {
             public void open(int page) { if (v2 != null) v2.show(page); }
             public void settings() { showSettings(); }
             public void console() { showConsole(); }
+            public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
             public void quick() { showQuickMenu(); }
             public void random() { playRandomV2(); }
             public boolean dnd() { return policyOk() && nm().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL; }
@@ -998,6 +1073,7 @@ public class MainActivity extends Activity {
                 public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
             public void console() { showConsole(); }
+            public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
                 public void quick() { showQuickMenu(); }
                 public void assistant() { showAssistant(); }
                 public void miru() { showMiru(); }
@@ -3001,6 +3077,8 @@ public class MainActivity extends Activity {
             saveGlobalImage(d.getData(), "banner_g.jpg", 1600, false);
         } else if (requestCode == REQ_CHAR && resultCode == RESULT_OK && d != null && d.getData() != null) {
             saveGlobalImage(d.getData(), "char.png", 700, true);
+        } else if (requestCode == REQ_CON && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            saveConsoleMedia(d.getData());
         }
     }
 
