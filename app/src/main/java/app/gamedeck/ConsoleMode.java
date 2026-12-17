@@ -80,7 +80,10 @@ final class ConsoleMode extends FrameLayout {
 
     ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host) { this(c, ui, store, host, false); }
 
-    ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host, boolean instant) {
+    ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host, boolean instant) { this(c, ui, store, host, instant, false); }
+
+    /** resume = true: kembali ke rak terakhir (setelah game ditutup atau aplikasi dibuat ulang) tanpa layar pilih pengguna */
+    ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host, boolean instant, boolean resume) {
         super(c);
         this.u = ui;
         this.store = store;
@@ -115,7 +118,13 @@ final class ConsoleMode extends FrameLayout {
         }
 
         tab = Math.max(0, Math.min(tabCount() - 1, store.geti("con_tab", 0)));
-        if (store.getb("con_skipuser", false)) goHome(); else showUser();
+        if (resume) {
+            tab = Math.max(0, Math.min(tabCount() - 1, store.geti("con_curtab", tab)));
+            String lp = store.gets("con_lastpkg", "");
+            List<GameInfo> l = listFor(tab);
+            for (int i = 0; i < l.size(); i++) if (l.get(i).pkg.equals(lp)) sel = i;
+            goHome();
+        } else if (store.getb("con_skipuser", false)) goHome(); else showUser();
     }
 
     // ------------------------------------------------------------ dasar
@@ -191,7 +200,11 @@ final class ConsoleMode extends FrameLayout {
         return n.isEmpty() ? "Pemain" : n;
     }
 
-    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(tickClock); }
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        store.putb("conOpen", true);
+        post(tickClock);
+    }
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         removeCallbacks(tickClock);
@@ -1117,6 +1130,7 @@ final class ConsoleMode extends FrameLayout {
         if (t == tab && stage == ST_HOME) return;
         tab = t;
         sel = 0;
+        store.puti("con_curtab", t);
         if (stage == ST_LIB) buildLib(); else buildHome();
     }
 
@@ -1188,6 +1202,8 @@ final class ConsoleMode extends FrameLayout {
 
     private void launchSel() {
         if (sel < 0 || sel >= cur.size()) return;
+        store.puts("con_lastpkg", cur.get(sel).pkg);
+        store.puti("con_curtab", tab);
         host.launch(cur.get(sel));
     }
 
@@ -1522,6 +1538,7 @@ final class ConsoleMode extends FrameLayout {
 
     // ------------------------------------------------------------ keluar, tombol
     void exit() {
+        store.putb("conOpen", false);
         animate().alpha(0f).setDuration(200).withEndAction(() -> {
             ViewGroup p = (ViewGroup) getParent();
             if (p != null) p.removeView(this);

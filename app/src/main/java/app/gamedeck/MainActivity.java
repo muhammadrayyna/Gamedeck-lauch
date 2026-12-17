@@ -206,7 +206,13 @@ public class MainActivity extends Activity {
         applyTheme();
         buildUi();
         if (savedInstanceState == null) playSplash();
-        else DesktopV3.bootReady();
+        else {
+            DesktopV3.bootReady();
+            // activity dibuat ulang (misalnya setelah game berat ditutup): kembalikan Konsol bila sebelumnya terbuka
+            if (store.getb("conOpen", false) && store.setupDone() && !NameGate.get(store).isEmpty()) {
+                outer.post(() -> showConsole(true, true));
+            }
+        }
         if (!store.setupDone()) outer.postDelayed(this::showWizard, introRaw(true) != 0 ? 6800 : 200);
         else if (NameGate.get(store).isEmpty()) outer.postDelayed(this::showNameGate, 1800);
     }
@@ -352,18 +358,19 @@ public class MainActivity extends Activity {
 
     /** bila "Mode saat dibuka" = Konsol: buka Konsol sekali saat AQXO dimulai, setelah intro selesai */
     private void maybeAutoConsole() {
-        if (autoConsoleDone || store.geti("startMode", 0) != 1) return;
+        boolean resume = store.getb("conOpen", false);
+        if (autoConsoleDone || (store.geti("startMode", 0) != 1 && !resume)) return;
         if (!store.setupDone() || NameGate.get(store).isEmpty()) return;
         autoConsoleDone = true;
-        showConsole(true);
+        showConsole(true, resume);
     }
 
-    private void showConsole() { showConsole(false); }
+    private void showConsole() { showConsole(false, false); }
 
-    private void showConsole(boolean instant) {
+    private void showConsole(boolean instant, boolean resume) {
         if (deskHost == null) return;
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof ConsoleMode) return;
-        outer.addView(new ConsoleMode(this, newUi(), store, deskHost, instant), new FrameLayout.LayoutParams(MP, MP));
+        outer.addView(new ConsoleMode(this, newUi(), store, deskHost, instant, resume), new FrameLayout.LayoutParams(MP, MP));
     }
 
     private ConsoleMode topConsole() {
