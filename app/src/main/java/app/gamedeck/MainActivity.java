@@ -368,7 +368,8 @@ public class MainActivity extends Activity {
 
     /** bila "Mode saat dibuka" = Konsol: buka Konsol sekali saat AQXO dimulai, setelah intro selesai */
     private void maybeAutoConsole() {
-        boolean resume = store.getb("conOpen", false);
+        boolean resume = store.getb("conOpen", false) && store.getb("con_afterGame", false);
+        store.putb("con_afterGame", false);
         if (autoConsoleDone || (store.geti("startMode", 0) != 1 && !resume)) return;
         if (!store.setupDone() || NameGate.get(store).isEmpty()) return;
         autoConsoleDone = true;

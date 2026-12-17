@@ -1263,6 +1263,7 @@ final class ConsoleMode extends FrameLayout {
         store.puts("con_lastpkg", cur.get(sel).pkg);
         store.puti("con_curtab", tab);
         if (buddy != null) buddy.onLaunch(cur.get(sel).label);
+        store.putb("con_afterGame", true);
         host.launch(cur.get(sel));
     }
 

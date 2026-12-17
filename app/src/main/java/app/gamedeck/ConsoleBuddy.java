@@ -99,8 +99,8 @@ final class ConsoleBuddy extends FrameLayout {
 
     // ------------------------------------------------------------ siklus
     private int layerW() { return getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels; }
-    private float minX() { return layerW() * 0.44f; }
-    private float maxX() { return Math.max(minX() + 1, layerW() * 0.80f - aw); }
+    private float minX() { return layerW() * 0.36f; }
+    private float maxX() { return Math.max(minX() + 1, layerW() * 0.72f - aw * 0.55f); }
 
     /** 0 layar pengguna, 1 rak, 2 Pustaka, 3 pengaturan/menu terbuka */
     void setStage(int st) {
