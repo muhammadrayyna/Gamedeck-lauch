@@ -16,6 +16,7 @@ import android.widget.TextView;
 /** Studio: semua kustomisasi tampilan (latar, banner, ikon menu, desain, karakter, tema) dalam satu tempat. */
 final class StudioPage extends LinearLayout {
     interface Host {
+        default void desk() { }     // terapkan pengaturan desktop (ikon, bilah)
         void look();                 // segarkan latar, banner, bilah atas (ringan)
         void relayout();             // bangun ulang halaman aktif
         void rebuild();              // bangun ulang seluruh tampilan (tema)
@@ -34,8 +35,8 @@ final class StudioPage extends LinearLayout {
     }
 
     static int CAT = 0;
-    static final String[] CATS = {"Latar", "Karakter", "Tema"};
-    static final String[] CGLYPH = {"▨", "☺", "◐"};
+    static final String[] CATS = {"Latar", "Desktop", "Karakter", "Tema"};
+    static final String[] CGLYPH = {"▨", "▦", "☺", "◐"};
     static final String[] WALL_NAMES = {"Senja", "Samudra", "Hutan", "Malam", "Neon", "Abu"};
 
     private final Ui u;
@@ -83,7 +84,8 @@ final class StudioPage extends LinearLayout {
         sv.addView(col);
         switch (CAT) {
             case 0: wall(col); break;
-            case 1: character(col); break;
+            case 1: desktopPage(col); break;
+            case 2: character(col); break;
             default: theme(col); break;
         }
         pane.addView(sv, new FrameLayout.LayoutParams(-1, -1));
@@ -143,6 +145,33 @@ final class StudioPage extends LinearLayout {
 
     // ---------------------------------------------------------------- banner
     // ---------------------------------------------------------------- karakter
+    private void desktopPage(LinearLayout col) {
+        col.addView(u.sec("Ukuran ikon desktop"));
+        col.addView(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskIconSize", 1), i -> { store.puti("deskIconSize", i); host.desk(); }));
+        col.addView(u.toggle("Nama di bawah ikon", "Tampilkan atau sembunyikan label ikon", store.getb("deskLabels", true), b -> { store.putb("deskLabels", b); host.desk(); }),
+                u.lpm(-1, -2, 0, 8, 0, 0));
+        col.addView(u.sec("Letak ikon"));
+        col.addView(u.chips(new String[]{"Kiri", "Kanan"}, store.geti("deskIconSide", store.geti("osStyle", 0) == 1 ? 1 : 0), i -> { store.puti("deskIconSide", i); host.desk(); }));
+
+        col.addView(u.sec("Sudut jendela"));
+        col.addView(u.chips(new String[]{"Otomatis", "Tajam", "Sedang", "Bulat"}, store.geti("winRound", -1) + 1, i -> { store.puti("winRound", i - 1); }));
+        col.addView(u.slider("Transparansi jendela", 60, 100, store.geti("winAlpha", 96), "%", v -> store.puti("winAlpha", v)),
+                u.lpm(-1, -2, 0, 10, 0, 0));
+        col.addView(u.tv("Sudut dan transparansi berlaku untuk jendela yang dibuka berikutnya.", 11, u.muted, false), u.lpm(-2, -2, 2, 2, 0, 0));
+
+        col.addView(u.sec("Bilah"));
+        col.addView(u.slider("Transparansi bilah", 30, 100, store.geti("barAlpha", 100), "%", v -> { store.puti("barAlpha", v); host.desk(); }),
+                u.lpm(-1, -2, 0, 0, 0, 0));
+        col.addView(u.sec("Game di bilah atau dock"));
+        int pv = store.geti("deskPins", -1);
+        int sel = pv < 0 ? 0 : pv == 0 ? 1 : pv == 2 ? 2 : pv == 4 ? 3 : 4;
+        col.addView(u.chips(new String[]{"Otomatis", "Tanpa game", "2", "4", "6"}, sel, i -> {
+            store.puti("deskPins", i == 0 ? -1 : i == 1 ? 0 : i == 2 ? 2 : i == 3 ? 4 : 6);
+            host.desk();
+        }));
+        col.addView(u.tv("Widget jam diatur di Pengaturan > Tampilan.", 11, u.muted, false), u.lpm(-2, -2, 2, 12, 0, 0));
+    }
+
     private void character(LinearLayout col) {
         col.addView(u.toggle("Miru muncul sebagai bubble", "Muncul sendiri dari samping atau bawah (semua tema)", store.getb("popOn", true), b -> store.putb("popOn", b)), u.lpm(-1, -2, 0, 0, 0, 4));
 

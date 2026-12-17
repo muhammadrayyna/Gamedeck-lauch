@@ -493,7 +493,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         desk.removeAllViews();
         int h = desk.getHeight();
         if (h <= 0) { desk.post(this::buildDesktop); return; }
-        int cellH = u.dp(58);
+        int cellH = u.dp(cellHdp());
         int rows = Math.max(1, h / cellH);
         deskRows = rows;
         LinearLayout cols = u.hbox();
@@ -506,9 +506,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         for (int i = 0; i < total; i++) {
             if (n % rows == 0) {
                 colL = u.vbox();
-                // Mac: kolom bertambah dari kanan ke kiri
-                if (style == MAC) cols.addView(colL, 0, new LinearLayout.LayoutParams(u.dp(62), -1));
-                else cols.addView(colL, new LinearLayout.LayoutParams(u.dp(62), -1));
+                // rata kanan: kolom bertambah dari kanan ke kiri
+                if (iconsRight()) cols.addView(colL, 0, new LinearLayout.LayoutParams(u.dp(colWdp()), -1));
+                else cols.addView(colL, new LinearLayout.LayoutParams(u.dp(colWdp()), -1));
             }
             View cell = i < sys.length ? sysIcon(sys[i]) : gameIcon(games.get(i - sys.length));
             colL.addView(cell, new LinearLayout.LayoutParams(-1, cellH));
@@ -526,7 +526,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             n++;
         }
         LayoutParams lp = new LayoutParams(-2, -1);
-        if (style == MAC) lp.gravity = Gravity.END;
+        if (iconsRight()) lp.gravity = Gravity.END;
         desk.addView(cols, lp);
         addWidget(cols.getChildCount());
         animateDesk = false;
@@ -541,7 +541,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void addWidget(int colCount) {
         if (!store.getb("deskWidget", true)) return;
         float dpw = desk.getWidth() / u.dp(1);
-        if (colCount * 62 + 200 > dpw) return;
+        if (colCount * colWdp() + 200 > dpw) return;
         int sz = store.geti("deskWidgetSize", 1);
         float k = sz == 0 ? 0.75f : sz == 2 ? 1.25f : 1f;
         boolean left = store.geti("deskWidgetPos", style == MAC ? 1 : 0) == 1;
@@ -617,8 +617,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         iv.setBackground(u.rr(0xFF0B0C12, 10));
         roundClip(iv, 10);
-        c.addView(iv, new LinearLayout.LayoutParams(u.dp(32), u.dp(32)));
-        TextView t = u.tv(label, 9, 0xFFFFFFFF, false);
+        c.addView(iv, new LinearLayout.LayoutParams(u.dp(iconSz()), u.dp(iconSz())));
+        if (!labels()) return c;
+        TextView t = u.tv(label, lblSp(), 0xFFFFFFFF, false);
         t.setMaxLines(2);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER);
@@ -718,11 +719,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
             bg.setStroke(u.dp(1), (u.accent & 0xFFFFFF) | 0x99000000);
             c.setBackground(bg);
         }
-        c.addView(g, new LinearLayout.LayoutParams(u.dp(32), u.dp(32)));
-        TextView t = u.tv(name, 9, 0xFFFFFFFF, false);
+        c.addView(g, new LinearLayout.LayoutParams(u.dp(iconSz()), u.dp(iconSz())));
+        if (labels()) {
+        TextView t = u.tv(name, lblSp(), 0xFFFFFFFF, false);
         t.setGravity(Gravity.CENTER);
         t.setShadowLayer(u.dp(2), 0, u.dp(1), 0xCC000000);
         c.addView(t, u.lpm(-1, -2, 0, 3, 0, 0));
+        }
         c.setOnClickListener(v -> { host.tick(); if (page == 6) host.settings(); else if (page == 7) host.miru(); else open(page); });
         u.press(c);
         return c;
@@ -981,6 +984,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void addChrome(View v, LayoutParams lp) {
         chrome.add(v);
         addView(v, lp);
+        applyBarAlpha();
     }
 
     private LayoutParams gp(int w, int h, int gravity) {
@@ -1147,7 +1151,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void winTasks() {
         if (tasks == null) return;
         tasks.removeAllViews();
-        List<Object> items = pinned(2);
+        List<Object> items = pinned(pins(2));
         for (Win w : wins) {
             boolean has = false;
             for (Object o : items) if (o instanceof Integer && (Integer) o == w.page) has = true;
@@ -1394,7 +1398,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         first.addView(new View(getContext()), u.lpm(u.dp(4), u.dp(4), 0, 2, 0, 0));
         first.setOnClickListener(v -> { host.tick(); showApps(); });
         dockRow.addView(first, u.lpm(-2, -2, 0, 0, 8, 0));
-        List<Object> items = pinned(3);
+        List<Object> items = pinned(pins(3));
         for (int i = 0; i < items.size(); i++) {
             Object it = items.get(i);
             if (i == 5) {
@@ -1529,7 +1533,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void ubuSideContent() {
         sideList.removeAllViews();
-        for (final Object it : pinned(3)) {
+        for (final Object it : pinned(pins(3))) {
             FrameLayout f = new FrameLayout(getContext());
             boolean run = running(it);
             boolean foc = it instanceof Integer && focused != null && !focused.min && focused.page == (Integer) it;
@@ -1572,7 +1576,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         ln.setOnClickListener(v -> { host.tick(); showApps(); });
         u.press(ln);
         dockRow.addView(ln, u.lpm(u.dp(32), u.dp(32), 0, 0, 8, 0));
-        for (final Object it : pinned(2)) {
+        for (final Object it : pinned(pins(2))) {
             LinearLayout item = u.vbox();
             item.setGravity(Gravity.CENTER_HORIZONTAL);
             item.addView(dockIcon(it, 26), new LinearLayout.LayoutParams(u.dp(26), u.dp(26)));
@@ -2010,6 +2014,36 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return null;
     }
 
+    // ---- kustomisasi desktop (Studio > Desktop)
+    private int iconSz() { int s = store.geti("deskIconSize", 1); return s == 0 ? 26 : s == 2 ? 40 : 32; }
+    private int cellHdp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 52 : s == 2 ? 68 : 58; }
+    private int colWdp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 56 : s == 2 ? 74 : 62; }
+    private float lblSp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 8f : s == 2 ? 10f : 9f; }
+    private boolean labels() { return store.getb("deskLabels", true); }
+    private boolean iconsRight() { return store.geti("deskIconSide", style == MAC ? 1 : 0) == 1; }
+    private int pins(int def) { int v = store.geti("deskPins", -1); return v < 0 ? def : v; }
+
+    private int winRadius() {
+        int r = store.geti("winRound", -1);
+        return r < 0 ? radius() : r == 0 ? 3 : r == 1 ? 12 : 22;
+    }
+
+    private int winAlpha(int base) {
+        int pct = store.geti("winAlpha", 96);
+        int a = Math.round(((base >>> 24) & 0xFF) * pct / 96f);
+        return (Math.min(255, a) << 24) | (base & 0xFFFFFF);
+    }
+
+    /** transparansi bilah: hanya latar bilah yang berubah, ikon dan teks tetap jelas */
+    private void applyBarAlpha() {
+        if (style == CLS) return;
+        int pct = store.geti("barAlpha", 100);
+        for (View v : chrome) {
+            Drawable bg = v.getBackground();
+            if (bg != null) { bg = bg.mutate(); bg.setAlpha(Math.round(255 * pct / 100f)); }
+        }
+    }
+
     private int radius() { return style == CLS ? 0 : style == UBU ? 10 : style == CHR ? 12 : style == MAC ? 12 : 14; }
 
     private int titleH() { return u.dp(style == CLS ? 24 : 30); }
@@ -2041,12 +2075,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (style == CLS) {
             f.setBackground(bevel(true));
         } else {
-            GradientDrawable bg = u.rr(style == CHR ? 0xFA14161C : 0xF40E1016, radius());
+            GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : 0xF40E1016), winRadius());
             bg.setStroke(u.dp(1), 0x44FFFFFF);
             f.setBackground(bg);
         }
         f.setElevation(u.dp(12));
-        final float rad = u.dp(radius());
+        final float rad = u.dp(winRadius());
         f.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View vw, android.graphics.Outline o) {
                 o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), rad);
@@ -2407,6 +2441,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private StudioPage.Host studioHost() {
         return new StudioPage.Host() {
             public void look() { applyWall(); }
+            public void desk() { buildDesktop(); applyBarAlpha(); buildChromeContent(); }
             public void relayout() { }
             public void rebuild() { host.rebuild(); }
             public void pick(int k) { host.pick(k); }
