@@ -147,7 +147,7 @@ final class ConsoleMode extends FrameLayout {
     void refresh() {
         bmCache.clear();
         curVid = null;
-        if (stage != ST_USER) focusSel(false);
+        if (stage != ST_USER) focusSel(false); else showUser();
     }
 
     private int dp(int v) { return u.dp(v); }
@@ -187,9 +187,14 @@ final class ConsoleMode extends FrameLayout {
     }
 
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); post(tickClock); }
-    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(tickClock); }
+    @Override protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(tickClock);
+        if (pulse != null) { pulse.cancel(); pulse = null; }
+    }
 
     private void swap(View v) {
+        if (pulse != null) { pulse.cancel(); pulse = null; }
         stageBox.removeAllViews();
         stageBox.addView(v, new LayoutParams(-1, -1));
         v.setAlpha(0f);
@@ -309,44 +314,266 @@ final class ConsoleMode extends FrameLayout {
     }
 
     // ------------------------------------------------------------ layar pilih pengguna
+    private static final String USER_KEY = "__user__";
+
+    private void applyUserBackdrop() {
+        java.io.File vf = bannerVid(getContext(), USER_KEY);
+        java.io.File bi = bannerImg(getContext(), USER_KEY);
+        if (vf.exists()) {
+            bgImg.animate().alpha(0f).setDuration(200).start();
+            if (!vf.equals(curVid)) {
+                curVid = vf;
+                vidSlot.removeAllViews();
+                VideoWallView v = new VideoWallView(getContext(), vf);
+                v.setBackgroundColor(0);
+                v.setAlpha(0f);
+                vidSlot.addView(v, new LayoutParams(-1, -1));
+                v.animate().alpha(1f).setDuration(500).start();
+            }
+            vidSlot.setAlpha(1f);
+        } else if (bi.exists()) {
+            clearVideo();
+            android.graphics.Bitmap bm = decode(bi, 1600);
+            if (bm != null) {
+                bgImg.setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), bm));
+                bgImg.setAlpha(0.15f);
+                ObjectAnimator.ofFloat(bgImg, View.ALPHA, 0.15f, 0.9f).setDuration(420).start();
+            }
+        } else {
+            clearVideo();
+            bgImg.animate().alpha(0f).setDuration(200).start();
+        }
+    }
+
+    private View iconBtn(int kind, int sizeDp, int fill) {
+        FrameLayout f = new FrameLayout(getContext());
+        f.setBackground(u.rr(fill, sizeDp));
+        int pad = dp(sizeDp / 4);
+        f.addView(new IconView(getContext(), kind), new LayoutParams(-1, -1));
+        f.setPadding(pad, pad, pad, pad);
+        return f;
+    }
+
+    private View pillBtn(int kind, String label, Runnable r) {
+        LinearLayout row = u.hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(8), dp(16), dp(8));
+        GradientDrawable g = u.rr(0x33FFFFFF, 20);
+        g.setStroke(dp(1), 0x44FFFFFF);
+        row.setBackground(g);
+        row.addView(new IconView(getContext(), kind), new LinearLayout.LayoutParams(dp(16), dp(16)));
+        row.addView(u.tv(label, 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 8, 0, 0, 0));
+        row.setOnClickListener(v -> { host.tick(); r.run(); });
+        return row;
+    }
+
+    private void menuSheet(String title, String[] labels, Runnable[] acts) {
+        closePop();
+        popRows.clear();
+        popActs.clear();
+        popIdx = 0;
+        final FrameLayout ov = new FrameLayout(getContext());
+        ov.setBackgroundColor(0x88000000);
+        ov.setOnClickListener(v -> closePop());
+        LinearLayout col = u.vbox();
+        col.setPadding(dp(12), dp(14), dp(12), dp(12));
+        col.setBackground(u.rr(0xF2151821, 16));
+        col.setOnClickListener(v -> { });
+        col.addView(u.tv(title, 15, 0xFFFFFFFF, true), u.lpm(-2, -2, 14, 0, 0, 8));
+        for (int i = 0; i < labels.length; i++) addPop(col, labels[i], acts[i]);
+        ov.addView(col, new LayoutParams(Math.round(sw() * 0.4f), -2, Gravity.CENTER));
+        addView(ov, new LayoutParams(-1, -1));
+        popSheet = ov;
+        paintPop();
+        ov.setAlpha(0f);
+        ov.animate().alpha(1f).setDuration(140).start();
+    }
+
+    private void photoMenu() {
+        java.io.File pf = logoFile(getContext(), USER_KEY);
+        if (pf.exists()) {
+            menuSheet("Foto profil", new String[]{"Pilih foto baru", "Hapus foto"}, new Runnable[]{
+                    () -> { closePop(); host.conPick(USER_KEY, 1); },
+                    () -> { pf.delete(); closePop(); refresh(); }});
+        } else {
+            menuSheet("Foto profil", new String[]{"Pilih foto"}, new Runnable[]{() -> { closePop(); host.conPick(USER_KEY, 1); }});
+        }
+    }
+
+    private void bgMenu() {
+        final java.io.File vf = bannerVid(getContext(), USER_KEY), bi = bannerImg(getContext(), USER_KEY);
+        if (vf.exists() || bi.exists()) {
+            menuSheet("Latar layar ini", new String[]{"Pilih gambar atau video baru", "Kembali ke latar bawaan"}, new Runnable[]{
+                    () -> { closePop(); host.conPick(USER_KEY, 0); },
+                    () -> { vf.delete(); bi.delete(); closePop(); refresh(); }});
+        } else {
+            menuSheet("Latar layar ini", new String[]{"Pilih gambar atau video"}, new Runnable[]{() -> { closePop(); host.conPick(USER_KEY, 0); }});
+        }
+    }
+
     private void showUser() {
         stage = ST_USER;
         clockTv = null;
-        bgImg.animate().alpha(0f).setDuration(200).start();
+        heroTitle = null;
+        heroSub = null;
+        heroTag = null;
+        heroLogo = null;
+        setBackground(wallGradient());
+        bokeh.setVisibility(VISIBLE);
+        applyUserBackdrop();
         FrameLayout f = new FrameLayout(getContext());
-        f.setPadding(dp(28), dp(16), dp(28), dp(16));
 
-        TextView clk = clockView(16);
-        f.addView(clk, new LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        // cahaya lembut dari sudut kiri atas
+        View ray = new View(getContext());
+        GradientDrawable rg = new GradientDrawable();
+        rg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        rg.setGradientRadius(sw() * 0.55f);
+        rg.setGradientCenter(0.12f, 0f);
+        rg.setColors(new int[]{0x55FFE2B0, 0x00FFE2B0});
+        ray.setBackground(rg);
+        f.addView(ray, new LayoutParams(-1, -1));
 
-        LinearLayout col = u.vbox();
+        f.addView(clockView(16), fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.035f, 0));
+
+        final LinearLayout col = u.vbox();
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView t1 = u.tv("Selamat datang kembali", 26, 0xFFFFFFFF, false);
+        t1.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
         col.addView(t1, u.lpm(-2, -2, 0, 0, 0, 4));
-        col.addView(u.tv("Siapa yang bermain?", 13, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 0, 0, 18));
+        col.addView(u.tv("Siapa yang bermain?", 13, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 0, 0, 16));
 
-        final TextView av = u.tv(userName().substring(0, 1).toUpperCase(Locale.getDefault()), 34, 0xFFFFFFFF, true);
-        av.setGravity(Gravity.CENTER);
-        GradientDrawable ag = u.rr(u.accent, 100);
-        ag.setStroke(dp(3), 0xFFFFFFFF);
-        av.setBackground(ag);
-        av.setScaleX(1.08f);
-        av.setScaleY(1.08f);
-        col.addView(av, new LinearLayout.LayoutParams(dp(104), dp(104)));
-        col.addView(u.tv(userName(), 15, 0xFFFFFFFF, false), u.lpm(-2, -2, 0, 12, 0, 0));
-        col.addView(u.tv("AQXO Konsol", 11, 0x88FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 0));
-        f.addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
+        // foto profil dengan cincin berdenyut dan lencana kamera
+        int box = dp(128), avs = dp(104);
+        FrameLayout avBox = new FrameLayout(getContext());
+        final View pulseRing = new View(getContext());
+        GradientDrawable pg = new GradientDrawable();
+        pg.setShape(GradientDrawable.OVAL);
+        pg.setStroke(dp(2), 0xFFFFFFFF);
+        pulseRing.setBackground(pg);
+        avBox.addView(pulseRing, new LayoutParams(avs, avs, Gravity.CENTER));
+        pulse = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        pulse.setDuration(2200);
+        pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        pulse.addUpdateListener(a -> {
+            float v = (float) a.getAnimatedValue();
+            pulseRing.setScaleX(1f + v * 0.28f);
+            pulseRing.setScaleY(1f + v * 0.28f);
+            pulseRing.setAlpha(0.55f * (1f - v));
+        });
+        pulse.start();
 
-        View power = circle("\u23FB", 40, 0x33FFFFFF, 0xFFFFFFFF);
-        power.setOnClickListener(v -> exit());
-        f.addView(power, new LayoutParams(dp(40), dp(40), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        java.io.File pf = logoFile(getContext(), USER_KEY);
+        android.graphics.Bitmap pb = pf.exists() ? decode(pf, 700) : null;
+        View av;
+        if (pb != null) {
+            ImageView iv = new ImageView(getContext());
+            iv.setImageBitmap(pb);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setClipToOutline(true);
+            iv.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View v, Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+            });
+            av = iv;
+        } else {
+            TextView tv = u.tv(userName().substring(0, 1).toUpperCase(Locale.getDefault()), 38, 0xFFFFFFFF, true);
+            tv.setGravity(Gravity.CENTER);
+            tv.setBackground(u.rr(u.accent, 100));
+            av = tv;
+        }
+        avBox.addView(av, new LayoutParams(avs, avs, Gravity.CENTER));
+        View ring = new View(getContext());
+        GradientDrawable rg2 = new GradientDrawable();
+        rg2.setShape(GradientDrawable.OVAL);
+        rg2.setStroke(dp(3), 0xFFFFFFFF);
+        ring.setBackground(rg2);
+        avBox.addView(ring, new LayoutParams(avs, avs, Gravity.CENTER));
+        View cam = iconBtn(1, 30, 0xFF2A2F3A);
+        cam.setOnClickListener(v -> { host.tick(); photoMenu(); });
+        avBox.addView(cam, new LayoutParams(dp(30), dp(30), Gravity.BOTTOM | Gravity.END));
+        ((LayoutParams) cam.getLayoutParams()).setMargins(0, 0, dp(10), dp(8));
+        col.addView(avBox, new LinearLayout.LayoutParams(box, box));
+        avBox.setOnClickListener(v -> { host.tick(); goHome(); });
+        av.setOnClickListener(v -> { host.tick(); goHome(); });
+
+        col.addView(u.tv(userName(), 17, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 4, 0, 0));
+        int gc = host.games().size(), fc = host.favs().size();
+        col.addView(u.tv(gc + " game  \u2022  " + fc + " favorit", 11, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 3, 0, 0));
+
+        LinearLayout acts = u.hbox();
+        acts.setGravity(Gravity.CENTER);
+        acts.addView(pillBtn(1, "Ganti foto", this::photoMenu), u.lpm(-2, -2, 0, 0, 8, 0));
+        acts.addView(pillBtn(2, "Ganti latar", this::bgMenu));
+        col.addView(acts, u.lpm(-2, -2, 0, 14, 0, 0));
+        f.addView(col, fp(-2, -2, Gravity.CENTER, 0, 0, 0, 0.06f));
+
+        // animasi masuk bertahap
+        for (int i = 0; i < col.getChildCount(); i++) {
+            View c = col.getChildAt(i);
+            c.setAlpha(0f);
+            c.setTranslationY(dp(18));
+            c.animate().alpha(1f).translationY(0f).setStartDelay(60L * i).setDuration(360).start();
+        }
+
+        View power = iconBtn(0, 42, 0x44FFFFFF);
+        power.setOnClickListener(v -> { host.tick(); exit(); });
+        f.addView(power, fp(dp(42), dp(42), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0.04f));
 
         View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}}, this::goHome, this::exit);
-        f.addView(hb, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END));
-
-        av.setOnClickListener(v -> { host.tick(); goHome(); });
-        col.setOnClickListener(v -> { host.tick(); goHome(); });
+        f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.055f, 0.035f));
         swap(f);
+    }
+
+    private android.animation.ValueAnimator pulse;
+
+    /** ikon sederhana yang digambar sendiri: 0 daya, 1 kamera, 2 gambar */
+    private static final class IconView extends View {
+        private final int kind;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        IconView(Context c, int kind) {
+            super(c);
+            this.kind = kind;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(0xFFFFFFFF);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), s = Math.min(w, h);
+            float cx = w / 2f, cy = h / 2f;
+            p.setStrokeWidth(Math.max(2f, s * 0.09f));
+            if (kind == 0) {
+                float r = s * 0.34f;
+                c.drawArc(cx - r, cy - r, cx + r, cy + r, 305f, 290f, false, p);
+                c.drawLine(cx, cy - r * 1.15f, cx, cy - r * 0.05f, p);
+            } else if (kind == 1) {
+                float l = cx - s * 0.42f, r = cx + s * 0.42f, t = cy - s * 0.26f, b = cy + s * 0.34f;
+                android.graphics.Path path = new android.graphics.Path();
+                path.moveTo(l, t + s * 0.1f);
+                path.lineTo(l, b);
+                path.lineTo(r, b);
+                path.lineTo(r, t + s * 0.1f);
+                path.lineTo(cx + s * 0.18f, t + s * 0.1f);
+                path.lineTo(cx + s * 0.1f, t - s * 0.06f);
+                path.lineTo(cx - s * 0.1f, t - s * 0.06f);
+                path.lineTo(cx - s * 0.18f, t + s * 0.1f);
+                path.close();
+                c.drawPath(path, p);
+                c.drawCircle(cx, cy + s * 0.1f, s * 0.15f, p);
+            } else {
+                float l = cx - s * 0.42f, r = cx + s * 0.42f, t = cy - s * 0.34f, b = cy + s * 0.34f;
+                c.drawRoundRect(l, t, r, b, s * 0.1f, s * 0.1f, p);
+                c.drawCircle(cx - s * 0.16f, cy - s * 0.1f, s * 0.07f, p);
+                android.graphics.Path m = new android.graphics.Path();
+                m.moveTo(l + s * 0.06f, b - s * 0.08f);
+                m.lineTo(cx - s * 0.05f, cy + s * 0.06f);
+                m.lineTo(cx + s * 0.1f, cy + s * 0.2f);
+                m.lineTo(cx + s * 0.2f, cy + s * 0.1f);
+                m.lineTo(r - s * 0.06f, b - s * 0.1f);
+                c.drawPath(m, p);
+            }
+        }
     }
 
     // ------------------------------------------------------------ data game
@@ -449,6 +676,7 @@ final class ConsoleMode extends FrameLayout {
         cards.clear();
         cur = listFor(tab);
         if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
+        bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
 
         FrameLayout f = new FrameLayout(getContext());
 
@@ -702,6 +930,7 @@ final class ConsoleMode extends FrameLayout {
         clearVideo();
         bgImg.animate().alpha(0f).setDuration(200).start();
         setBackgroundColor(0xFF06070B);
+        bokeh.setVisibility(GONE);
 
         FrameLayout f = new FrameLayout(getContext());
 
