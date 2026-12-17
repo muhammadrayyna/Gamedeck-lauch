@@ -357,12 +357,10 @@ final class ConsoleMode extends FrameLayout {
     private View pillBtn(int kind, String label, Runnable r) {
         LinearLayout row = u.hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), dp(8), dp(16), dp(8));
-        GradientDrawable g = u.rr(0x33FFFFFF, 20);
-        g.setStroke(dp(1), 0x44FFFFFF);
-        row.setBackground(g);
-        row.addView(new IconView(getContext(), kind), new LinearLayout.LayoutParams(dp(16), dp(16)));
-        row.addView(u.tv(label, 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 8, 0, 0, 0));
+        row.setPadding(dp(11), dp(7), dp(13), dp(7));
+        row.setBackground(u.rr(0x26FFFFFF, 20));
+        row.addView(new IconView(getContext(), kind), new LinearLayout.LayoutParams(dp(14), dp(14)));
+        row.addView(u.tv(label, 11, 0xDDFFFFFF, true), u.lpm(-2, -2, 6, 0, 0, 0));
         row.setOnClickListener(v -> { host.tick(); r.run(); });
         return row;
     }
@@ -437,18 +435,18 @@ final class ConsoleMode extends FrameLayout {
 
         final LinearLayout col = u.vbox();
         col.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView t1 = u.tv("Selamat datang kembali", 26, 0xFFFFFFFF, false);
+        TextView t1 = u.tv("Selamat datang kembali", 24, 0xFFFFFFFF, false);
         t1.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
         col.addView(t1, u.lpm(-2, -2, 0, 0, 0, 4));
-        col.addView(u.tv("Siapa yang bermain?", 13, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 0, 0, 16));
+        col.addView(u.tv("Siapa yang bermain?", 12, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 0, 0, 14));
 
         // foto profil dengan cincin berdenyut dan lencana kamera
-        int box = dp(128), avs = dp(104);
+        int box = dp(112), avs = dp(92);
         FrameLayout avBox = new FrameLayout(getContext());
         final View pulseRing = new View(getContext());
         GradientDrawable pg = new GradientDrawable();
         pg.setShape(GradientDrawable.OVAL);
-        pg.setStroke(dp(2), 0xFFFFFFFF);
+        pg.setStroke(dp(2), 0x99FFFFFF);
         pulseRing.setBackground(pg);
         avBox.addView(pulseRing, new LayoutParams(avs, avs, Gravity.CENTER));
         pulse = android.animation.ValueAnimator.ofFloat(0f, 1f);
@@ -456,9 +454,9 @@ final class ConsoleMode extends FrameLayout {
         pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         pulse.addUpdateListener(a -> {
             float v = (float) a.getAnimatedValue();
-            pulseRing.setScaleX(1f + v * 0.28f);
-            pulseRing.setScaleY(1f + v * 0.28f);
-            pulseRing.setAlpha(0.55f * (1f - v));
+            pulseRing.setScaleX(1f + v * 0.22f);
+            pulseRing.setScaleY(1f + v * 0.22f);
+            pulseRing.setAlpha(0.4f * (1f - v));
         });
         pulse.start();
 
@@ -487,24 +485,19 @@ final class ConsoleMode extends FrameLayout {
         rg2.setStroke(dp(3), 0xFFFFFFFF);
         ring.setBackground(rg2);
         avBox.addView(ring, new LayoutParams(avs, avs, Gravity.CENTER));
-        View cam = iconBtn(1, 30, 0xFF2A2F3A);
-        cam.setOnClickListener(v -> { host.tick(); photoMenu(); });
-        avBox.addView(cam, new LayoutParams(dp(30), dp(30), Gravity.BOTTOM | Gravity.END));
-        ((LayoutParams) cam.getLayoutParams()).setMargins(0, 0, dp(10), dp(8));
         col.addView(avBox, new LinearLayout.LayoutParams(box, box));
         avBox.setOnClickListener(v -> { host.tick(); goHome(); });
         av.setOnClickListener(v -> { host.tick(); goHome(); });
 
-        col.addView(u.tv(userName(), 17, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 4, 0, 0));
-        int gc = host.games().size(), fc = host.favs().size();
-        col.addView(u.tv(gc + " game  \u2022  " + fc + " favorit", 11, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 3, 0, 0));
+        col.addView(u.tv(userName(), 16, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 6, 0, 0));
+        f.addView(col, fp(-2, -2, Gravity.CENTER, 0, 0, 0, 0));
 
+        // tombol ganti foto dan latar, kecil di kiri bawah
         LinearLayout acts = u.hbox();
-        acts.setGravity(Gravity.CENTER);
-        acts.addView(pillBtn(1, "Ganti foto", this::photoMenu), u.lpm(-2, -2, 0, 0, 8, 0));
-        acts.addView(pillBtn(2, "Ganti latar", this::bgMenu));
-        col.addView(acts, u.lpm(-2, -2, 0, 14, 0, 0));
-        f.addView(col, fp(-2, -2, Gravity.CENTER, 0, 0, 0, 0.06f));
+        acts.setGravity(Gravity.CENTER_VERTICAL);
+        acts.addView(pillBtn(1, "Foto", this::photoMenu), u.lpm(-2, -2, 0, 0, 8, 0));
+        acts.addView(pillBtn(2, "Latar", this::bgMenu));
+        f.addView(acts, fp(-2, -2, Gravity.BOTTOM | Gravity.START, 0.03f, 0, 0, 0.05f));
 
         // animasi masuk bertahap
         for (int i = 0; i < col.getChildCount(); i++) {
@@ -514,9 +507,9 @@ final class ConsoleMode extends FrameLayout {
             c.animate().alpha(1f).translationY(0f).setStartDelay(60L * i).setDuration(360).start();
         }
 
-        View power = iconBtn(0, 42, 0x44FFFFFF);
+        View power = iconBtn(0, 34, 0x26FFFFFF);
         power.setOnClickListener(v -> { host.tick(); exit(); });
-        f.addView(power, fp(dp(42), dp(42), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0.04f));
+        f.addView(power, fp(dp(34), dp(34), Gravity.TOP | Gravity.START, 0.03f, 0.05f, 0, 0));
 
         View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}}, this::goHome, this::exit);
         f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.055f, 0.035f));
@@ -1233,9 +1226,9 @@ final class ConsoleMode extends FrameLayout {
             for (int i = 0; i < x.length; i++) {
                 x[i] = rnd.nextFloat();
                 y[i] = rnd.nextFloat();
-                r[i] = 2f + rnd.nextFloat() * 7f;
+                r[i] = 1.2f + rnd.nextFloat() * 3.8f;
                 s[i] = 0.004f + rnd.nextFloat() * 0.012f;
-                a[i] = 0.12f + rnd.nextFloat() * 0.35f;
+                a[i] = 0.08f + rnd.nextFloat() * 0.28f;
             }
             setWillNotDraw(false);
         }
