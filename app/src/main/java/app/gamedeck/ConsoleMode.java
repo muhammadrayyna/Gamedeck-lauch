@@ -38,7 +38,6 @@ import java.util.Set;
 final class ConsoleMode extends FrameLayout {
     private static final int ST_USER = 0, ST_HOME = 1, ST_LIB = 2;
     private static final String[] TABS = {"SEMUA", "FAVORIT", "TERAKHIR"};
-    private static final int FOCUS_X = 84; // posisi kartu terpilih dari tepi kiri rak (dp)
     private static final String[] WALLN = {"Ungu", "Biru", "Hijau", "Indigo", "Merah", "Abu"};
 
     private final DeskHost.Host host;
@@ -84,7 +83,7 @@ final class ConsoleMode extends FrameLayout {
 
         View scrim = new View(c);
         GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x99000000, 0x00000000, 0x22000000, 0xE6000000});
+                new int[]{0x66000000, 0x00000000, 0x11000000, 0xCC000000});
         scrim.setBackground(sg);
         addView(scrim, new LayoutParams(-1, -1));
 
@@ -103,6 +102,16 @@ final class ConsoleMode extends FrameLayout {
 
     // ------------------------------------------------------------ dasar
     private int dp(int v) { return u.dp(v); }
+    private int sw() { android.util.DisplayMetrics m = getResources().getDisplayMetrics(); return Math.max(m.widthPixels, m.heightPixels); }
+    private int sh() { android.util.DisplayMetrics m = getResources().getDisplayMetrics(); return Math.min(m.widthPixels, m.heightPixels); }
+    private int cardPx() { return Math.round(sw() * 0.107f * cardMul()); }
+    private int focusPx() { return Math.round(sw() * 0.098f); }
+    private float cardMul() { int s = store.geti("con_card", 1); return s == 0 ? 0.85f : s == 2 ? 1.2f : 1f; }
+    private LayoutParams fp(int w, int h, int g, float l, float t, float r, float b) {
+        LayoutParams p = new LayoutParams(w, h, g);
+        p.setMargins(Math.round(sw() * l), Math.round(sh() * t), Math.round(sw() * r), Math.round(sh() * b));
+        return p;
+    }
 
     private GradientDrawable wallGradient() {
         int w = Math.max(0, Math.min(DeskHost.WALLS.length - 1, store.geti("con_wall", 3)));
@@ -270,28 +279,28 @@ final class ConsoleMode extends FrameLayout {
         if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
 
         FrameLayout f = new FrameLayout(getContext());
-        f.setPadding(dp(28), dp(12), dp(28), dp(12));
-
         // kiri atas: jam dan baterai
         LinearLayout tl = u.hbox();
         tl.setGravity(Gravity.CENTER_VERTICAL);
         tl.addView(clockView(15));
         int b = battery();
         if (b >= 0) tl.addView(u.tv("  \u25AE " + b + "%", 12, 0xAAFFFFFF, false));
-        f.addView(tl, new LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
+        f.addView(tl, fp(-2, -2, Gravity.TOP | Gravity.START, 0.023f, 0.045f, 0, 0));
 
         // kanan atas: pengguna dan pengaturan
         LinearLayout tr = u.hbox();
         tr.setGravity(Gravity.CENTER_VERTICAL);
-        View gear = circle("\u2699", 34, 0x33FFFFFF, 0xFFFFFFFF);
+        View gear = circle("\u2699", 30, 0x33FFFFFF, 0xFFFFFFFF);
         gear.setOnClickListener(v -> { host.tick(); toggleSettings(); });
         tr.addView(gear);
+        tr.addView(u.tv("\u2665 " + host.favs().size(), 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 14, 0, 0, 0));
+        tr.addView(u.tv("\u25A6 " + host.games().size(), 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 14, 0, 0, 0));
         TextView av = u.tv(userName().substring(0, 1).toUpperCase(Locale.getDefault()), 13, 0xFFFFFFFF, true);
         av.setGravity(Gravity.CENTER);
         av.setBackground(u.rr(u.accent, 100));
         tr.addView(av, u.lpm(dp(30), dp(30), 12, 0, 0, 0));
         tr.addView(u.tv(userName(), 13, 0xFFFFFFFF, true), u.lpm(-2, -2, 8, 0, 0, 0));
-        f.addView(tr, new LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        f.addView(tr, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.04f, 0.024f, 0));
 
         // tab kategori
         LinearLayout tabs = u.hbox();
@@ -308,9 +317,7 @@ final class ConsoleMode extends FrameLayout {
         }
         tabs.addView(pill("R1"), u.lpm(-2, -2, 8, 0, 0, 0));
         paintTabs();
-        f.addView(tabs, new LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
-        ((LayoutParams) tabs.getLayoutParams()).topMargin = dp(56);
-        ((LayoutParams) tabs.getLayoutParams()).leftMargin = dp(48);
+        f.addView(tabs, fp(-2, -2, Gravity.TOP | Gravity.START, 0.066f, 0.135f, 0, 0));
 
         // judul game kecil di bawah kartu terpilih, rata dengan kartu itu
         LinearLayout hero = u.vbox();
@@ -320,45 +327,43 @@ final class ConsoleMode extends FrameLayout {
         heroSub = u.tv("", 11, 0xAAFFFFFF, false);
         hero.addView(heroTitle);
         hero.addView(heroSub, u.lpm(-2, -2, 0, 2, 0, 0));
-        int csz = cardSize();
+        int csz = cardPx();
         LayoutParams hl = new LayoutParams(dp(300), -2, Gravity.BOTTOM | Gravity.START);
-        hl.leftMargin = dp(FOCUS_X) - Math.round(dp(csz) * 0.15f);
-        hl.bottomMargin = dp(46);
+        hl.leftMargin = focusPx() - Math.round(csz * 0.11f);
+        hl.bottomMargin = Math.round(sh() * 0.07f);
         f.addView(hero, hl);
 
         // rak horizontal
-        int cs = cardSize();
+        int cs = cardPx();
+        int gap = Math.round(sw() * 0.012f);
         shelfScroll = new HorizontalScrollView(getContext());
         shelfScroll.setHorizontalScrollBarEnabled(false);
         shelfScroll.setClipChildren(false);
         shelfScroll.setClipToPadding(false);
         LinearLayout row = u.hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(FOCUS_X - 8), dp(28), dp(300), dp(28));
+        row.setPadding(focusPx(), Math.round(cs * 0.25f), sw(), Math.round(cs * 0.25f));
         row.setClipChildren(false);
         for (int i = 0; i < cur.size(); i++) {
             View c = card(cur.get(i), i, cs);
             cards.add(c);
-            row.addView(c, u.lpm(dp(cs), dp(cs), 0, 0, 12, 0));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(cs, cs);
+            cp.rightMargin = gap;
+            row.addView(c, cp);
         }
         if (cur.isEmpty()) {
             row.addView(u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 13, 0xAAFFFFFF, false));
         }
         shelfScroll.addView(row);
-        LayoutParams sl = new LayoutParams(-1, dp(cs + 60), Gravity.BOTTOM);
-        sl.bottomMargin = dp(92);
+        LayoutParams sl = new LayoutParams(-1, Math.round(cs * 1.5f), Gravity.BOTTOM);
+        sl.bottomMargin = Math.round(sh() * 0.105f);
         f.addView(shelfScroll, sl);
 
         View hb = hintBar(new String[][]{{"\u2261", "Opsi"}, {"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}});
-        f.addView(hb, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END));
+        f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.06f, 0.035f));
 
         swap(f);
         focusSel(false);
-    }
-
-    private int cardSize() {
-        int s = store.geti("con_card", 1);
-        return s == 0 ? 56 : s == 2 ? 84 : 68;
     }
 
     private View card(final GameInfo g, final int idx, int sizeDp) {
@@ -407,13 +412,15 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             boolean on = i == sel;
-            float sc = on ? (stage == ST_LIB ? 1.1f : 1.3f) : 1f;
+            float sc = on ? (stage == ST_LIB ? 1.1f : 1.22f) : 1f;
+            int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
+            if (csp > 0) { c.setPivotX(csp / 2f); c.setPivotY(csp * 0.97f); }
             if (animate) c.animate().scaleX(sc).scaleY(sc).setDuration(140).start();
             else { c.setScaleX(sc); c.setScaleY(sc); }
             c.setTranslationZ(on ? dp(6) : 0);
             if (c instanceof ImageView) {
                 GradientDrawable g = u.rr(0xFF0B0C12, 14);
-                if (on) g.setStroke(dp(3), 0xFFFFFFFF);
+                if (on) g.setStroke(dp(1), 0xAAFFFFFF);
                 c.setBackground(g);
             }
         }
@@ -429,7 +436,7 @@ final class ConsoleMode extends FrameLayout {
         if (stage == ST_HOME && shelfScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
             shelfScroll.post(() -> {
-                int target = c.getLeft() - dp(FOCUS_X);
+                int target = c.getLeft() - focusPx();
                 if (animate) shelfScroll.smoothScrollTo(Math.max(0, target), 0);
                 else shelfScroll.scrollTo(Math.max(0, target), 0);
             });
@@ -487,9 +494,9 @@ final class ConsoleMode extends FrameLayout {
         libScroll.setVerticalScrollBarEnabled(false);
         LinearLayout col = u.vbox();
         col.setPadding(dp(4), dp(14), dp(4), dp(40));
-        int cs = cardSize() + 22;
+        int cs = Math.round(cardPx() * 0.95f);
         int w = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
-        libCols = Math.max(3, (w - dp(80)) / dp(cs + 16));
+        libCols = Math.max(3, (w - dp(80)) / (cs + dp(14)));
         LinearLayout row = null;
         for (int i = 0; i < cur.size(); i++) {
             if (i % libCols == 0) {
@@ -498,7 +505,9 @@ final class ConsoleMode extends FrameLayout {
             }
             View c = card(cur.get(i), i, cs);
             cards.add(c);
-            row.addView(c, u.lpm(dp(cs), dp(cs), 0, 0, 14, 0));
+            LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(cs, cs);
+            cp2.rightMargin = dp(14);
+            row.addView(c, cp2);
         }
         if (cur.isEmpty()) col.addView(u.tv("Tidak ada game di sini.", 13, 0xAAFFFFFF, false));
         libScroll.addView(col);
