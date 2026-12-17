@@ -202,8 +202,161 @@ final class ConsoleMode extends FrameLayout {
         if (pulse != null) { pulse.cancel(); pulse = null; }
         stageBox.removeAllViews();
         stageBox.addView(v, new LayoutParams(-1, -1));
+        if (revealCx >= 0) {
+            final int cx = revealCx, cy = revealCy;
+            revealCx = -1;
+            v.setVisibility(INVISIBLE);
+            v.post(() -> {
+                float w = Math.max(cx, getWidth() - cx), h = Math.max(cy, getHeight() - cy);
+                v.setVisibility(VISIBLE);
+                try {
+                    android.animation.Animator a = android.view.ViewAnimationUtils.createCircularReveal(v, cx, cy, 0f, (float) Math.hypot(w, h));
+                    a.setDuration(700);
+                    a.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                    a.start();
+                } catch (Exception e) { }
+            });
+            return;
+        }
         v.setAlpha(0f);
         v.animate().alpha(1f).setDuration(220).start();
+    }
+
+    private int revealCx = -1, revealCy;
+    private boolean entering;
+    private View avRef;
+
+    private View ringView(int size, int color, int strokeDp, boolean filled) {
+        View r = new View(getContext());
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        if (filled) g.setColor(color); else g.setStroke(dp(strokeDp), color);
+        r.setBackground(g);
+        r.setLayoutParams(new LayoutParams(size, size));
+        return r;
+    }
+
+    /** masuk ke daftar game: gelombang lingkaran membesar ke tepi layar, cincin pemuatan, lalu rak terbuka melebar dari foto profil */
+    private void enterHome() {
+        if (entering) return;
+        if (stage != ST_USER || avRef == null) { goHome(); return; }
+        entering = true;
+        host.tick();
+        int[] a = new int[2], me = new int[2];
+        avRef.getLocationOnScreen(a);
+        getLocationOnScreen(me);
+        final int cx = a[0] - me[0] + avRef.getWidth() / 2, cy = a[1] - me[1] + avRef.getHeight() / 2;
+        final int base = dp(92);
+        final float maxR = (float) Math.hypot(Math.max(cx, getWidth() - cx), Math.max(cy, getHeight() - cy));
+        final float maxScale = 2f * maxR / base;
+
+        final FrameLayout wave = new FrameLayout(getContext());
+        wave.setClipChildren(false);
+        addView(wave, new LayoutParams(-1, -1));
+
+        // gelombang: tiga cincin dan satu bidang lembut yang membesar
+        View fill = ringView(base, (u.accent & 0xFFFFFF) | 0x26000000, 0, true);
+        fill.setX(cx - base / 2f);
+        fill.setY(cy - base / 2f);
+        wave.addView(fill);
+        fill.animate().scaleX(maxScale).scaleY(maxScale).alpha(0f).setDuration(1500)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f)).start();
+        for (int i = 0; i < 3; i++) {
+            View r = ringView(base, i == 1 ? u.accent : 0xFFFFFFFF, i == 0 ? 3 : 2, false);
+            r.setX(cx - base / 2f);
+            r.setY(cy - base / 2f);
+            r.setAlpha(0f);
+            wave.addView(r);
+            r.animate().alpha(0.85f).setDuration(80).setStartDelay(260L * i).withEndAction(() ->
+                    r.animate().scaleX(maxScale).scaleY(maxScale).alpha(0f).setDuration(1250)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start()).start();
+        }
+
+        // cincin pemuatan berputar mengelilingi foto
+        int sp = dp(112);
+        final ArcSpinner spin = new ArcSpinner(getContext(), u.accent);
+        spin.setX(cx - sp / 2f);
+        spin.setY(cy - sp / 2f);
+        spin.setLayoutParams(new LayoutParams(sp, sp));
+        spin.setAlpha(0f);
+        wave.addView(spin);
+        spin.animate().alpha(1f).setDuration(200).start();
+        avRef.animate().scaleX(1.1f).scaleY(1.1f).setDuration(260).start();
+
+        // bilah pemuatan di bawah
+        LinearLayout ld = u.vbox();
+        ld.setGravity(Gravity.CENTER_HORIZONTAL);
+        ld.addView(u.tv("Memuat game\u2026", 11, 0xCCFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 6));
+        final int bw = Math.round(sw() * 0.22f);
+        FrameLayout track = new FrameLayout(getContext());
+        track.setBackground(u.rr(0x33FFFFFF, 3));
+        final View bar = new View(getContext());
+        bar.setBackground(u.rr(0xFFFFFFFF, 3));
+        track.addView(bar, new LayoutParams(1, -1));
+        ld.addView(track, new LinearLayout.LayoutParams(bw, dp(3)));
+        wave.addView(ld, fp(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0.1f));
+        ld.setAlpha(0f);
+        ld.animate().alpha(1f).setDuration(240).start();
+        android.animation.ValueAnimator pb = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        pb.setDuration(1400);
+        pb.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        pb.addUpdateListener(an -> {
+            ViewGroup.LayoutParams lp = bar.getLayoutParams();
+            lp.width = Math.max(1, Math.round(bw * (float) an.getAnimatedValue()));
+            bar.setLayoutParams(lp);
+        });
+        pb.start();
+
+        // isi layar lama meredup
+        stageBox.animate().alpha(0.25f).setDuration(500).start();
+
+        postDelayed(() -> {
+            revealCx = cx;
+            revealCy = cy;
+            stageBox.setAlpha(1f);
+            stage = ST_HOME;
+            buildHome();
+            wave.animate().alpha(0f).setDuration(420).withEndAction(() -> {
+                removeView(wave);
+                entering = false;
+            }).start();
+            spin.stop();
+        }, 1450);
+    }
+
+    /** cincin pemuatan: busur berputar di atas jejak tipis */
+    private static final class ArcSpinner extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.animation.ValueAnimator an;
+        private float ang;
+
+        ArcSpinner(Context c, int color) {
+            super(c);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(color);
+            an = android.animation.ValueAnimator.ofFloat(0f, 360f);
+            an.setDuration(900);
+            an.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            an.setInterpolator(new android.view.animation.LinearInterpolator());
+            an.addUpdateListener(a -> { ang = (float) a.getAnimatedValue(); invalidate(); });
+            an.start();
+        }
+
+        void stop() { an.cancel(); }
+
+        @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); an.cancel(); }
+
+        @Override protected void onDraw(Canvas c) {
+            float s = Math.min(getWidth(), getHeight());
+            float sw = Math.max(3f, s * 0.04f);
+            p.setStrokeWidth(sw);
+            float m = sw;
+            p.setAlpha(60);
+            c.drawArc(m, m, s - m, s - m, 0f, 360f, false, p);
+            p.setAlpha(255);
+            c.drawArc(m, m, s - m, s - m, ang, 100f, false, p);
+        }
     }
 
     private TextView clockView(int sp) {
@@ -564,8 +717,9 @@ final class ConsoleMode extends FrameLayout {
         ring.setBackground(rg2);
         avBox.addView(ring, new LayoutParams(avs, avs, Gravity.CENTER));
         col.addView(avBox, new LinearLayout.LayoutParams(box, box));
-        avBox.setOnClickListener(v -> { host.tick(); goHome(); });
-        av.setOnClickListener(v -> { host.tick(); goHome(); });
+        avRef = avBox;
+        avBox.setOnClickListener(v -> enterHome());
+        av.setOnClickListener(v -> enterHome());
 
         col.addView(u.tv(userName(), 16, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 6, 0, 0));
         f.addView(col, fp(-2, -2, Gravity.CENTER, 0, 0, 0, 0));
@@ -589,7 +743,7 @@ final class ConsoleMode extends FrameLayout {
         power.setOnClickListener(v -> { host.tick(); powerMenu(); });
         f.addView(power, fp(dp(34), dp(34), Gravity.TOP | Gravity.START, 0.03f, 0.05f, 0, 0));
 
-        View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}}, this::goHome, this::powerMenu);
+        View hb = hintBar(new String[][]{{"A", "Pilih"}, {"B", "Keluar"}}, this::enterHome, this::powerMenu);
         f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.055f, 0.035f));
         swap(f);
     }
@@ -1385,6 +1539,7 @@ final class ConsoleMode extends FrameLayout {
 
     /** tombol kembali: menutup lapisan paling atas dulu */
     boolean back() {
+        if (entering) return true;
         if (popSheet != null) { closePop(); return true; }
         if (settingsSheet != null) { closeSettings(); return true; }
         if (stage == ST_LIB) { closeLib(); return true; }
@@ -1394,6 +1549,7 @@ final class ConsoleMode extends FrameLayout {
     }
 
     boolean key(int k) {
+        if (entering) return true;
         if (popSheet != null) {
             if (k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE) { closePop(); return true; }
             if (k == KeyEvent.KEYCODE_DPAD_UP) { popIdx = Math.max(0, popIdx - 1); paintPop(); return true; }
@@ -1411,7 +1567,7 @@ final class ConsoleMode extends FrameLayout {
         }
         boolean ok = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER;
         if (stage == ST_USER) {
-            if (ok) { goHome(); return true; }
+            if (ok) { enterHome(); return true; }
             if (k == KeyEvent.KEYCODE_BUTTON_B) { powerMenu(); return true; }
             return false;
         }
