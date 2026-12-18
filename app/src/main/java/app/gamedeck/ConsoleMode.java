@@ -642,7 +642,7 @@ final class ConsoleMode extends FrameLayout {
         java.io.File bi = bannerImg(getContext(), USER_KEY);
         if (!vf.exists() && !bi.exists()) {
             // latar bawaan: video gelombang partikel
-            java.io.File df = VideoWallView.rawFile(getContext(), R.raw.load_dark, "load_dark.mp4");
+            java.io.File df = VideoWallView.rawFile(getContext(), R.raw.load_dark, "load_wp2.mp4");
             if (df != null) vf = df;
         }
         if (vf.exists()) {

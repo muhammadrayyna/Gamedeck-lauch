@@ -861,7 +861,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (bootLayer != null && bootLayer.getParent() != null) removeView(bootLayer);
         hideChrome();
         bootLayer = new FrameLayout(getContext());
-        java.io.File lvf = VideoWallView.rawFile(getContext(), R.raw.load_dark, "load_dark.mp4");
+        java.io.File lvf = VideoWallView.rawFile(getContext(), R.raw.load_dark, "load_wp2.mp4");
         final boolean light = style == CHR && lvf == null;
         bootLayer.setBackgroundColor(light ? 0xFFF4F6FA : 0xFF05060C);
         bootLayer.setClickable(true);
