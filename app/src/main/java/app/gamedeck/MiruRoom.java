@@ -71,7 +71,9 @@ final class MiruRoom extends FrameLayout {
         chipsH = new HorizontalScrollView(c);
         chipsH.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = ui.hbox();
-        String[] cs = {"Bantuan", "Tentang app", "Tips", "Lelucon", "Tebak angka", "Ingatkan 10 menit istirahat", "Acak game", "Ganti tema"};
+        String[] cs = store.geti("startMode", 0) == 1
+                ? new String[]{"Bantuan", "Pencapaian", "Pustaka", "Acak game", "Tips", "Lelucon", "Tebak angka", "Ingatkan 10 menit istirahat", "Pindah ke desktop"}
+                : new String[]{"Bantuan", "Tentang app", "Tips", "Lelucon", "Tebak angka", "Ingatkan 10 menit istirahat", "Acak game", "Ganti tema"};
         for (final String s : cs) {
             TextView t = ui.tv(s, 11, ui.text, false);
             t.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
@@ -175,6 +177,8 @@ final class MiruRoom extends FrameLayout {
         String un = NameGate.get(store);
         String c = un.isEmpty() ? "" : ", " + un;
         String g = h < 4 ? "Kok belum tidur" + c + "? " : h < 11 ? "Selamat pagi" + c + "! " : h < 15 ? "Selamat siang" + c + "! " : h < 18 ? "Selamat sore" + c + "! " : "Selamat malam" + c + "! ";
+        if (store.geti("startMode", 0) == 1)
+            return g + "Aku " + store.gets("charName", "Miru") + ", pendamping Konsolmu. Aku bisa membuka game, mengacak pilihan, membuka Pustaka dan Pencapaian, serta mengatur tampilan Konsol. Ketik \"bantuan\" untuk daftar perintah.";
         return g + "Aku " + store.gets("charName", "Miru") + ". Aku bisa membuka game, mengganti tema, mengingatkanmu, bercanda, dan mengatur tampilan app. Ketik \"bantuan\" untuk daftar perintah, atau ketuk salah satu tombol di bawah.";
     }
 

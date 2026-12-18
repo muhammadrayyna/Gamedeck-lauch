@@ -384,6 +384,12 @@ public class MainActivity extends Activity {
         outer.addView(new ConsoleMode(this, newUi(), store, deskHost, instant, resume), new FrameLayout.LayoutParams(MP, MP));
     }
 
+    private ConsoleMode findConsole() {
+        if (outer == null) return null;
+        for (int i = outer.getChildCount() - 1; i >= 0; i--) if (outer.getChildAt(i) instanceof ConsoleMode) return (ConsoleMode) outer.getChildAt(i);
+        return null;
+    }
+
     private ConsoleMode topConsole() {
         int n = outer == null ? 0 : outer.getChildCount();
         if (n == 0) return null;
@@ -402,6 +408,7 @@ public class MainActivity extends Activity {
             public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
             public void conClose() { moveTaskToBack(true); }
             public void conMode(int m) { setMode(m); }
+            public void conCmd(String c) { ConsoleMode cm = findConsole(); if (cm != null) cm.botCmd(c); }
             public void quick() { showQuickMenu(); }
             public void random() { playRandomV2(); }
             public boolean dnd() { return policyOk() && nm().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL; }

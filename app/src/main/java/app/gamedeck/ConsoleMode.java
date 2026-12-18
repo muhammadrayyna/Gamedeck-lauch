@@ -850,6 +850,18 @@ final class ConsoleMode extends FrameLayout {
                 path.close();
                 c.drawPath(path, p);
                 c.drawCircle(cx, cy + s * 0.1f, s * 0.15f, p);
+            } else if (kind == 7) {
+                // gelembung obrolan dengan tiga titik
+                float l = cx - s * 0.44f, r = cx + s * 0.44f, t = cy - s * 0.36f, b = cy + s * 0.2f;
+                android.graphics.Path bp = new android.graphics.Path();
+                bp.addRoundRect(l, t, r, b, s * 0.16f, s * 0.16f, android.graphics.Path.Direction.CW);
+                bp.moveTo(cx - s * 0.2f, b);
+                bp.lineTo(cx - s * 0.3f, cy + s * 0.4f);
+                bp.lineTo(cx - s * 0.02f, b);
+                c.drawPath(bp, p);
+                p.setStyle(Paint.Style.FILL);
+                for (int i = -1; i <= 1; i++) c.drawCircle(cx + i * s * 0.2f, cy - s * 0.08f, s * 0.05f, p);
+                p.setStyle(Paint.Style.STROKE);
             } else if (kind == 3) {
                 // bintang piala
                 p.setStyle(Paint.Style.FILL);
@@ -1087,6 +1099,9 @@ final class ConsoleMode extends FrameLayout {
         LinearLayout tr = u.hbox();
         tr.setGravity(Gravity.CENTER_VERTICAL);
         int ib = dp(32);
+        View chat = iconBtn(7, 32, 0x30FFFFFF);
+        chat.setOnClickListener(v -> { host.tick(); host.miru(); });
+        tr.addView(chat, u.lpm(ib, ib, 0, 0, 8, 0));
         View trophy = iconBtn(3, 32, 0x30FFD76A);
         ((IconView) ((FrameLayout) trophy).getChildAt(0)).tint = 0xFFFFD76A;
         trophy.setOnClickListener(v -> { host.tick(); openAch(); });
@@ -1855,6 +1870,34 @@ final class ConsoleMode extends FrameLayout {
         }
         c.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
         return c;
+    }
+
+    /** perintah dari chat Miru (Bot.Host.conCmd) */
+    void botCmd(String c) {
+        if (c == null || entering) return;
+        if (achView != null) closeAch();
+        if (settingsSheet != null && !c.equals("settings")) closeSettings();
+        switch (c) {
+            case "lib": if (stage == ST_USER) { stage = ST_HOME; } openLib(); break;
+            case "ach": openAch(); break;
+            case "settings": if (stage == ST_USER) goHome(); if (settingsSheet == null) toggleSettings(); break;
+            case "user": showUser(); break;
+            case "desktop": exit(); break;
+            case "close": host.conClose(); break;
+            case "random":
+                if (stage == ST_USER) goHome();
+                if (!cur.isEmpty()) { sel = new java.util.Random().nextInt(cur.size()); focusSel(true); }
+                break;
+            case "tab": setTab(store.geti("con_curtab", 0)); break;
+            case "rebuild":
+                bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
+                setBackground(wallGradient());
+                applyVidVolume();
+                refresh();
+                rebuildStage();
+                break;
+            default: break;
+        }
     }
 
     private void closeAch() {

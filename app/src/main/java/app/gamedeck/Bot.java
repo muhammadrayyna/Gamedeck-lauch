@@ -38,6 +38,8 @@ final class Bot {
         void tool(int kind);
         void addApps();
         void remind(int minutes, String text);
+        /** perintah untuk layar Konsol: lib, ach, settings, user, random, rebuild, tab0..tab2, desktop, close */
+        default void conCmd(String cmd) { }
     }
 
     /** menutup ruang obrolan sebelum membuka halaman lain */
@@ -122,11 +124,87 @@ final class Bot {
             + "• browser, berkas, tambah aplikasi\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
+    static final String CON_HELP = "Mode Konsol. Aku bisa membantu dengan:\n"
+            + "\u2022 buka <nama game>, acak game\n"
+            + "\u2022 buka pustaka, pencapaian, pengaturan, pilih pengguna\n"
+            + "\u2022 tab semua / favorit / terakhir\n"
+            + "\u2022 suara banner, video banner, partikel, animasi geser (nyala / mati)\n"
+            + "\u2022 petunjuk tombol, jam dan baterai, jam 24 (nyala / mati)\n"
+            + "\u2022 kartu kecil / sedang / besar, urut nama / terakhir\n"
+            + "\u2022 latar banner / suasana / polos\n"
+            + "\u2022 cara ganti banner, logo judul, atau kategori\n"
+            + "\u2022 pindah ke desktop, tutup aqxo\n"
+            + "\u2022 tebak angka, lelucon, ingatkan 10 menit istirahat, muncul sering / jarang / mati";
+
+    private static final String[] CON_TIPS = {
+            "Tekan Y atau ketuk \u2315 untuk membuka Pustaka berisi semua game.",
+            "Tombol \u22EF di bawah judul game membuka banner, logo judul, dan kategori game itu.",
+            "Banner game bisa berupa video. Suaranya bisa dinyalakan di pengaturan Konsol.",
+            "Ketuk bintang \u2605 di kanan atas untuk melihat pencapaianmu.",
+            "L1 dan R1 di gamepad berpindah tab. Start membuka pengaturan, Select membuka pencapaian.",
+            "Buat kategori sendiri lewat menu \u22EF > Kategori, lalu tab-nya muncul di kiri atas.",
+            "Ketuk foto profilmu di kanan atas untuk kembali ke layar pilih pengguna.",
+            "Ganti foto profil dan latar layar pengguna lewat tombol Foto dan Latar di sana."};
+
+    private boolean onOff(String q) { return !isOff(q); }
+
+    private String toggle(String key, boolean on, String label) {
+        store.putb(key, on);
+        host.conCmd("rebuild");
+        return label + (on ? " dinyalakan." : " dimatikan.");
+    }
+
+    private String consoleReply(String q) {
+        if (has(q, "bantuan", "help", "bisa apa", "perintah", "fitur")) return CON_HELP;
+        if (has(q, "tips", "saran", "trik")) return "Tips: " + CON_TIPS[rnd.nextInt(CON_TIPS.length)];
+        if (has(q, "acak", "random")) { later(() -> closer.run(() -> host.conCmd("random"))); return "Kupilihkan satu game secara acak\u2026"; }
+        if (has(q, "pencapaian", "achievement", "trofi", "piala")) { later(() -> closer.run(() -> host.conCmd("ach"))); return "Membuka Pencapaian."; }
+        if (has(q, "pustaka", "library", "semua game")) { later(() -> closer.run(() -> host.conCmd("lib"))); return "Membuka Pustaka."; }
+        if (has(q, "pilih pengguna", "profil", "ganti foto", "layar pengguna")) { later(() -> closer.run(() -> host.conCmd("user"))); return "Kembali ke layar pengguna. Di sana ada tombol Foto dan Latar."; }
+        if (has(q, "desktop") && has(q, "pindah", "mode", "ke ", "ganti")) { later(() -> closer.run(() -> host.conCmd("desktop"))); return "Pindah ke mode Desktop\u2026"; }
+        if (has(q, "tutup aqxo", "keluar aqxo", "keluar dari aqxo")) { later(() -> closer.run(() -> host.conCmd("close"))); return "Sampai jumpa!"; }
+        if (has(q, "tab")) {
+            int t = has(q, "favorit") ? 1 : has(q, "terakhir") ? 2 : has(q, "semua") ? 0 : -1;
+            if (t >= 0) { later(() -> closer.run(() -> host.conCmd("tab")) ); store.puti("con_curtab", t); return "Pindah ke tab " + new String[]{"Semua", "Favorit", "Terakhir"}[t] + "."; }
+        }
+        if (has(q, "suara banner", "suara video")) return toggle("con_vidsound", onOff(q), "Suara banner video");
+        if (has(q, "video banner", "putar video")) return toggle("con_video", onOff(q), "Video banner");
+        if (has(q, "partikel", "bokeh")) return toggle("con_bokeh", onOff(q), "Partikel cahaya");
+        if (has(q, "animasi geser")) return toggle("con_anim", onOff(q), "Animasi geser");
+        if (has(q, "petunjuk tombol")) return toggle("con_hints", onOff(q), "Petunjuk tombol");
+        if (has(q, "jam 24", "24 jam")) return toggle("con_clock24", onOff(q), "Format jam 24 jam");
+        if (has(q, "baterai", "jam dan")) return toggle("con_clock", onOff(q), "Jam dan baterai");
+        if (has(q, "lewati pengguna", "lewati pilih")) return toggle("con_skipuser", onOff(q), "Lewati layar pengguna");
+        if (has(q, "kartu") && has(q, "kecil", "sedang", "besar")) {
+            store.puti("con_card", has(q, "kecil") ? 0 : has(q, "besar") ? 2 : 1);
+            host.conCmd("rebuild");
+            return "Ukuran kartu game diganti.";
+        }
+        if (has(q, "urut", "sort")) {
+            store.puti("con_sort", has(q, "nama", "abjad", "a-z") ? 1 : 0);
+            host.conCmd("rebuild");
+            return "Urutan game diganti.";
+        }
+        if (has(q, "latar") && has(q, "banner", "suasana", "polos", "warna")) {
+            store.puti("con_bg", has(q, "banner") ? 0 : has(q, "suasana") ? 1 : 2);
+            host.conCmd("rebuild");
+            return "Latar rak diganti.";
+        }
+        if (has(q, "banner", "logo", "judul")) return "Pilih game di rak, tekan tombol \u22EF (atau X di gamepad), lalu pilih Ganti banner (gambar atau video) atau Ganti logo judul (PNG transparan).";
+        if (has(q, "kategori")) return "Tekan tombol \u22EF pada game, pilih Kategori, lalu buat kategori baru atau masukkan game ke kategori. Tab-nya muncul di kiri atas, maksimal 6.";
+        if (has(q, "pengaturan", "setelan", "setting")) { later(() -> closer.run(() -> host.conCmd("settings"))); return "Membuka pengaturan Konsol."; }
+        return null;
+    }
+
     /** null bila perintah tidak dikenal */
     String reply(String raw) {
         final String q = raw.toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
         String nm = store.gets("charName", "Miru");
 
+        if (store.geti("startMode", 0) == 1) {
+            String cr = consoleReply(q);
+            if (cr != null) return cr;
+        }
         if (has(q, "bantuan", "help", "bisa apa", "perintah", "fitur")) return HELP;
         if (guess > 0 && q.matches("\\d{1,3}")) {
             int n = Integer.parseInt(q);
