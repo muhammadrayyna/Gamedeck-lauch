@@ -815,6 +815,9 @@ final class ConsoleMode extends FrameLayout {
         private final int kind;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+        int level = 100;
+        int tint = 0xFFFFFFFF;
+
         IconView(Context c, int kind) {
             super(c);
             this.kind = kind;
@@ -846,6 +849,51 @@ final class ConsoleMode extends FrameLayout {
                 path.close();
                 c.drawPath(path, p);
                 c.drawCircle(cx, cy + s * 0.1f, s * 0.15f, p);
+            } else if (kind == 3) {
+                // bintang piala
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(tint);
+                android.graphics.Path st = new android.graphics.Path();
+                float R = s * 0.46f, r2 = s * 0.2f;
+                for (int i = 0; i < 10; i++) {
+                    double a = -Math.PI / 2 + i * Math.PI / 5;
+                    float rr = i % 2 == 0 ? R : r2;
+                    float px = cx + rr * (float) Math.cos(a), py = cy + s * 0.03f + rr * (float) Math.sin(a);
+                    if (i == 0) st.moveTo(px, py); else st.lineTo(px, py);
+                }
+                st.close();
+                p.setStrokeJoin(Paint.Join.ROUND);
+                p.setStrokeWidth(s * 0.1f);
+                c.drawPath(st, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setColor(0xFFFFFFFF);
+            } else if (kind == 4) {
+                float r = s * 0.27f;
+                c.drawCircle(cx - s * 0.06f, cy - s * 0.06f, r, p);
+                c.drawLine(cx + r * 0.62f, cy + r * 0.62f, cx + s * 0.4f, cy + s * 0.4f, p);
+            } else if (kind == 5) {
+                // roda gigi: lingkaran, lubang tengah, delapan gigi
+                float r = s * 0.25f;
+                p.setStrokeWidth(Math.max(2f, s * 0.085f));
+                c.drawCircle(cx, cy, r, p);
+                c.drawCircle(cx, cy, s * 0.09f, p);
+                for (int i = 0; i < 8; i++) {
+                    double a = i * Math.PI / 4;
+                    float cs = (float) Math.cos(a), sn = (float) Math.sin(a);
+                    c.drawLine(cx + cs * (r + s * 0.02f), cy + sn * (r + s * 0.02f), cx + cs * s * 0.4f, cy + sn * s * 0.4f, p);
+                }
+            } else if (kind == 6) {
+                // baterai dengan isi sesuai level
+                float l = cx - s * 0.46f, r = cx + s * 0.38f, t = cy - s * 0.22f, b = cy + s * 0.22f;
+                p.setStrokeWidth(Math.max(1.5f, s * 0.07f));
+                c.drawRoundRect(l, t, r, b, s * 0.09f, s * 0.09f, p);
+                c.drawLine(r + s * 0.06f, cy - s * 0.08f, r + s * 0.06f, cy + s * 0.08f, p);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(level <= 20 ? 0xFFFF6B6B : 0xFFFFFFFF);
+                float pad = s * 0.07f, fw = (r - l - 2 * pad) * Math.max(0.06f, Math.min(1f, level / 100f));
+                c.drawRoundRect(l + pad, t + pad, l + pad + fw, b - pad, s * 0.04f, s * 0.04f, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setColor(0xFFFFFFFF);
             } else {
                 float l = cx - s * 0.42f, r = cx + s * 0.42f, t = cy - s * 0.34f, b = cy + s * 0.34f;
                 c.drawRoundRect(l, t, r, b, s * 0.1f, s * 0.1f, p);
@@ -1037,24 +1085,42 @@ final class ConsoleMode extends FrameLayout {
         // kanan atas: cari (pustaka), pengaturan, pengguna, jam
         LinearLayout tr = u.hbox();
         tr.setGravity(Gravity.CENTER_VERTICAL);
-        TextView trophy = u.tv("\u2605", 16, 0xFFFFD76A, false);
+        int ib = dp(32);
+        View trophy = iconBtn(3, 32, 0x30FFD76A);
+        ((IconView) ((FrameLayout) trophy).getChildAt(0)).tint = 0xFFFFD76A;
         trophy.setOnClickListener(v -> { host.tick(); openAch(); });
-        tr.addView(trophy, u.lpm(-2, -2, 0, 0, 16, 0));
-        TextView search = u.tv("\u2315", 17, 0xFFFFFFFF, false);
+        tr.addView(trophy, u.lpm(ib, ib, 0, 0, 8, 0));
+        View search = iconBtn(4, 32, 0x26FFFFFF);
         search.setOnClickListener(v -> { host.tick(); openLib(); });
-        tr.addView(search, u.lpm(-2, -2, 0, 0, 16, 0));
-        TextView gear = u.tv("\u2699", 16, 0xFFFFFFFF, false);
+        tr.addView(search, u.lpm(ib, ib, 0, 0, 8, 0));
+        View gear = iconBtn(5, 32, 0x26FFFFFF);
         gear.setOnClickListener(v -> { host.tick(); toggleSettings(); });
-        tr.addView(gear, u.lpm(-2, -2, 0, 0, 16, 0));
-        TextView av = u.tv(userName().substring(0, 1).toUpperCase(Locale.getDefault()), 11, 0xFFFFFFFF, true);
+        tr.addView(gear, u.lpm(ib, ib, 0, 0, 12, 0));
+
+        // kapsul status: pengguna, baterai, jam
+        LinearLayout cap = u.hbox();
+        cap.setGravity(Gravity.CENTER_VERTICAL);
+        cap.setBackground(u.rr(0x26FFFFFF, 20));
+        cap.setPadding(dp(4), dp(4), dp(14), dp(4));
+        FrameLayout avw = new FrameLayout(getContext());
+        GradientDrawable ring = u.rr(u.accent, 100);
+        ring.setStroke(Math.max(1, dp(2)), 0xCCFFFFFF);
+        avw.setBackground(ring);
+        TextView av = u.tv(userName().substring(0, 1).toUpperCase(Locale.getDefault()), 12, 0xFFFFFFFF, true);
         av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 100));
-        tr.addView(av, u.lpm(dp(22), dp(22), 0, 0, 16, 0));
+        avw.addView(av, new LayoutParams(-1, -1));
+        cap.addView(avw, u.lpm(dp(24), dp(24), 0, 0, 10, 0));
         if (store.getb("con_clock", true)) {
-            int b = battery();
-            if (b >= 0) tr.addView(u.tv(b + "%", 11, 0xAAFFFFFF, false), u.lpm(-2, -2, 0, 0, 12, 0));
-            tr.addView(clockView(13));
+            int bt = battery();
+            if (bt >= 0) {
+                IconView bi = new IconView(getContext(), 6);
+                bi.level = bt;
+                cap.addView(bi, u.lpm(dp(20), dp(14), 0, 0, 3, 0));
+                cap.addView(u.tv(bt + "%", 11, 0xCCFFFFFF, false), u.lpm(-2, -2, 0, 0, 10, 0));
+            }
+            cap.addView(clockView(13));
         }
+        tr.addView(cap);
         f.addView(tr, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.035f, 0.035f, 0));
 
         // deretan ikon game kecil di atas; kartu terpilih sedikit lebih besar
