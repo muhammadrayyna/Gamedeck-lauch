@@ -48,6 +48,32 @@ final class Skins {
         return out;
     }
 
+    /** skin hari ini: diacak sekali per hari (tidak sama dengan kemarin), disimpan sampai ganti hari */
+    static String dailyId(Context c, Store store) {
+        String today = new java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(new java.util.Date());
+        List<Skin> all = list(c);
+        String id = store.gets("skinDayId", "");
+        boolean known = false;
+        for (Skin s : all) if (s.id.equals(id)) known = true;
+        if (!today.equals(store.gets("skinDayKey", "")) || !known) {
+            String prev = id;
+            String pick = prev;
+            if (all.size() > 1) {
+                java.util.Random r = new java.util.Random();
+                for (int i = 0; i < 20 && pick.equals(prev); i++) pick = all.get(r.nextInt(all.size())).id;
+            } else pick = all.get(0).id;
+            store.puts("skinDayKey", today);
+            store.puts("skinDayId", pick);
+            id = pick;
+        }
+        return id;
+    }
+
+    static String labelOf(Context c, String id) {
+        for (Skin s : list(c)) if (s.id.equals(id)) return s.label;
+        return "Miru";
+    }
+
     private static String pretty(String d) {
         StringBuilder sb = new StringBuilder();
         for (String w : d.replace('-', ' ').replace('_', ' ').trim().split("\\s+")) {
@@ -66,6 +92,7 @@ final class Skins {
         if (nm.equals("Nova") || nm.equals("Kiko") || nm.equals("Bolt") || nm.equals("Pudding")) store.puts("charName", "Miru");
         String want = store.gets("charSkin", "");
         if (want.equals("miru_gaun_merah")) { want = "miru_kimono_biru"; store.puts("charSkin", want); }
+        if (store.getb("skinDaily", false)) want = dailyId(c, store);
         String dir = "emo";
         for (Skin s : list(c)) if (s.id.equals(want)) dir = s.dir;
         if (!dir.equals(active)) {

@@ -213,6 +213,12 @@ final class StudioPage extends LinearLayout {
             host.charChanged();
             render();
         }));
+        final boolean dly = store.getb("skinDaily", false);
+        col.addView(u.toggle("Skin acak setiap hari", dly ? "Hari ini: " + Skins.labelOf(getContext(), Skins.dailyId(getContext(), store)) + ". Berganti otomatis tiap hari" : "Miru memakai skin berbeda setiap harinya", dly, b -> {
+            store.putb("skinDaily", b);
+            host.charChanged();
+            render();
+        }), u.lpm(-1, -2, 0, 8, 0, 0));
         if (store.geti("charKind", 0) == 4) {
             btn(col, host.hasImage(2) ? "Ganti gambar karakter" : "Pilih gambar karakter", true, () -> host.pick(2));
             if (host.hasImage(2)) btn(col, "Hapus gambar", false, () -> { host.removeImage(2); store.puti("charKind", 0); host.charChanged(); render(); });

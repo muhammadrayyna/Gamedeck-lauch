@@ -238,6 +238,13 @@ final class Bot {
             }
             return "Ketik misalnya: ingatkan 10 menit istirahat.";
         }
+        if (has(q, "skin") && has(q, "acak", "harian", "tiap hari", "setiap hari")) {
+            boolean on = !isOff(q);
+            store.putb("skinDaily", on);
+            host.rebuild();
+            return on ? "Oke! Mulai sekarang skinku diacak setiap hari. Hari ini aku memakai skin " + Skins.labelOf(ctx, Skins.dailyId(ctx, store)) + "."
+                    : "Skin acak harian dimatikan. Aku kembali memakai skin pilihanmu.";
+        }
         if (has(q, "lelucon", "bercanda", "jokes", "hibur", "lucu")) return JOKES[rnd.nextInt(JOKES.length)];
         if (has(q, "tips", "saran", "trik")) return "Tips: " + TIPS[rnd.nextInt(TIPS.length)];
         if (has(q, "tentang", "versi", "info app", "apa itu qxo", "qxo itu")) {
