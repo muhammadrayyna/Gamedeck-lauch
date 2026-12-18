@@ -868,7 +868,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final FrameLayout bl = bootLayer;
         final int fg = light ? 0xFF202124 : 0xFFFFFFFF;
         if (lvf != null) {
-            bl.addView(new VideoWallView(getContext(), lvf), new LayoutParams(-1, -1));
+            VideoWallView bv = new VideoWallView(getContext(), lvf);
+            bv.setPoster(R.drawable.load_poster);
+            bl.addView(bv, new LayoutParams(-1, -1));
             View sc = new View(getContext());
             sc.setBackgroundColor(0x44000000);
             bl.addView(sc, new LayoutParams(-1, -1));

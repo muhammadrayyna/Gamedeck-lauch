@@ -14,6 +14,7 @@ import java.io.File;
 /** wallpaper video: diputar berulang tanpa suara, memenuhi layar (potong tepi), berhenti saat layar mati */
 final class VideoWallView extends FrameLayout implements TextureView.SurfaceTextureListener {
     private final TextureView tv;
+    private android.widget.ImageView poster;
     private final File file;
     private MediaPlayer mp;
     private Surface surface;
@@ -43,6 +44,20 @@ final class VideoWallView extends FrameLayout implements TextureView.SurfaceText
         }
     }
 
+    /** gambar awal yang langsung tampil, sampai frame video pertama siap (menghindari layar hitam) */
+    void setPoster(int drawableRes) {
+        try {
+            if (poster == null) {
+                poster = new android.widget.ImageView(getContext());
+                poster.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                addView(poster, new LayoutParams(-1, -1));
+            }
+            poster.setImageResource(drawableRes);
+            poster.setAlpha(1f);
+            poster.setVisibility(VISIBLE);
+        } catch (Exception ignored) { }
+    }
+
     VideoWallView(Context c, File f) {
         super(c);
         file = f;
@@ -68,6 +83,12 @@ final class VideoWallView extends FrameLayout implements TextureView.SurfaceText
                 vh = m.getVideoHeight();
                 fit();
                 if (wantPlay) m.start();
+            });
+            mp.setOnInfoListener((m, what, extra) -> {
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && poster != null) {
+                    post(() -> poster.animate().alpha(0f).setDuration(350).withEndAction(() -> poster.setVisibility(GONE)).start());
+                }
+                return false;
             });
             mp.setOnErrorListener((m, w, e) -> true);
             mp.prepareAsync();

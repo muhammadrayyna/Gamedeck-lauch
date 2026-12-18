@@ -651,9 +651,11 @@ final class ConsoleMode extends FrameLayout {
                 curVid = vf;
                 vidSlot.removeAllViews();
                 VideoWallView v = makeVideo(vf);
-                v.setAlpha(0f);
+                boolean dflt = !bannerVid(getContext(), USER_KEY).exists();
+                if (dflt) v.setPoster(R.drawable.load_poster);
+                else v.setAlpha(0f);
                 vidSlot.addView(v, new LayoutParams(-1, -1));
-                v.animate().alpha(1f).setDuration(500).start();
+                if (!dflt) v.animate().alpha(1f).setDuration(500).start();
             }
             vidSlot.setAlpha(1f);
         } else if (bi.exists()) {
