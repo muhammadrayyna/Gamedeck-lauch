@@ -172,6 +172,66 @@ final class StudioPage extends LinearLayout {
         col.addView(u.tv("Widget jam diatur di Pengaturan > Tampilan.", 11, u.muted, false), u.lpm(-2, -2, 2, 12, 0, 0));
     }
 
+    /** satu deretan skin Miru yang digeser ke samping; ketuk kartu untuk memilih */
+    private void skinCarousel(LinearLayout col) {
+        final List<Skins.Skin> skins = Skins.list(getContext());
+        final boolean daily = store.getb("skinDaily", false);
+        final String cur = daily ? Skins.dailyId(getContext(), store) : store.gets("charSkin", "");
+        col.addView(u.tv(daily ? "Hari ini skin dipilih otomatis. Ketuk kartu untuk memilih sendiri." : "Geser ke samping untuk melihat skin lain, ketuk untuk memilih.", 11, u.muted, false), u.lpm(-2, -2, 2, 6, 0, 6));
+        final android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = u.hbox();
+        row.setPadding(u.dp(2), u.dp(4), u.dp(2), u.dp(4));
+        final int cw = u.dp(96), gap = u.dp(10);
+        int selIdx = 0;
+        for (int k = 0; k < skins.size(); k++) {
+            final Skins.Skin sk = skins.get(k);
+            final boolean on = sk.id.equals(cur);
+            if (on) selIdx = k;
+            LinearLayout card = u.vbox();
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(8));
+            android.graphics.drawable.GradientDrawable bg = u.rr(on ? (u.accent & 0xFFFFFF) | 0x26000000 : u.panel, 14);
+            bg.setStroke(u.dp(on ? 2 : 1), on ? u.accent : 0x26FFFFFF);
+            card.setBackground(bg);
+            android.widget.ImageView iv = new android.widget.ImageView(getContext());
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            try (java.io.InputStream in = getContext().getAssets().open(sk.dir + "/idle.png")) {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = 4;
+                iv.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in, null, o));
+            } catch (Exception ignored) { }
+            iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline ou) { ou.setRoundRect(0, 0, v.getWidth(), v.getHeight(), u.dp(10)); }
+            });
+            iv.setClipToOutline(true);
+            card.addView(iv, new LinearLayout.LayoutParams(cw - u.dp(12), u.dp(112)));
+            card.addView(u.tv((on ? "\u2713 " : "") + sk.label, 11, on ? u.accent : u.text, on), u.lpm(-2, -2, 0, 6, 0, 0));
+            card.setOnClickListener(v -> {
+                store.puti("charKind", 0);
+                store.putb("skinDaily", false);
+                store.puts("charSkin", sk.id);
+                host.charChanged();
+                render();
+            });
+            u.press(card);
+            row.addView(card, u.lpm(cw, -2, 0, 0, gap / 4, 0));
+        }
+        hs.addView(row);
+        hs.setOnTouchListener((v, ev) -> {
+            if (ev.getAction() == android.view.MotionEvent.ACTION_UP || ev.getAction() == android.view.MotionEvent.ACTION_CANCEL) {
+                hs.postDelayed(() -> {
+                    int step = cw + gap / 4 * 2;
+                    hs.smoothScrollTo(Math.round(hs.getScrollX() / (float) step) * step, 0);
+                }, 160);
+            }
+            return false;
+        });
+        final int fi = selIdx;
+        hs.post(() -> hs.scrollTo(Math.max(0, fi * (cw + gap / 4 * 2) - u.dp(40)), 0));
+        col.addView(hs);
+    }
+
     private void character(LinearLayout col) {
         col.addView(u.toggle("Miru muncul sebagai bubble", "Muncul sendiri dari samping atau bawah (semua tema)", store.getb("popOn", true), b -> store.putb("popOn", b)), u.lpm(-1, -2, 0, 0, 0, 4));
 
@@ -188,23 +248,12 @@ final class StudioPage extends LinearLayout {
         prow.addView(side);
         col.addView(prow, u.lpm(-1, -2, 0, 4, 0, 0));
 
-        col.addView(u.sec("Pilih karakter dan skin"));
-        final List<Skins.Skin> skins = Skins.list(getContext());
-        final String[] labels = new String[skins.size() + 1];
-        int sel = 0;
-        String cur = store.gets("charSkin", "");
-        for (int k = 0; k < skins.size(); k++) {
-            labels[k] = skins.get(k).label;
-            if (skins.get(k).id.equals(cur)) sel = k;
-        }
-        labels[skins.size()] = "Foto sendiri";
-        if (store.geti("charKind", 0) == 4) sel = skins.size();
-        col.addView(u.chips(labels, sel, i -> {
-            if (i < skins.size()) {
+        col.addView(u.sec("Karakter"));
+        final boolean own = store.geti("charKind", 0) == 4;
+        col.addView(u.chips(new String[]{"Miru", "Foto sendiri"}, own ? 1 : 0, i -> {
+            if (i == 0) {
                 store.puti("charKind", 0);
-                store.puts("charSkin", skins.get(i).id);
-                String nm = store.gets("charName", "Miru");
-                if (nm.equals("Teman")) store.puts("charName", "Miru");
+                if (store.gets("charName", "Miru").equals("Teman")) store.puts("charName", "Miru");
             } else {
                 store.puti("charKind", 4);
                 store.puts("charName", "Teman");
@@ -213,6 +262,7 @@ final class StudioPage extends LinearLayout {
             host.charChanged();
             render();
         }));
+        if (!own) skinCarousel(col);
         final boolean dly = store.getb("skinDaily", false);
         col.addView(u.toggle("Skin acak setiap hari", dly ? "Hari ini: " + Skins.labelOf(getContext(), Skins.dailyId(getContext(), store)) + ". Berganti otomatis tiap hari" : "Miru memakai skin berbeda setiap harinya", dly, b -> {
             store.putb("skinDaily", b);
