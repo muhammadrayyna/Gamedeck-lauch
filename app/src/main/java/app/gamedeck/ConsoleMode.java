@@ -640,22 +640,15 @@ final class ConsoleMode extends FrameLayout {
     private void applyUserBackdrop() {
         java.io.File vf = bannerVid(getContext(), USER_KEY);
         java.io.File bi = bannerImg(getContext(), USER_KEY);
-        if (!vf.exists() && !bi.exists()) {
-            // latar bawaan: video gelombang partikel
-            java.io.File df = VideoWallView.rawFile(getContext(), R.raw.load_dark, "load_wp2.mp4");
-            if (df != null) vf = df;
-        }
         if (vf.exists()) {
             bgImg.animate().alpha(0f).setDuration(200).start();
             if (!vf.equals(curVid)) {
                 curVid = vf;
                 vidSlot.removeAllViews();
                 VideoWallView v = makeVideo(vf);
-                boolean dflt = !bannerVid(getContext(), USER_KEY).exists();
-                if (dflt) v.setPoster(R.drawable.load_poster);
-                else v.setAlpha(0f);
+                v.setAlpha(0f);
                 vidSlot.addView(v, new LayoutParams(-1, -1));
-                if (!dflt) v.animate().alpha(1f).setDuration(500).start();
+                v.animate().alpha(1f).setDuration(500).start();
             }
             vidSlot.setAlpha(1f);
         } else if (bi.exists()) {

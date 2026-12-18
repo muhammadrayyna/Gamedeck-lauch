@@ -861,21 +861,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (bootLayer != null && bootLayer.getParent() != null) removeView(bootLayer);
         hideChrome();
         bootLayer = new FrameLayout(getContext());
-        java.io.File lvf = VideoWallView.rawFile(getContext(), R.raw.load_dark, "load_wp2.mp4");
-        final boolean light = style == CHR && lvf == null;
+        final boolean light = style == CHR;
         bootLayer.setBackgroundColor(light ? 0xFFF4F6FA : 0xFF05060C);
         bootLayer.setClickable(true);
         final FrameLayout bl = bootLayer;
         final int fg = light ? 0xFF202124 : 0xFFFFFFFF;
-        if (lvf != null) {
-            VideoWallView bv = new VideoWallView(getContext(), lvf);
-            bv.setPoster(R.drawable.load_poster);
-            bl.addView(bv, new LayoutParams(-1, -1));
-            View sc = new View(getContext());
-            sc.setBackgroundColor(0x44000000);
-            bl.addView(sc, new LayoutParams(-1, -1));
-        }
-        if (!light && lvf == null) {
+        if (!light) {
             View au = new AuroraView(getContext(), 0xFF05060C, u.accent, 0xFF3A7BFF);
             au.setAlpha(0.75f);
             bl.addView(au, new LayoutParams(-1, -1));
