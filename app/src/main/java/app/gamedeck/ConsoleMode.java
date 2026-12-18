@@ -184,6 +184,14 @@ final class ConsoleMode extends FrameLayout {
     static final String[] THEME_N = {"Merah", "Ruby", "Mawar", "Fuchsia", "Ungu", "Violet", "Indigo", "Biru Tua", "Biru", "Langit", "Cyan", "Tosca", "Teal", "Hijau", "Zamrud", "Lime", "Chartreuse", "Kuning", "Emas", "Jingga Muda", "Jingga", "Tembaga", "Koral", "Peach", "Cokelat", "Perak", "Abu Biru", "Es", "Lavender", "Mint"};
     static final int[] THEME_C = {0xFFFF4D5E, 0xFFD81B60, 0xFFFF7AA8, 0xFFE040FB, 0xFF9C5CFF, 0xFF7C4DFF, 0xFF536DFE, 0xFF2F6BFF, 0xFF3D9BFF, 0xFF4FC3F7, 0xFF18D8E8, 0xFF1DE9B6, 0xFF14B8A6, 0xFF2ECC71, 0xFF00C853, 0xFFA6E22E, 0xFFC0F030, 0xFFFFD93D, 0xFFFFC107, 0xFFFFA64D, 0xFFFF7A1A, 0xFFC8693A, 0xFFFF7F6B, 0xFFFFB38A, 0xFFA1704F, 0xFFB8C4D6, 0xFF7E8CA8, 0xFFE8F4FF, 0xFFC3A6FF, 0xFF9FF2C6};
 
+    private boolean themed() { int t = store.geti("con_theme", 0); return t > 0 && t <= THEME_C.length; }
+    private int tintA(int alpha, int dflt) { return themed() ? ((u.accent & 0xFFFFFF) | (alpha << 24)) : dflt; }
+    private int onAccent() {
+        int a = u.accent;
+        double l = (0.299 * ((a >> 16) & 255) + 0.587 * ((a >> 8) & 255) + 0.114 * (a & 255)) / 255.0;
+        return l > 0.62 ? 0xFF05060A : 0xFFFFFFFF;
+    }
+
     private Ui themedUi() {
         int t = store.geti("con_theme", 0);
         if (t <= 0 || t > THEME_C.length) return baseUi;
@@ -526,9 +534,9 @@ final class ConsoleMode extends FrameLayout {
     private View hint(String key, String label) {
         LinearLayout h = u.hbox();
         h.setGravity(Gravity.CENTER_VERTICAL);
-        TextView k = u.tv(key, 10, 0xFF05060A, true);
+        TextView k = u.tv(key, 10, themed() ? onAccent() : 0xFF05060A, true);
         k.setGravity(Gravity.CENTER);
-        k.setBackground(u.rr(0xFFE8EAF2, 12));
+        k.setBackground(u.rr(tintA(0xFF, 0xFFE8EAF2), 12));
         h.addView(k, new LinearLayout.LayoutParams(dp(22), dp(22)));
         h.addView(u.tv(label.toUpperCase(Locale.getDefault()), 10, 0xDDFFFFFF, true), u.lpm(-2, -2, 6, 0, 0, 0));
         return h;
@@ -651,7 +659,7 @@ final class ConsoleMode extends FrameLayout {
 
     private View iconBtn(int kind, int sizeDp, int fill) {
         FrameLayout f = new FrameLayout(getContext());
-        f.setBackground(u.rr(fill, sizeDp));
+        f.setBackground(u.rr(fill == 0x26FFFFFF ? tintA(0x44, fill) : fill, sizeDp));
         int pad = dp(sizeDp / 4);
         f.addView(new IconView(getContext(), kind), new LayoutParams(-1, -1));
         f.setPadding(pad, pad, pad, pad);
@@ -662,7 +670,7 @@ final class ConsoleMode extends FrameLayout {
         LinearLayout row = u.hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(11), dp(7), dp(13), dp(7));
-        row.setBackground(u.rr(0x26FFFFFF, 20));
+        row.setBackground(u.rr(tintA(0x44, 0x26FFFFFF), 20));
         row.addView(new IconView(getContext(), kind), new LinearLayout.LayoutParams(dp(14), dp(14)));
         row.addView(u.tv(label, 11, 0xDDFFFFFF, true), u.lpm(-2, -2, 6, 0, 0, 0));
         row.setOnClickListener(v -> { host.tick(); r.run(); });
@@ -1196,7 +1204,7 @@ final class ConsoleMode extends FrameLayout {
         // kapsul status: pengguna, baterai, jam
         LinearLayout cap = u.hbox();
         cap.setGravity(Gravity.CENTER_VERTICAL);
-        cap.setBackground(u.rr(0x26FFFFFF, 20));
+        cap.setBackground(u.rr(tintA(0x40, 0x26FFFFFF), 20));
         cap.setPadding(dp(3), dp(3), dp(14), dp(3));
         FrameLayout avw = new FrameLayout(getContext());
         GradientDrawable ring = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFFFFFF, u.accent, 0xFFFFD76A});
@@ -1262,7 +1270,7 @@ final class ConsoleMode extends FrameLayout {
         // ubin pustaka di ujung kiri
         TextView lib = u.tv("\u25A6", cs * 0.3f / u.d, 0xFFFFFFFF, true);
         lib.setGravity(Gravity.CENTER);
-        lib.setBackground(u.rr(0x55222630, 9));
+        lib.setBackground(u.rr(tintA(0x66, 0x55222630), 9));
         lib.setOnClickListener(v -> { host.tick(); openLib(); });
         shelf.addView(lib, new LayoutParams(cs, cs, Gravity.TOP | Gravity.START));
         lib.setTranslationX(Math.round(sw() * 0.044f));
@@ -1298,14 +1306,14 @@ final class ConsoleMode extends FrameLayout {
         hero.addView(heroSub, u.lpm(-2, -2, 0, Math.round(sh() * 0.035f / u.d), 0, 0));
         LinearLayout acts = u.hbox();
         acts.setGravity(Gravity.CENTER_VERTICAL);
-        TextView play = u.tv("Main", 13, 0xFFFFFFFF, true);
+        TextView play = u.tv("Main", 13, themed() ? onAccent() : 0xFFFFFFFF, true);
         play.setGravity(Gravity.CENTER);
-        play.setBackground(u.rr(0x992A2F3A, 22));
+        play.setBackground(u.rr(tintA(0xF2, 0x992A2F3A), 22));
         play.setOnClickListener(v -> { host.tick(); launchSel(); });
         acts.addView(play, new LinearLayout.LayoutParams(Math.round(sw() * 0.17f), Math.round(sh() * 0.09f)));
         TextView more = u.tv("\u22EF", 16, 0xFFFFFFFF, true);
         more.setGravity(Gravity.CENTER);
-        more.setBackground(u.rr(0x992A2F3A, 22));
+        more.setBackground(u.rr(tintA(0x55, 0x992A2F3A), 22));
         more.setOnClickListener(v -> { host.tick(); detailSel(); });
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Math.round(sh() * 0.09f), Math.round(sh() * 0.09f));
         mp.leftMargin = dp(10);
@@ -1320,7 +1328,7 @@ final class ConsoleMode extends FrameLayout {
         // status di kanan, sejajar tombol
         heroTag = u.tv("", 11, 0xFFFFFFFF, true);
         heroTag.setPadding(dp(10), dp(5), dp(10), dp(5));
-        heroTag.setBackground(u.rr(0x99222630, 14));
+        heroTag.setBackground(u.rr(tintA(0x55, 0x99222630), 14));
         heroTag.setVisibility(store.getb("con_showtag", true) ? VISIBLE : GONE);
         f.addView(heroTag, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.775f, 0.06f, 0));
 
@@ -1477,7 +1485,7 @@ final class ConsoleMode extends FrameLayout {
         // ubin pustaka di kiri atas, judul, dan tab
         TextView tile = u.tv("\u25A6", 15, 0xFFFFFFFF, true);
         tile.setGravity(Gravity.CENTER);
-        tile.setBackground(u.rr(0x33FFFFFF, 8));
+        tile.setBackground(u.rr(tintA(0x55, 0x33FFFFFF), 8));
         tile.setOnClickListener(v -> { host.tick(); closeLib(); });
         int ts = Math.round(sw() * 0.036f);
         f.addView(tile, fp(ts, ts, Gravity.TOP | Gravity.START, 0.03f, 0.05f, 0, 0));
@@ -1500,7 +1508,7 @@ final class ConsoleMode extends FrameLayout {
         // tombol urutan di kiri
         TextView sort = u.tv(store.geti("con_sort", 0) == 1 ? "A\u2193" : "\u21E3", 13, 0xFFFFFFFF, true);
         sort.setGravity(Gravity.CENTER);
-        sort.setBackground(u.rr(0x33FFFFFF, 40));
+        sort.setBackground(u.rr(tintA(0x55, 0x33FFFFFF), 40));
         sort.setOnClickListener(v -> { host.tick(); store.puti("con_sort", store.geti("con_sort", 0) == 1 ? 0 : 1); sel = 0; buildLib(); });
         int ss = Math.round(sw() * 0.034f);
         f.addView(sort, fp(ss, ss, Gravity.TOP | Gravity.START, 0.032f, 0.34f, 0, 0));
