@@ -367,6 +367,18 @@ final class ConsoleMode extends FrameLayout {
         wave.setClipChildren(false);
         addView(wave, new LayoutParams(-1, -1));
 
+        // wallpaper video bawaan untuk layar memuat
+        File lf = VideoWallView.rawFile(getContext(), R.raw.load_dark, "load_dark.mp4");
+        if (lf != null) {
+            VideoWallView lv = new VideoWallView(getContext(), lf);
+            lv.setAlpha(0f);
+            wave.addView(lv, new LayoutParams(-1, -1));
+            View scrim = new View(getContext());
+            scrim.setBackgroundColor(0x44000000);
+            lv.addView(scrim, new LayoutParams(-1, -1));
+            lv.animate().alpha(1f).setDuration(500).start();
+        }
+
         // gelombang air: riak bergelombang yang melebar dari foto
         WaterRippleView water = new WaterRippleView(getContext(), cx, cy, base / 2f, maxR, u.accent);
         wave.addView(water, new LayoutParams(-1, -1));

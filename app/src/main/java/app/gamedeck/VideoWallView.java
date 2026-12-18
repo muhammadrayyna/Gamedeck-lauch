@@ -27,6 +27,22 @@ final class VideoWallView extends FrameLayout implements TextureView.SurfaceText
         try { if (mp != null) mp.setVolume(vol, vol); } catch (Exception ignored) { }
     }
 
+    /** menyalin video bawaan dari res/raw ke penyimpanan app (sekali saja) supaya bisa diputar MediaPlayer */
+    static File rawFile(Context c, int res, String name) {
+        try {
+            File f = new File(c.getFilesDir(), name);
+            if (f.exists() && f.length() > 0) return f;
+            try (java.io.InputStream in = c.getResources().openRawResource(res); java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                byte[] b = new byte[16384];
+                int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            }
+            return f;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     VideoWallView(Context c, File f) {
         super(c);
         file = f;
