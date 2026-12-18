@@ -446,7 +446,7 @@ public class MainActivity extends Activity {
         if (outer == null || popup != null || launching || !store.setupDone() || DesktopV3.isBooting() || launchLayer != null) return false;
         for (int i = 0; i < outer.getChildCount(); i++) {
             View c = outer.getChildAt(i);
-            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay || c instanceof NameGate || c instanceof ConsoleMode) return false;
+            if (c instanceof SettingsPanel || c instanceof QuickMenu || c instanceof SetupWizard || c instanceof MiruRoom || c instanceof ToolOverlay || c instanceof NameGate || (c instanceof ConsoleMode && ((ConsoleMode) c).busyForPopup())) return false;
         }
         return true;
     }

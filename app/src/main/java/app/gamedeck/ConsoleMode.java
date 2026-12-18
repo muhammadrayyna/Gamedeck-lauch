@@ -112,9 +112,6 @@ final class ConsoleMode extends FrameLayout {
         stageBox = new FrameLayout(c);
         addView(stageBox, new LayoutParams(-1, -1));
 
-        buddy = new ConsoleBuddy(c, store, u.accent, this::userName);
-        addView(buddy, new LayoutParams(-1, -1));
-
         if (!instant) {
             setAlpha(0f);
             animate().alpha(1f).setDuration(260).start();
@@ -164,6 +161,7 @@ final class ConsoleMode extends FrameLayout {
     void refresh() {
         bmCache.clear();
         curVid = null;
+        post(this::checkAch);
         if (stage != ST_USER) focusSel(false); else showUser();
     }
 
@@ -205,6 +203,8 @@ final class ConsoleMode extends FrameLayout {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        Achievements.onOpen(store);
+        postDelayed(this::checkAch, 2200);
         store.putb("conOpen", true);
         post(tickClock);
     }
@@ -702,7 +702,6 @@ final class ConsoleMode extends FrameLayout {
 
     private void showUser() {
         stage = ST_USER;
-        buddyStage(0);
         clockTv = null;
         heroTitle = null;
         heroSub = null;
@@ -874,6 +873,7 @@ final class ConsoleMode extends FrameLayout {
         StringBuilder b = new StringBuilder();
         for (String x : l) { if (b.length() > 0) b.append('\u0001'); b.append(x); }
         store.puts("con_cats", b.toString());
+        post(this::checkAch);
     }
 
     private Set<String> members(int i) {
@@ -1003,20 +1003,12 @@ final class ConsoleMode extends FrameLayout {
     }
 
     // ------------------------------------------------------------ layar utama
-    private ConsoleBuddy buddy;
-    private boolean rebuildBuddy;
-
-    private void buddyStage(int st) {
-        if (buddy != null) buddy.setStage(st);
-    }
-
     private void goHome() {
         stage = ST_HOME;
         buildHome();
     }
 
     private void buildHome() {
-        buddyStage(settingsSheet != null ? 3 : 1);
         tabViews.clear();
         cards.clear();
         cur = listFor(tab);
@@ -1045,6 +1037,9 @@ final class ConsoleMode extends FrameLayout {
         // kanan atas: cari (pustaka), pengaturan, pengguna, jam
         LinearLayout tr = u.hbox();
         tr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView trophy = u.tv("\u2605", 16, 0xFFFFD76A, false);
+        trophy.setOnClickListener(v -> { host.tick(); openAch(); });
+        tr.addView(trophy, u.lpm(-2, -2, 0, 0, 16, 0));
         TextView search = u.tv("\u2315", 17, 0xFFFFFFFF, false);
         search.setOnClickListener(v -> { host.tick(); openLib(); });
         tr.addView(search, u.lpm(-2, -2, 0, 0, 16, 0));
@@ -1187,12 +1182,13 @@ final class ConsoleMode extends FrameLayout {
         tab = t;
         sel = 0;
         store.puti("con_curtab", t);
-        if (buddy != null) buddy.onTab(tabName(t, false));
         if (stage == ST_LIB) buildLib(); else buildHome();
     }
 
     /** memberi sorotan pada kartu terpilih dan memperbarui judul serta latar */
     private void focusSel(boolean animate) {
+        long nowT = System.currentTimeMillis();
+        if (stage != ST_USER && nowT - achChk > 5000) { achChk = nowT; post(this::checkAch); }
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             boolean on = i == sel;
@@ -1241,7 +1237,6 @@ final class ConsoleMode extends FrameLayout {
                     : "Belum pernah dimainkan");
         }
         if (g != null && stage == ST_HOME) applyBackdrop(g);
-        if (g != null && stage == ST_HOME && buddy != null) buddy.onSelect(g.pkg, g.label, store.lastPlayed(g.pkg) > 0);
         if (false) {
         } else if (stage == ST_LIB && libScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
@@ -1260,22 +1255,24 @@ final class ConsoleMode extends FrameLayout {
 
     private void launchSel() {
         if (sel < 0 || sel >= cur.size()) return;
+        Achievements.onLaunch(store);
         store.puts("con_lastpkg", cur.get(sel).pkg);
         store.puti("con_curtab", tab);
-        if (buddy != null) buddy.onLaunch(cur.get(sel).label);
         store.putb("con_afterGame", true);
         host.launch(cur.get(sel));
+        post(this::checkAch);
     }
 
     // ------------------------------------------------------------ pustaka (grid)
     private void openLib() {
+        Achievements.flag(store, "lib");
+        postDelayed(this::checkAch, 600);
         stage = ST_LIB;
         buildLib();
     }
 
 
     private void buildLib() {
-        buddyStage(2);
         cards.clear();
         tabViews.clear();
         cur = listFor(tab);
@@ -1361,7 +1358,6 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void closeLib() {
-        if (buddy != null) buddy.onLibraryClosed();
         stage = ST_HOME;
         setBackground(wallGradient());
         buildHome();
@@ -1478,6 +1474,7 @@ final class ConsoleMode extends FrameLayout {
 
     private void toggleSettings() {
         if (settingsSheet != null) { closeSettings(); return; }
+        Achievements.flag(store, "set");
         final FrameLayout sheet = new FrameLayout(getContext());
         sheet.setBackgroundColor(0x66000000);
         sheet.setOnClickListener(v -> closeSettings());
@@ -1555,19 +1552,14 @@ final class ConsoleMode extends FrameLayout {
         }
 
         col.addView(u.sec("Lainnya"));
-        col.addView(u.sec("Karakter"));
-        col.addView(sToggle("Karakter Miru di Konsol", "Berjalan di rak game dan bereaksi pada pilihanmu", store.getb("con_buddy", true), b -> { store.putb("con_buddy", b); buddyStage(3); }),
+        col.addView(u.sec("Miru"));
+        col.addView(sToggle("Miru muncul sebagai bubble", "Sama seperti di Desktop: muncul dari samping atau bawah", store.getb("popOn", true), b -> store.putb("popOn", b)),
                 u.lpm(-1, -2, 0, 4, 0, 0));
-        col.addView(sToggle("Karakter bicara", "Bubble kata-kata di atas kepalanya", store.getb("con_buddytalk", true), b -> store.putb("con_buddytalk", b)),
-                u.lpm(-1, -2, 0, 6, 0, 0));
-        col.addView(u.tv("Seberapa aktif", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 10, 0, 2));
-        col.addView(sChips(new String[]{"Tenang", "Normal", "Aktif"}, store.geti("con_buddyact", 1), i -> store.puti("con_buddyact", i)));
-        col.addView(u.tv("Ukuran karakter (berlaku setelah pengaturan ditutup)", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 10, 0, 2));
-        col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_buddysz", 1), i -> { store.puti("con_buddysz", i); rebuildBuddy = true; }));
         col.addView(sToggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),
                 u.lpm(-1, -2, 0, 4, 0, 0));
         col.addView(sToggle("Petunjuk tombol", "Bilah petunjuk di kanan bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
+        col.addView(sBtn("Buka Pencapaian", false, () -> { closeSettings(); openAch(); }), u.lpm(-1, -2, 0, 14, 0, 0));
         col.addView(sBtn("Atur ulang pengaturan Konsol", false, () -> { resetSettings(); closeSettings(); rebuildStage(); setBackground(wallGradient()); }), u.lpm(-1, -2, 0, 14, 0, 0));
         col.addView(sBtn("Pindah ke mode Desktop", true, this::exit), u.lpm(-1, -2, 0, 10, 0, 0));
         sv.addView(col);
@@ -1575,7 +1567,6 @@ final class ConsoleMode extends FrameLayout {
         sv.setOnClickListener(v -> { });
         addView(sheet, new LayoutParams(-1, -1));
         settingsSheet = sheet;
-        buddyStage(3);
         sheet.setAlpha(0f);
         sheet.animate().alpha(1f).setDuration(160).start();
         paintCtl();
@@ -1583,11 +1574,11 @@ final class ConsoleMode extends FrameLayout {
 
     /** mengembalikan semua pengaturan Konsol ke bawaan (banner dan logo per game tidak dihapus) */
     private void resetSettings() {
-        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz", "con_buddyact", "con_buddysz"};
-        int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1, 1, 1};
+        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz"};
+        int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1};
         for (int i = 0; i < ik.length; i++) store.puti(ik[i], iv[i]);
-        String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints", "con_buddy", "con_buddytalk"};
-        boolean[] bv = {true, true, false, true, true, true, true, true, false, true, true, true};
+        String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints"};
+        boolean[] bv = {true, true, false, true, true, true, true, true, false, true};
         for (int i = 0; i < bk.length; i++) store.putb(bk[i], bv[i]);
         bokeh.setVisibility(GONE);
         refresh();
@@ -1597,13 +1588,6 @@ final class ConsoleMode extends FrameLayout {
         if (settingsSheet == null) return;
         final View s = settingsSheet;
         settingsSheet = null;
-        if (rebuildBuddy) {
-            rebuildBuddy = false;
-            if (buddy != null) { buddy.destroy(); removeView(buddy); }
-            buddy = new ConsoleBuddy(getContext(), store, u.accent, this::userName);
-            addView(buddy, 1 + indexOfChild(stageBox), new LayoutParams(-1, -1));
-        }
-        if (stage == ST_HOME) { buddyStage(1); if (buddy != null) buddy.onSettingsClosed(); }
         s.animate().alpha(0f).setDuration(140).withEndAction(() -> removeView(s)).start();
     }
 
@@ -1629,8 +1613,169 @@ final class ConsoleMode extends FrameLayout {
     }
 
     /** tombol kembali: menutup lapisan paling atas dulu */
+    // ------------------------------------------------------------ pencapaian
+    private FrameLayout achView;
+    private ScrollView achSv;
+    private long achChk;
+    private boolean achShowing;
+    private final List<Achievements.A> achQ = new ArrayList<>();
+
+    /** dipakai MainActivity: jangan munculkan bubble Miru saat layar Konsol sedang sibuk */
+    boolean busyForPopup() {
+        return entering || stage == ST_USER || settingsSheet != null || popSheet != null || achView != null || achShowing;
+    }
+
+    private int[] achMetrics() {
+        return Achievements.metrics(getContext(), store, host.games(), host.favs().size(), cats().size());
+    }
+
+    private void checkAch() {
+        try {
+            Achievements.check(store, achMetrics());
+            showPendingAch();
+        } catch (Exception ignored) { }
+    }
+
+    private void showPendingAch() {
+        achQ.addAll(Achievements.takePending(store));
+        if (achShowing || achQ.isEmpty() || stage == ST_USER || entering || achView != null) return;
+        achShowing = true;
+        Achievements.A a = achQ.remove(0);
+        host.tick();
+        LinearLayout pill = u.hbox();
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = u.rr(0xF0161821, 100);
+        bg.setStroke(Math.max(1, dp(1)), 0x88FFD76A);
+        pill.setBackground(bg);
+        pill.setPadding(dp(8), dp(7), dp(18), dp(7));
+        TextView star = u.tv("\u2605", 16, 0xFF3A2A00, true);
+        star.setGravity(Gravity.CENTER);
+        star.setBackground(u.rr(0xFFFFD76A, 100));
+        pill.addView(star, u.lpm(dp(32), dp(32), 0, 0, 10, 0));
+        LinearLayout tx = u.vbox();
+        tx.addView(u.tv("PENCAPAIAN TERBUKA", 9, 0xFFFFD76A, true));
+        tx.addView(u.tv(a.title, 14, 0xFFFFFFFF, true));
+        tx.addView(u.tv(a.desc, 10, 0xAAFFFFFF, false));
+        pill.addView(tx);
+        final LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = dp(12);
+        addView(pill, lp);
+        pill.setTranslationY(-dp(110));
+        pill.setAlpha(0f);
+        pill.animate().translationY(0).alpha(1f).setDuration(380).setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).start();
+        postDelayed(() -> pill.animate().translationY(-dp(110)).alpha(0f).setDuration(320).withEndAction(() -> {
+            removeView(pill);
+            achShowing = false;
+            showPendingAch();
+        }).start(), 3600);
+    }
+
+    private void openAch() {
+        if (achView != null) return;
+        int[] m = achMetrics();
+        Achievements.check(store, m);
+        achQ.addAll(Achievements.takePending(store)); // dilihat langsung di daftar, tidak perlu toast
+        achQ.clear();
+        final FrameLayout ov = new FrameLayout(getContext());
+        ov.setBackgroundColor(0xF2090A10);
+        ov.setClickable(true);
+        LinearLayout root = u.vbox();
+        int tot = Achievements.ALL.length, got = Achievements.unlockedCount(store);
+
+        LinearLayout head = u.hbox();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout ht = u.vbox();
+        ht.addView(u.tv("Pencapaian", 20, 0xFFFFFFFF, true));
+        ht.addView(u.tv(got + " dari " + tot + " terbuka", 11, 0xAAFFFFFF, false));
+        head.addView(ht, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView x = u.tv("\u2715", 16, 0xFFFFFFFF, false);
+        x.setPadding(dp(14), dp(6), dp(4), dp(6));
+        x.setOnClickListener(v -> { host.tick(); closeAch(); });
+        head.addView(x);
+        root.addView(head, u.lpm(-1, -2, 0, 0, 0, 8));
+
+        LinearLayout track = u.hbox();
+        track.setBackground(u.rr(0x22FFFFFF, 4));
+        View bar = new View(getContext());
+        bar.setBackground(u.rr(0xFFFFD76A, 4));
+        View rest = new View(getContext());
+        track.addView(bar, new LinearLayout.LayoutParams(0, dp(5), Math.max(0.0001f, got)));
+        track.addView(rest, new LinearLayout.LayoutParams(0, dp(5), Math.max(0.0001f, tot - got)));
+        root.addView(track, u.lpm(-1, -2, 0, 0, 0, 12));
+
+        achSv = new ScrollView(getContext());
+        achSv.setVerticalScrollBarEnabled(false);
+        LinearLayout list = u.vbox();
+        // yang terbuka di atas
+        List<Achievements.A> order = new ArrayList<>();
+        for (Achievements.A a : Achievements.ALL) if (Achievements.unlockedAt(store, a.id) > 0) order.add(a);
+        for (Achievements.A a : Achievements.ALL) if (Achievements.unlockedAt(store, a.id) == 0) order.add(a);
+        for (int i = 0; i < order.size(); i += 2) {
+            LinearLayout row = u.hbox();
+            row.addView(achCard(order.get(i), m), new LinearLayout.LayoutParams(0, -2, 1f));
+            if (i + 1 < order.size()) row.addView(achCard(order.get(i + 1), m), u.lpm(0, -2, 8, 0, 0, 0));
+            else row.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1f));
+            ((LinearLayout.LayoutParams) row.getChildAt(1).getLayoutParams()).weight = 1f;
+            list.addView(row, u.lpm(-1, -2, 0, 0, 0, 8));
+        }
+        achSv.addView(list);
+        root.addView(achSv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        ov.addView(root, fp(-1, -1, Gravity.TOP, 0.06f, 0.06f, 0.06f, 0.05f));
+        addView(ov, new LayoutParams(-1, -1));
+        achView = ov;
+        ov.setAlpha(0f);
+        ov.animate().alpha(1f).setDuration(180).start();
+    }
+
+    private View achCard(Achievements.A a, int[] m) {
+        long at = Achievements.unlockedAt(store, a.id);
+        boolean on = at > 0;
+        LinearLayout c = u.hbox();
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = u.rr(on ? 0x26FFD76A : 0x12FFFFFF, 12);
+        if (on) bg.setStroke(Math.max(1, dp(1)), 0x66FFD76A);
+        c.setBackground(bg);
+        c.setPadding(dp(10), dp(9), dp(12), dp(9));
+        TextView star = u.tv(on ? "\u2605" : "\u2606", 17, on ? 0xFF3A2A00 : 0x77FFFFFF, true);
+        star.setGravity(Gravity.CENTER);
+        star.setBackground(u.rr(on ? 0xFFFFD76A : 0x22FFFFFF, 100));
+        c.addView(star, u.lpm(dp(38), dp(38), 0, 0, 10, 0));
+        LinearLayout t = u.vbox();
+        t.addView(u.tv(a.title, 13, on ? 0xFFFFFFFF : 0xCCFFFFFF, true));
+        t.addView(u.tv(a.desc, 10, 0x99FFFFFF, false));
+        int val = Math.min(a.goal, m[a.metric]);
+        if (on) {
+            t.addView(u.tv("Terbuka " + Achievements.dateText(at), 10, 0xFFFFD76A, false), u.lpm(-2, -2, 0, 4, 0, 0));
+        } else {
+            LinearLayout pr = u.hbox();
+            pr.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout tr = u.hbox();
+            tr.setBackground(u.rr(0x22FFFFFF, 3));
+            View b = new View(getContext());
+            b.setBackground(u.rr(u.accent, 3));
+            View r = new View(getContext());
+            tr.addView(b, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, val)));
+            tr.addView(r, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, a.goal - val)));
+            pr.addView(tr, new LinearLayout.LayoutParams(0, -2, 1f));
+            pr.addView(u.tv(val + "/" + a.goal, 10, 0xAAFFFFFF, false), u.lpm(-2, -2, 8, 0, 0, 0));
+            t.addView(pr, u.lpm(-1, -2, 0, 5, 0, 0));
+        }
+        c.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        return c;
+    }
+
+    private void closeAch() {
+        if (achView == null) return;
+        final View v = achView;
+        achView = null;
+        achSv = null;
+        v.animate().alpha(0f).setDuration(140).withEndAction(() -> removeView(v)).start();
+    }
+
     boolean back() {
         if (entering) return true;
+        if (achView != null) { closeAch(); return true; }
         if (popSheet != null) { closePop(); return true; }
         if (settingsSheet != null) { closeSettings(); return true; }
         if (stage == ST_LIB) { closeLib(); return true; }
@@ -1641,6 +1786,12 @@ final class ConsoleMode extends FrameLayout {
 
     boolean key(int k) {
         if (entering) return true;
+        if (achView != null) {
+            if (k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE || k == KeyEvent.KEYCODE_BUTTON_SELECT || k == KeyEvent.KEYCODE_BUTTON_START) { closeAch(); return true; }
+            if (achSv != null && k == KeyEvent.KEYCODE_DPAD_DOWN) { achSv.smoothScrollBy(0, dp(110)); return true; }
+            if (achSv != null && k == KeyEvent.KEYCODE_DPAD_UP) { achSv.smoothScrollBy(0, -dp(110)); return true; }
+            return true;
+        }
         if (popSheet != null) {
             if (k == KeyEvent.KEYCODE_BUTTON_B || k == KeyEvent.KEYCODE_ESCAPE) { closePop(); return true; }
             if (k == KeyEvent.KEYCODE_DPAD_UP) { popIdx = Math.max(0, popIdx - 1); paintPop(); return true; }
@@ -1663,6 +1814,7 @@ final class ConsoleMode extends FrameLayout {
             return false;
         }
         if (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU) { toggleSettings(); return true; }
+        if (k == KeyEvent.KEYCODE_BUTTON_SELECT) { openAch(); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_L1) { setTab(tab - 1); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_R1) { setTab(tab + 1); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_B) { back(); return true; }
