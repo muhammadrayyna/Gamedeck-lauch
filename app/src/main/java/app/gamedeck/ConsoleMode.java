@@ -22,6 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1101,15 +1102,40 @@ final class ConsoleMode extends FrameLayout {
         LinearLayout cap = u.hbox();
         cap.setGravity(Gravity.CENTER_VERTICAL);
         cap.setBackground(u.rr(0x26FFFFFF, 20));
-        cap.setPadding(dp(4), dp(4), dp(14), dp(4));
+        cap.setPadding(dp(3), dp(3), dp(14), dp(3));
         FrameLayout avw = new FrameLayout(getContext());
-        GradientDrawable ring = u.rr(u.accent, 100);
-        ring.setStroke(Math.max(1, dp(2)), 0xCCFFFFFF);
+        GradientDrawable ring = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFFFFFF, u.accent, 0xFFFFD76A});
+        ring.setShape(GradientDrawable.OVAL);
         avw.setBackground(ring);
-        TextView av = u.tv(userName().substring(0, 1).toUpperCase(Locale.getDefault()), 12, 0xFFFFFFFF, true);
-        av.setGravity(Gravity.CENTER);
-        avw.addView(av, new LayoutParams(-1, -1));
-        cap.addView(avw, u.lpm(dp(24), dp(24), 0, 0, 10, 0));
+        avw.setPadding(dp(2), dp(2), dp(2), dp(2));
+        File ph = logoFile(getContext(), "__user__");
+        android.graphics.Bitmap pb = ph.exists() ? decode(ph, 160) : null;
+        if (pb != null) {
+            ImageView piv = new ImageView(getContext());
+            piv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            piv.setImageBitmap(pb);
+            piv.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View v, Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+            });
+            piv.setClipToOutline(true);
+            avw.addView(piv, new LayoutParams(-1, -1));
+        } else {
+            GradientDrawable inner = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A2D3A, 0xFF11131B});
+            inner.setShape(GradientDrawable.OVAL);
+            TextView av = u.tv(userName().substring(0, 1).toUpperCase(Locale.getDefault()), 13, 0xFFFFFFFF, true);
+            av.setGravity(Gravity.CENTER);
+            av.setBackground(inner);
+            avw.addView(av, new LayoutParams(-1, -1));
+        }
+        View dot = new View(getContext());
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(0xFF3DDC84);
+        dg.setStroke(Math.max(1, dp(2)), 0xFF11131B);
+        dot.setBackground(dg);
+        avw.addView(dot, new LayoutParams(dp(9), dp(9), Gravity.BOTTOM | Gravity.END));
+        avw.setOnClickListener(v -> { host.tick(); showUser(); });
+        cap.addView(avw, u.lpm(dp(30), dp(30), 0, 0, 10, 0));
         if (store.getb("con_clock", true)) {
             int bt = battery();
             if (bt >= 0) {
