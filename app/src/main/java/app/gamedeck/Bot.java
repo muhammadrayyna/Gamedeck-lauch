@@ -352,6 +352,16 @@ final class Bot {
             later(() -> host.setTheme(k));
             return "Kucoba tema " + tn[k] + ".";
         }
+        if (has(q, "warna")) {
+            String[] cn = ConsoleMode.THEME_N;
+            for (int i = cn.length - 1; i >= 0; i--) {
+                if (q.contains(cn[i].toLowerCase(Locale.ROOT))) {
+                    final int col = ConsoleMode.THEME_C[i];
+                    later(() -> host.setAccent(col));
+                    return "Warna aksen Desktop: " + cn[i] + ".";
+                }
+            }
+        }
         if (has(q, "ganti warna", "warna aksen", "warna lain")) {
             int[] ac = host.accents();
             if (ac.length == 0) return "Belum ada pilihan warna.";

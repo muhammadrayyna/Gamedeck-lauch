@@ -92,9 +92,22 @@ public class MainActivity extends Activity {
     private static final int REQ_WALLV = 2007;
     private static final int MP = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WC = ViewGroup.LayoutParams.WRAP_CONTENT;
-    private static final int[] ACCENTS = {
-            0xFFFF2D4A, 0xFF2DA8FF, 0xFFF2F2F2, 0xFF9B7BFF, 0xFF2EE6A6, 0xFFFFB020, 0xFFFF5FA2
-    };
+    /** 30 warna aksen: tujuh bawaan lama, lalu 23 warna tambahan (sama dengan warna tema Konsol) */
+    private static final int[] ACCENTS = buildAccents();
+
+    private static int[] buildAccents() {
+        int[] base = {0xFFFF2D4A, 0xFF2DA8FF, 0xFFF2F2F2, 0xFF9B7BFF, 0xFF2EE6A6, 0xFFFFB020, 0xFFFF5FA2};
+        int[] skip = {0, 2, 4, 8, 11, 18, 27};
+        int[] out = new int[30];
+        int n = 0;
+        for (int c : base) out[n++] = c;
+        for (int i = 0; i < ConsoleMode.THEME_C.length && n < 30; i++) {
+            boolean sk = false;
+            for (int k : skip) if (k == i) sk = true;
+            if (!sk) out[n++] = ConsoleMode.THEME_C[i];
+        }
+        return out;
+    }
     // aksen, aksen 2, latar, panel, teks, teks redup
     private static final int[][] THEMES = {
             {0xFFFF2D4A, 0xFFFF7A5B, 0xFF05060A, 0xFF12131A, 0xFFF2F3F7, 0xFF8A8F9E},
