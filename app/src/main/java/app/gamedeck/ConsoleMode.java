@@ -162,6 +162,14 @@ final class ConsoleMode extends FrameLayout {
     }
 
     /** dipanggil setelah banner atau logo kustom disimpan atau dihapus */
+    /** daftar game berubah (ganti nama, keluarkan dari rak, dan sebagainya): bangun ulang dari data terbaru */
+    void reloadGames() {
+        bmCache.clear();
+        curVid = null;
+        if (entering) return;
+        rebuildStage();
+    }
+
     void refresh() {
         bmCache.clear();
         curVid = null;

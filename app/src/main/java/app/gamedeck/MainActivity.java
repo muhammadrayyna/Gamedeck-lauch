@@ -573,6 +573,8 @@ public class MainActivity extends Activity {
             final GameRepo.Result r = GameRepo.load(MainActivity.this, store);
             runOnUiThread(() -> {
                 data = r;
+                ConsoleMode cm = findConsole();
+                if (cm != null) cm.reloadGames();
                 if (v2 != null) v2.reload();
                 else if (tab == 0) refreshShelf();
                 else if (tab == 1 || tab == 2 || tab == 4) showTab(tab);
