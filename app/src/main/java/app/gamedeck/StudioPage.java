@@ -262,9 +262,10 @@ final class StudioPage extends LinearLayout {
             host.charChanged();
             render();
         }));
-        if (!own) skinCarousel(col);
+        final boolean multi = Skins.list(getContext()).size() > 1;
+        if (!own && multi) skinCarousel(col);
         final boolean dly = store.getb("skinDaily", false);
-        col.addView(u.toggle("Skin acak setiap hari", dly ? "Hari ini: " + Skins.labelOf(getContext(), Skins.dailyId(getContext(), store)) + ". Berganti otomatis tiap hari" : "Miru memakai skin berbeda setiap harinya", dly, b -> {
+        if (multi) col.addView(u.toggle("Skin acak setiap hari", dly ? "Hari ini: " + Skins.labelOf(getContext(), Skins.dailyId(getContext(), store)) + ". Berganti otomatis tiap hari" : "Miru memakai skin berbeda setiap harinya", dly, b -> {
             store.putb("skinDaily", b);
             host.charChanged();
             render();
