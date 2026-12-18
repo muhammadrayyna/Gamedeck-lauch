@@ -44,7 +44,8 @@ final class ConsoleMode extends FrameLayout {
 
     private final DeskHost.Host host;
     private final Store store;
-    private final Ui u;
+    private Ui u;
+    private final Ui baseUi;
 
     private final ImageView bgImg;
     private final BokehView bokeh;
@@ -86,8 +87,10 @@ final class ConsoleMode extends FrameLayout {
     /** resume = true: kembali ke rak terakhir (setelah game ditutup atau aplikasi dibuat ulang) tanpa layar pilih pengguna */
     ConsoleMode(Context c, Ui ui, Store store, DeskHost.Host host, boolean instant, boolean resume) {
         super(c);
+        this.baseUi = ui;
         this.u = ui;
         this.store = store;
+        this.u = themedUi();
         this.host = host;
         setClickable(true);
         setFocusable(false);
@@ -178,7 +181,84 @@ final class ConsoleMode extends FrameLayout {
         return p;
     }
 
+    static final String[] THEME_N = {"Merah", "Ruby", "Mawar", "Fuchsia", "Ungu", "Violet", "Indigo", "Biru Tua", "Biru", "Langit", "Cyan", "Tosca", "Teal", "Hijau", "Zamrud", "Lime", "Chartreuse", "Kuning", "Emas", "Jingga Muda", "Jingga", "Tembaga", "Koral", "Peach", "Cokelat", "Perak", "Abu Biru", "Es", "Lavender", "Mint"};
+    static final int[] THEME_C = {0xFFFF4D5E, 0xFFD81B60, 0xFFFF7AA8, 0xFFE040FB, 0xFF9C5CFF, 0xFF7C4DFF, 0xFF536DFE, 0xFF2F6BFF, 0xFF3D9BFF, 0xFF4FC3F7, 0xFF18D8E8, 0xFF1DE9B6, 0xFF14B8A6, 0xFF2ECC71, 0xFF00C853, 0xFFA6E22E, 0xFFC0F030, 0xFFFFD93D, 0xFFFFC107, 0xFFFFA64D, 0xFFFF7A1A, 0xFFC8693A, 0xFFFF7F6B, 0xFFFFB38A, 0xFFA1704F, 0xFFB8C4D6, 0xFF7E8CA8, 0xFFE8F4FF, 0xFFC3A6FF, 0xFF9FF2C6};
+
+    private Ui themedUi() {
+        int t = store.geti("con_theme", 0);
+        if (t <= 0 || t > THEME_C.length) return baseUi;
+        return new Ui(getContext(), THEME_C[t - 1], baseUi.bg, baseUi.panel, baseUi.text, baseUi.muted);
+    }
+
+    private static int dim(int c, float f) {
+        return 0xFF000000 | (Math.round(((c >> 16) & 255) * f) << 16) | (Math.round(((c >> 8) & 255) * f) << 8) | Math.round((c & 255) * f);
+    }
+
+    /** menerapkan warna tema: aksen di seluruh Konsol dan, bila dipilih, latar yang ikut berwarna */
+    private void applyTheme() {
+        u = themedUi();
+        setBackground(wallGradient());
+        rebuildStage();
+        if (settingsSheet != null) reopenSettings();
+    }
+
+    private void reopenSettings() {
+        final int sy = settingsSv == null ? 0 : settingsSv.getScrollY();
+        final int ci = ctlIdx;
+        final View old = settingsSheet;
+        settingsSheet = null;
+        if (old != null) removeView(old);
+        toggleSettings();
+        ctlIdx = Math.min(ci, ctls.size() - 1);
+        paintCtl();
+        if (settingsSv != null) settingsSv.post(() -> settingsSv.scrollTo(0, sy));
+    }
+
+    private View sThemeRow() {
+        final Ctl c = new Ctl();
+        c.kind = 0;
+        c.n = THEME_C.length + 1;
+        c.idx = Math.max(0, Math.min(THEME_C.length, store.geti("con_theme", 0)));
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+        hs.setHorizontalScrollBarEnabled(false);
+        final LinearLayout row = u.hbox();
+        row.setPadding(dp(2), dp(4), dp(2), dp(4));
+        for (int i = 0; i < c.n; i++) {
+            final int ti = i;
+            View sw = new View(getContext());
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            if (i == 0) { g.setColors(new int[]{0xFF7C5CFF, 0xFF18D8E8}); g.setOrientation(GradientDrawable.Orientation.TL_BR); }
+            else g.setColor(THEME_C[i - 1]);
+            if (i == c.idx) g.setStroke(dp(3), 0xFFFFFFFF); else g.setStroke(dp(1), 0x33FFFFFF);
+            sw.setBackground(g);
+            sw.setScaleX(i == c.idx ? 1.12f : 1f);
+            sw.setScaleY(i == c.idx ? 1.12f : 1f);
+            sw.setOnClickListener(v -> {
+                host.tick();
+                c.idx = ti;
+                store.puti("con_theme", ti);
+                applyTheme();
+            });
+            row.addView(sw, u.lpm(dp(34), dp(34), 0, 0, 8, 0));
+        }
+        hs.addView(row);
+        c.v = hs;
+        c.row = row;
+        ctls.add(c);
+        return hs;
+    }
+
     private GradientDrawable wallGradient() {
+        int th = store.geti("con_theme", 0);
+        if (th > 0 && th <= THEME_C.length && store.getb("con_wallfollow", true)) {
+            int a = THEME_C[th - 1];
+            return new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{dim(a, 0.34f), dim(a, 0.17f), dim(a, 0.07f)});
+        }
+        return plainWall();
+    }
+
+    private GradientDrawable plainWall() {
         int w = Math.max(0, Math.min(DeskHost.WALLS.length - 1, store.geti("con_wall", 3)));
         return new GradientDrawable(GradientDrawable.Orientation.TL_BR, DeskHost.WALLS[w]);
     }
@@ -1610,6 +1690,10 @@ final class ConsoleMode extends FrameLayout {
         col.addView(sToggle("Animasi geser", "Kartu bergeser halus saat berpindah", store.getb("con_anim", true), b -> store.putb("con_anim", b)),
                 u.lpm(-1, -2, 0, 8, 0, 0));
 
+        col.addView(u.sec("Warna tema"));
+        col.addView(sThemeRow());
+        col.addView(sToggle("Latar ikut warna tema", "Latar rak berwarna gelap sesuai warna yang dipilih", store.getb("con_wallfollow", true), b -> { store.putb("con_wallfollow", b); setBackground(wallGradient()); }),
+                u.lpm(-1, -2, 0, 4, 0, 0));
         col.addView(u.sec("Latar belakang"));
         col.addView(sChips(new String[]{"Banner kustom", "Suasana warna", "Warna polos"}, store.geti("con_bg", 0), i -> { store.puti("con_bg", i); rebuildStage(); }));
         col.addView(sSlider("Kecerahan latar", 20, 100, store.geti("con_bright", 100), "%", v -> { store.puti("con_bright", v); bgImg.setAlpha(0.95f * v / 100f); vidSlot.setAlpha(v / 100f); }),
@@ -1681,11 +1765,11 @@ final class ConsoleMode extends FrameLayout {
 
     /** mengembalikan semua pengaturan Konsol ke bawaan (banner dan logo per game tidak dihapus) */
     private void resetSettings() {
-        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz"};
-        int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1};
+        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz", "con_theme"};
+        int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1, 0};
         for (int i = 0; i < ik.length; i++) store.puti(ik[i], iv[i]);
-        String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints"};
-        boolean[] bv = {true, true, false, true, true, true, true, true, false, true};
+        String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints", "con_wallfollow"};
+        boolean[] bv = {true, true, false, true, true, true, true, true, false, true, true};
         for (int i = 0; i < bk.length; i++) store.putb(bk[i], bv[i]);
         bokeh.setVisibility(GONE);
         refresh();
@@ -1889,6 +1973,7 @@ final class ConsoleMode extends FrameLayout {
                 if (!cur.isEmpty()) { sel = new java.util.Random().nextInt(cur.size()); focusSel(true); }
                 break;
             case "tab": setTab(store.geti("con_curtab", 0)); break;
+            case "theme": applyTheme(); break;
             case "rebuild":
                 bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
                 setBackground(wallGradient());

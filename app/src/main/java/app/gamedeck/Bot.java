@@ -175,6 +175,18 @@ final class Bot {
         if (has(q, "jam 24", "24 jam")) return toggle("con_clock24", onOff(q), "Format jam 24 jam");
         if (has(q, "baterai", "jam dan")) return toggle("con_clock", onOff(q), "Jam dan baterai");
         if (has(q, "lewati pengguna", "lewati pilih")) return toggle("con_skipuser", onOff(q), "Lewati layar pengguna");
+        if (has(q, "warna", "tema")) {
+            if (has(q, "bawaan", "default", "asli")) { store.puti("con_theme", 0); host.conCmd("theme"); return "Warna tema kembali ke bawaan."; }
+            String[] nm = ConsoleMode.THEME_N;
+            int best = -1, bl = 0;
+            for (int i = 0; i < nm.length; i++) {
+                String n = nm[i].toLowerCase(Locale.ROOT);
+                if (q.contains(n) && n.length() > bl) { best = i; bl = n.length(); }
+            }
+            if (has(q, "acak", "random")) best = rnd.nextInt(nm.length);
+            if (best >= 0) { store.puti("con_theme", best + 1); host.conCmd("theme"); return "Warna tema Konsol: " + nm[best] + "."; }
+            return "Ada 30 warna: " + String.join(", ", nm) + ". Ketik misalnya: warna zamrud, atau: warna acak.";
+        }
         if (has(q, "kartu") && has(q, "kecil", "sedang", "besar")) {
             store.puti("con_card", has(q, "kecil") ? 0 : has(q, "besar") ? 2 : 1);
             host.conCmd("rebuild");
