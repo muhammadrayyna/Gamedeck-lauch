@@ -21,35 +21,17 @@ a.t:active{background:rgba(255,255,255,.14)}
 </style></head><body>
 <h1>Q<span>X</span>O</h1>
 <form id="f" onsubmit="return go()">
-<input id="q" type="text" placeholder="Cari di web atau ketik alamat" autocomplete="off">
-<select id="e"><option value="g">Google</option><option value="b">Bing</option><option value="d">DuckDuckGo</option><option value="y">YouTube</option><option value="w">Wikipedia</option></select>
+<input id="q" type="text" placeholder="Cari di Google atau ketik alamat" autocomplete="off">
 <button class="go" type="submit">Cari</button>
 </form>
 <div class="grid" id="grid"></div>
-<div class="note">Ketuk lama pada pintasan buatanmu untuk menghapusnya. Pintasan baru disimpan di perangkat ini.</div>
+<div class="note">Mesin pencari: Google.</div>
 <script>
-var base=[["Google","https://www.google.com/","G","#8ab4f8"],["YouTube","https://www.youtube.com/","▶","#ff6b6b"],
-["Wikipedia","https://id.wikipedia.org/","W","#e8eaf2"],["GitHub","https://github.com/","⌥","#c4b5fd"],
-["Gmail","https://mail.google.com/","M","#fca5a5"],["Maps","https://www.google.com/maps","⌖","#86efac"],
-["Translate","https://translate.google.com/","文","#93c5fd"],["Berita","https://news.google.com/","N","#fcd34d"]];
-function load(){try{return JSON.parse(localStorage.getItem("qxoLinks")||"[]")}catch(e){return[]}}
-function save(a){try{localStorage.setItem("qxoLinks",JSON.stringify(a))}catch(e){}}
-function tile(n,u,g,c,idx){var a=document.createElement("a");a.className="t";a.href=u;
-a.innerHTML='<div class="ic" style="background:'+c+'">'+g+'</div><span>'+n+'</span>';
-if(idx>=0){a.addEventListener("contextmenu",function(ev){ev.preventDefault();if(confirm("Hapus pintasan "+n+"?")){var l=load();l.splice(idx,1);save(l);draw()}})}
-return a}
-function draw(){var g=document.getElementById("grid");g.innerHTML="";
-base.forEach(function(b){g.appendChild(tile(b[0],b[1],b[2],b[3],-1))});
-load().forEach(function(b,i){g.appendChild(tile(b[0],b[1],(b[0]||"?").charAt(0).toUpperCase(),"#a7f3d0",i))});
-var p=document.createElement("a");p.className="t";p.href="#";p.innerHTML='<div class="ic" style="background:rgba(255,255,255,.18);color:#fff">+</div><span>Tambah</span>';
-p.onclick=function(ev){ev.preventDefault();var u=prompt("Alamat situs (contoh: contoh.com)");if(!u)return;u=u.trim();
-if(!/^https?:\/\//.test(u))u="https://"+u;var n=u.replace(/^https?:\/\//,"").replace(/^www\./,"").split("/")[0];
-var l=load();l.push([n,u]);save(l);draw()};g.appendChild(p)}
+var grid=document.getElementById("grid");
+var a=document.createElement("a");a.className="t";a.href="https://www.google.com/";
+a.innerHTML='<div class="ic" style="background:#8ab4f8">G</div><span>Google</span>';grid.appendChild(a);
 function go(){var q=document.getElementById("q").value.trim();if(!q)return false;
-var e=document.getElementById("e").value;
 if(/^https?:\/\//.test(q)){location.href=q;return false}
 if(q.indexOf(" ")<0&&q.indexOf(".")>0){location.href="https://"+q;return false}
-var s=encodeURIComponent(q),m={g:"https://www.google.com/search?q=",b:"https://www.bing.com/search?q=",d:"https://duckduckgo.com/?q=",y:"https://www.youtube.com/results?search_query=",w:"https://id.wikipedia.org/w/index.php?search="};
-location.href=m[e]+s;return false}
-draw();
+location.href="https://www.google.com/search?q="+encodeURIComponent(q);return false}
 </script></body></html>
