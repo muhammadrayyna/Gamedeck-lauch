@@ -14,7 +14,9 @@ final class Achievements {
     private Achievements() { }
 
     static final int M_TOTAL = 0, M_TRIED = 1, M_SINGLE = 2, M_GAMES = 3, M_FAVS = 4, M_BANNERS = 5, M_LOGOS = 6, M_CATS = 7,
-            M_PHOTO = 8, M_NIGHT = 9, M_MORNING = 10, M_STREAK = 11, M_DAYMAX = 12, M_LIB = 13, M_SET = 14, M_COUNT = 15;
+            M_PHOTO = 8, M_NIGHT = 9, M_MORNING = 10, M_STREAK = 11, M_DAYMAX = 12, M_LIB = 13, M_SET = 14,
+            M_OPENS = 15, M_THEMES = 16, M_CHAT = 17, M_TOUR = 18, M_META = 19, M_VID = 20, M_VIDSND = 21, M_ACHV = 22,
+            M_USERSCR = 23, M_WEEKEND = 24, M_SWITCH = 25, M_COUNT = 26;
 
     static final class A {
         final String id, title, desc;
@@ -48,12 +50,46 @@ final class Achievements {
             new A("day5", "Hari yang Padat", "Buka 5 kali game dalam satu hari", M_DAYMAX, 5),
             new A("lib", "Penjelajah Pustaka", "Buka Pustaka game", M_LIB, 1),
             new A("set", "Tukang Utak-atik", "Buka pengaturan Konsol", M_SET, 1),
+            new A("tried30", "Pecinta Segalanya", "Mainkan 30 game yang berbeda", M_TRIED, 30),
+            new A("play500", "Maniak", "Buka game sebanyak 500 kali", M_TOTAL, 500),
+            new A("play1000", "Dewa Konsol", "Buka game sebanyak 1000 kali", M_TOTAL, 1000),
+            new A("single50", "Tak Terpisahkan", "Buka satu game yang sama 50 kali", M_SINGLE, 50),
+            new A("coll50", "Perpustakaan Berjalan", "Punya 50 game di rak", M_GAMES, 50),
+            new A("fav1", "Bintang Pertama", "Tandai satu game sebagai favorit", M_FAVS, 1),
+            new A("fav10", "Hati Penuh", "Tandai 10 game sebagai favorit", M_FAVS, 10),
+            new A("cat3", "Arsitek Rak", "Buat 3 kategori game", M_CATS, 3),
+            new A("logo5", "Studio Judul", "Pasang logo judul di 5 game", M_LOGOS, 5),
+            new A("banner10", "Kurator Seni", "Pasang banner kustom di 10 game", M_BANNERS, 10),
+            new A("vid1", "Sinema Pribadi", "Pasang banner video di satu game", M_VID, 1),
+            new A("vidsnd", "Bersuara", "Nyalakan suara banner video", M_VIDSND, 1),
+            new A("open10", "Pengunjung Tetap", "Buka Konsol sebanyak 10 kali", M_OPENS, 10),
+            new A("open50", "Rumah Kedua", "Buka Konsol sebanyak 50 kali", M_OPENS, 50),
+            new A("open100", "Penghuni Konsol", "Buka Konsol sebanyak 100 kali", M_OPENS, 100),
+            new A("streak14", "Dua Minggu Penuh", "Buka Konsol 14 hari berturut-turut", M_STREAK, 14),
+            new A("streak30", "Sebulan Penuh", "Buka Konsol 30 hari berturut-turut", M_STREAK, 30),
+            new A("day10", "Maraton", "Buka 10 kali game dalam satu hari", M_DAYMAX, 10),
+            new A("weekend", "Akhir Pekan Santai", "Buka game pada hari Sabtu atau Minggu", M_WEEKEND, 1),
+            new A("theme1", "Ganti Suasana", "Ganti warna tema Konsol", M_THEMES, 1),
+            new A("theme10", "Pelukis Warna", "Coba 10 warna tema berbeda", M_THEMES, 10),
+            new A("theme30", "Pelangi", "Coba 30 warna tema berbeda", M_THEMES, 30),
+            new A("chat1", "Halo, Miru!", "Kirim pesan pertama ke Miru", M_CHAT, 1),
+            new A("chat10", "Teman Ngobrol", "Kirim 10 pesan ke Miru", M_CHAT, 10),
+            new A("chat50", "Sahabat Miru", "Kirim 50 pesan ke Miru", M_CHAT, 50),
+            new A("tour", "Murid Rajin", "Selesaikan tur panduan dari Miru", M_TOUR, 1),
+            new A("userscr", "Ganti Profil", "Buka layar pengguna dari Konsol", M_USERSCR, 1),
+            new A("achview", "Pamer Piala", "Buka daftar Pencapaian", M_ACHV, 1),
+            new A("switch", "Dua Dunia", "Pindah dari Konsol ke Desktop lewat Miru", M_SWITCH, 1),
+            new A("meta10", "Pemburu Piala", "Buka 10 pencapaian", M_META, 10),
+            new A("meta25", "Kolektor Piala", "Buka 25 pencapaian", M_META, 25),
+            new A("metaall", "Sang Juara", "Buka semua pencapaian lainnya", M_META, -1),
     };
+
 
     private static String today() { return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date()); }
 
     /** dipanggil saat Konsol dibuka: menghitung hari berturut-turut */
     static void onOpen(Store s) {
+        s.puti("con_ach_opens", s.geti("con_ach_opens", 0) + 1);
         String t = today();
         String last = s.gets("con_ach_day", "");
         if (t.equals(last)) return;
@@ -68,23 +104,37 @@ final class Achievements {
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         if (h < 4) s.puti("con_ach_night", 1);
         if (h >= 5 && h < 8) s.puti("con_ach_morning", 1);
+        int dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
+        if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) s.puti("con_ach_weekend", 1);
         String t = today();
         if (t.equals(s.gets("con_ach_ld", ""))) s.puti("con_ach_dl", s.geti("con_ach_dl", 0) + 1);
         else { s.puts("con_ach_ld", t); s.puti("con_ach_dl", 1); }
         s.puti("con_ach_daymax", Math.max(s.geti("con_ach_daymax", 0), s.geti("con_ach_dl", 1)));
     }
 
+    /** mencatat warna tema yang pernah dicoba (bitmask, indeks 0..30) */
+    static void theme(Store s, int idx) {
+        if (idx < 0 || idx > 30) return;
+        s.puti("con_ach_th", s.geti("con_ach_th", 0) | (1 << idx));
+        s.puti("con_ach_themes", Integer.bitCount(s.geti("con_ach_th", 0)));
+    }
+
+    static int goalOf(A a) { return a.goal < 0 ? ALL.length - 1 : a.goal; }
+
+    static void chat(Store s) { s.puti("con_ach_chat", s.geti("con_ach_chat", 0) + 1); }
+
     static void flag(Store s, String key) { s.puti("con_ach_" + key, 1); }
 
     static int[] metrics(Context c, Store s, List<GameInfo> games, int favs, int cats) {
         int[] m = new int[M_COUNT];
-        int total = 0, tried = 0, single = 0, banners = 0, logos = 0;
+        int total = 0, tried = 0, single = 0, banners = 0, logos = 0, vids = 0;
         for (GameInfo g : games) {
             int n = (int) s.launchCount(g.pkg);
             total += n;
             if (n > 0) tried++;
             single = Math.max(single, n);
             if (ConsoleMode.bannerImg(c, g.pkg).exists() || ConsoleMode.bannerVid(c, g.pkg).exists()) banners++;
+            if (ConsoleMode.bannerVid(c, g.pkg).exists()) vids++;
             if (ConsoleMode.logoFile(c, g.pkg).exists()) logos++;
         }
         m[M_TOTAL] = total; m[M_TRIED] = tried; m[M_SINGLE] = single; m[M_GAMES] = games.size();
@@ -96,6 +146,16 @@ final class Achievements {
         m[M_DAYMAX] = s.geti("con_ach_daymax", 0);
         m[M_LIB] = s.geti("con_ach_lib", 0);
         m[M_SET] = s.geti("con_ach_set", 0);
+        m[M_OPENS] = s.geti("con_ach_opens", 0);
+        m[M_THEMES] = s.geti("con_ach_themes", 0);
+        m[M_CHAT] = s.geti("con_ach_chat", 0);
+        m[M_TOUR] = s.geti("con_ach_tour", 0);
+        m[M_VID] = vids;
+        m[M_VIDSND] = s.geti("con_ach_vidsnd", 0);
+        m[M_ACHV] = s.geti("con_ach_achv", 0);
+        m[M_USERSCR] = s.geti("con_ach_userscr", 0);
+        m[M_WEEKEND] = s.geti("con_ach_weekend", 0);
+        m[M_SWITCH] = s.geti("con_ach_switch", 0);
         return m;
     }
 
@@ -121,8 +181,15 @@ final class Achievements {
         StringBuilder pend = new StringBuilder(s.gets("con_ach_p", ""));
         boolean ch = false;
         long now = System.currentTimeMillis();
+        for (int pass = 0; pass < 2; pass++)
         for (A a : ALL) {
-            if (m[a.metric] >= a.goal && unlockedAt(s, a.id) == 0) {
+            if (a.metric == M_META) {
+                int got = 0;
+                for (A b : ALL) if (b.metric != M_META || b.goal != -1) { if (unlockedAt(s, b.id) > 0 || u.indexOf(b.id + ":") == 0 || u.indexOf(";" + b.id + ":") >= 0) got++; }
+                m[M_META] = got;
+            }
+            int goal = goalOf(a);
+            if (m[a.metric] >= goal && unlockedAt(s, a.id) == 0 && !(u.indexOf(a.id + ":") == 0 || u.indexOf(";" + a.id + ":") >= 0)) {
                 if (u.length() > 0) u.append(';');
                 u.append(a.id).append(':').append(now);
                 if (pend.length() > 0) pend.append(';');

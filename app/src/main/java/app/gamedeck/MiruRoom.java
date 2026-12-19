@@ -32,6 +32,7 @@ final class MiruRoom extends FrameLayout {
     private final EditText input;
     private final android.os.Handler hd = new android.os.Handler();
     private final HorizontalScrollView chipsH;
+    private LinearLayout chipRow;
     private final LinearLayout inputRow;
     private int sideMax = 0;
 
@@ -70,19 +71,9 @@ final class MiruRoom extends FrameLayout {
         // perintah cepat: baris kecil di kiri bawah
         chipsH = new HorizontalScrollView(c);
         chipsH.setHorizontalScrollBarEnabled(false);
-        LinearLayout chips = ui.hbox();
-        String[] cs = store.geti("startMode", 0) == 1
-                ? new String[]{"Bantuan", "Pencapaian", "Pustaka", "Acak game", "Tips", "Lelucon", "Tebak angka", "Ingatkan 10 menit istirahat", "Pindah ke desktop"}
-                : new String[]{"Bantuan", "Tentang app", "Tips", "Lelucon", "Tebak angka", "Ingatkan 10 menit istirahat", "Acak game", "Ganti tema"};
-        for (final String s : cs) {
-            TextView t = ui.tv(s, 11, ui.text, false);
-            t.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
-            t.setBackground(ui.rr(0x88000000, 14));
-            t.setOnClickListener(v -> send(s));
-            ui.press(t);
-            chips.addView(t, ui.lpm(-2, -2, 0, 0, 6, 0));
-        }
-        chipsH.addView(chips);
+        chipRow = ui.hbox();
+        fillChips();
+        chipsH.addView(chipRow);
         LayoutParams clp = new LayoutParams(ui.dp(220), -2, Gravity.START | Gravity.BOTTOM);
         clp.leftMargin = ui.dp(14);
         clp.bottomMargin = ui.dp(54);
@@ -132,6 +123,14 @@ final class MiruRoom extends FrameLayout {
         }
         setAlpha(0f);
         animate().alpha(1f).setDuration(200).start();
+        // pesan tertunda (mis. dari tawaran tur di bubble Miru)
+        String pend = store.gets("miruPending", "");
+        long pat = 0;
+        try { pat = Long.parseLong(store.gets("miruPendingAt", "0")); } catch (Exception ignored) { }
+        if (!pend.isEmpty()) {
+            store.puts("miruPending", "");
+            if (System.currentTimeMillis() - pat < 90000) hd.postDelayed(() -> send(pend), 500);
+        }
     }
 
     /** semua ukuran dihitung di sini supaya selalu cocok dengan ukuran layar saat ini (termasuk saat keyboard muncul) */
@@ -170,6 +169,19 @@ final class MiruRoom extends FrameLayout {
         rl.width = Math.max(u.dp(240), (w - bodyW) / 2 - u.dp(6));
         LayoutParams cl = (LayoutParams) chipsH.getLayoutParams();
         cl.width = sideMax;
+    }
+
+    private void fillChips() {
+        chipRow.removeAllViews();
+        for (final String s : bot.chips()) {
+            TextView t = u.tv(s, 11, u.text, false);
+            t.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
+            t.setBackground(u.rr(0x88000000, 14));
+            t.setOnClickListener(v -> send(s));
+            u.press(t);
+            chipRow.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
+        }
+        chipsH.scrollTo(0, 0);
     }
 
     private String greeting() {
@@ -226,6 +238,6 @@ final class MiruRoom extends FrameLayout {
             if (er != null && eu == null) chv.emote(er);
         }
         final String out = r;
-        hd.postDelayed(() -> botSay(out), 350);
+        hd.postDelayed(() -> { botSay(out); fillChips(); }, 350);
     }
 }

@@ -453,7 +453,9 @@ public class MainActivity extends Activity {
     private final Runnable popTick = new Runnable() {
         @Override public void run() {
             try {
-                if (brain != null && popupAllowed()) {
+                if (brain != null && popupAllowed() && offerTour()) {
+                    // tawaran tur sudah ditampilkan
+                } else if (brain != null && popupAllowed()) {
                     List<MiruCue.Line> l = brain.tick(data.games);
                     if (l != null) showPopup(l);
                 }
@@ -461,6 +463,21 @@ public class MainActivity extends Activity {
             popHd.postDelayed(this, 20000);
         }
     };
+
+    /** sekali per mode: Miru menawarkan tur panduan untuk pengguna baru */
+    private boolean offerTour() {
+        if (!store.getb("popOn", true) || NameGate.get(store).isEmpty()) return false;
+        boolean con = store.geti("startMode", 0) == 1;
+        String key = con ? "tour_con_offered" : "tour_desk_offered";
+        if (store.getb(key, false)) return false;
+        store.putb(key, true);
+        store.puts("miruPending", "tur");
+        store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
+        showPopup(MiruCue.of(MiruCue.L(con
+                ? "Hai! Aku Miru. Baru pertama di mode Konsol? Ketuk aku, kupandu cara pakainya."
+                : "Hai! Aku Miru. Baru pertama di mode Desktop? Ketuk aku, kupandu cara pakainya.", "senang")));
+        return true;
+    }
 
     private boolean popupAllowed() {
         if (outer == null || popup != null || launching || !store.setupDone() || DesktopV3.isBooting() || launchLayer != null) return false;

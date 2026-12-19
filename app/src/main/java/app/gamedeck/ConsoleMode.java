@@ -254,6 +254,7 @@ final class ConsoleMode extends FrameLayout {
                 host.tick();
                 c.idx = ti;
                 store.puti("con_theme", ti);
+                Achievements.theme(store, ti);
                 applyTheme();
             });
             row.addView(sw, u.lpm(dp(34), dp(34), 0, 0, 8, 0));
@@ -1245,7 +1246,7 @@ final class ConsoleMode extends FrameLayout {
         dg.setStroke(Math.max(1, dp(2)), 0xFF11131B);
         dot.setBackground(dg);
         avw.addView(dot, new LayoutParams(dp(9), dp(9), Gravity.BOTTOM | Gravity.END));
-        avw.setOnClickListener(v -> { host.tick(); showUser(); });
+        avw.setOnClickListener(v -> { host.tick(); Achievements.flag(store, "userscr"); showUser(); checkAch(); });
         cap.addView(avw, u.lpm(dp(30), dp(30), 0, 0, 10, 0));
         if (store.getb("con_clock", true)) {
             int bt = battery();
@@ -1715,7 +1716,7 @@ final class ConsoleMode extends FrameLayout {
         col.addView(sSlider("Kecerahan latar", 20, 100, store.geti("con_bright", 100), "%", v -> { store.puti("con_bright", v); bgImg.setAlpha(0.95f * v / 100f); vidSlot.setAlpha(v / 100f); }),
                 u.lpm(-1, -2, 0, 8, 0, 0));
         col.addView(sToggle("Suara banner video", "Hidupkan agar video banner bersuara. Mati bawaannya.", store.getb("con_vidsound", false),
-                b -> { store.putb("con_vidsound", b); applyVidVolume(); }), u.lpm(-1, -2, 0, 8, 0, 0));
+                b -> { store.putb("con_vidsound", b); if (b) { Achievements.flag(store, "vidsnd"); checkAch(); } applyVidVolume(); }), u.lpm(-1, -2, 0, 8, 0, 0));
         col.addView(sSlider("Volume banner video", 0, 100, store.geti("con_vidvol", 60), "%", v -> { store.puti("con_vidvol", v); applyVidVolume(); }),
                 u.lpm(-1, -2, 0, 8, 0, 0));
         col.addView(sToggle("Putar video banner", "Video hanya diputar bila game punya banner video. Menambah pemakaian baterai.", store.getb("con_video", true),
@@ -1879,6 +1880,7 @@ final class ConsoleMode extends FrameLayout {
 
     private void openAch() {
         if (achView != null) return;
+        Achievements.flag(store, "achv");
         int[] m = achMetrics();
         Achievements.check(store, m);
         achQ.addAll(Achievements.takePending(store)); // dilihat langsung di daftar, tidak perlu toast
@@ -1951,7 +1953,8 @@ final class ConsoleMode extends FrameLayout {
         LinearLayout t = u.vbox();
         t.addView(u.tv(a.title, 13, on ? 0xFFFFFFFF : 0xCCFFFFFF, true));
         t.addView(u.tv(a.desc, 10, 0x99FFFFFF, false));
-        int val = Math.min(a.goal, m[a.metric]);
+        final int gl = Achievements.goalOf(a);
+        int val = Math.min(gl, m[a.metric]);
         if (on) {
             t.addView(u.tv("Terbuka " + Achievements.dateText(at), 10, 0xFFFFD76A, false), u.lpm(-2, -2, 0, 4, 0, 0));
         } else {
@@ -1963,9 +1966,9 @@ final class ConsoleMode extends FrameLayout {
             b.setBackground(u.rr(u.accent, 3));
             View r = new View(getContext());
             tr.addView(b, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, val)));
-            tr.addView(r, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, a.goal - val)));
+            tr.addView(r, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, gl - val)));
             pr.addView(tr, new LinearLayout.LayoutParams(0, -2, 1f));
-            pr.addView(u.tv(val + "/" + a.goal, 10, 0xAAFFFFFF, false), u.lpm(-2, -2, 8, 0, 0, 0));
+            pr.addView(u.tv(val + "/" + gl, 10, 0xAAFFFFFF, false), u.lpm(-2, -2, 8, 0, 0, 0));
             t.addView(pr, u.lpm(-1, -2, 0, 5, 0, 0));
         }
         c.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1981,8 +1984,8 @@ final class ConsoleMode extends FrameLayout {
             case "lib": if (stage == ST_USER) { stage = ST_HOME; } openLib(); break;
             case "ach": openAch(); break;
             case "settings": if (stage == ST_USER) goHome(); if (settingsSheet == null) toggleSettings(); break;
-            case "user": showUser(); break;
-            case "desktop": exit(); break;
+            case "user": Achievements.flag(store, "userscr"); showUser(); checkAch(); break;
+            case "desktop": Achievements.flag(store, "switch"); Achievements.check(store, achMetrics()); exit(); break;
             case "close": host.conClose(); break;
             case "random":
                 if (stage == ST_USER) goHome();
