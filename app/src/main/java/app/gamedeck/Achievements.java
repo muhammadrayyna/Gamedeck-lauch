@@ -16,7 +16,8 @@ final class Achievements {
     static final int M_TOTAL = 0, M_TRIED = 1, M_SINGLE = 2, M_GAMES = 3, M_FAVS = 4, M_BANNERS = 5, M_LOGOS = 6, M_CATS = 7,
             M_PHOTO = 8, M_NIGHT = 9, M_MORNING = 10, M_STREAK = 11, M_DAYMAX = 12, M_LIB = 13, M_SET = 14,
             M_OPENS = 15, M_THEMES = 16, M_CHAT = 17, M_TOUR = 18, M_META = 19, M_VID = 20, M_VIDSND = 21, M_ACHV = 22,
-            M_USERSCR = 23, M_WEEKEND = 24, M_SWITCH = 25, M_COUNT = 26;
+            M_USERSCR = 23, M_WEEKEND = 24, M_SWITCH = 25,
+            M_PLAYDAYS = 26, M_NIGHTN = 27, M_MORNN = 28, M_WENDN = 29, M_COUNT = 30;
 
     static final class A {
         final String id, title, desc;
@@ -79,6 +80,47 @@ final class Achievements {
             new A("userscr", "Ganti Profil", "Buka layar pengguna dari Konsol", M_USERSCR, 1),
             new A("achview", "Pamer Piala", "Buka daftar Pencapaian", M_ACHV, 1),
             new A("switch", "Dua Dunia", "Pindah dari Konsol ke Desktop lewat Miru", M_SWITCH, 1),
+            new A("play2000", "Penguasa Rak", "Buka game sebanyak 2000 kali", M_TOTAL, 2000),
+            new A("play5000", "Tak Kenal Lelah", "Buka game sebanyak 5000 kali", M_TOTAL, 5000),
+            new A("play10000", "Mitos Hidup", "Buka game sebanyak 10000 kali", M_TOTAL, 10000),
+            new A("tried50", "Ensiklopedia Game", "Mainkan 50 game yang berbeda", M_TRIED, 50),
+            new A("tried100", "Seratus Dunia", "Mainkan 100 game yang berbeda", M_TRIED, 100),
+            new A("single100", "Cinta Sejati", "Buka satu game yang sama 100 kali", M_SINGLE, 100),
+            new A("single300", "Setia Sampai Akhir", "Buka satu game yang sama 300 kali", M_SINGLE, 300),
+            new A("coll100", "Gudang Game", "Punya 100 game di rak", M_GAMES, 100),
+            new A("coll200", "Arsip Raksasa", "Punya 200 game di rak", M_GAMES, 200),
+            new A("fav25", "Daftar Impian", "Tandai 25 game sebagai favorit", M_FAVS, 25),
+            new A("fav50", "Semua Kesayangan", "Tandai 50 game sebagai favorit", M_FAVS, 50),
+            new A("cat6", "Rak Penuh", "Buat 6 kategori game", M_CATS, 6),
+            new A("banner25", "Museum Pribadi", "Pasang banner kustom di 25 game", M_BANNERS, 25),
+            new A("banner50", "Galeri Tanpa Batas", "Pasang banner kustom di 50 game", M_BANNERS, 50),
+            new A("logo15", "Rumah Produksi", "Pasang logo judul di 15 game", M_LOGOS, 15),
+            new A("logo30", "Studio Besar", "Pasang logo judul di 30 game", M_LOGOS, 30),
+            new A("vid5", "Bioskop Mini", "Pasang banner video di 5 game", M_VID, 5),
+            new A("vid15", "Festival Film", "Pasang banner video di 15 game", M_VID, 15),
+            new A("open250", "Penjaga Konsol", "Buka Konsol sebanyak 250 kali", M_OPENS, 250),
+            new A("open500", "Tak Pernah Pergi", "Buka Konsol sebanyak 500 kali", M_OPENS, 500),
+            new A("open1000", "Satu dengan Konsol", "Buka Konsol sebanyak 1000 kali", M_OPENS, 1000),
+            new A("streak60", "Dua Bulan Tanpa Putus", "Buka Konsol 60 hari berturut-turut", M_STREAK, 60),
+            new A("streak100", "Seratus Hari", "Buka Konsol 100 hari berturut-turut", M_STREAK, 100),
+            new A("streak365", "Setahun Penuh", "Buka Konsol 365 hari berturut-turut", M_STREAK, 365),
+            new A("day20", "Hari Gila", "Buka 20 kali game dalam satu hari", M_DAYMAX, 20),
+            new A("day40", "Lupa Waktu", "Buka 40 kali game dalam satu hari", M_DAYMAX, 40),
+            new A("pdays10", "Sepuluh Hari Bermain", "Bermain pada 10 hari yang berbeda", M_PLAYDAYS, 10),
+            new A("pdays30", "Sebulan Bermain", "Bermain pada 30 hari yang berbeda", M_PLAYDAYS, 30),
+            new A("pdays100", "Seratus Hari Bermain", "Bermain pada 100 hari yang berbeda", M_PLAYDAYS, 100),
+            new A("pdays365", "Setahun Bermain", "Bermain pada 365 hari yang berbeda", M_PLAYDAYS, 365),
+            new A("nightn10", "Penghuni Malam", "Buka game dini hari (00.00-04.00) 10 kali", M_NIGHTN, 10),
+            new A("nightn50", "Vampir Konsol", "Buka game dini hari (00.00-04.00) 50 kali", M_NIGHTN, 50),
+            new A("mornn10", "Penyambut Fajar", "Buka game pagi (05.00-08.00) 10 kali", M_MORNN, 10),
+            new A("mornn50", "Ayam Jantan", "Buka game pagi (05.00-08.00) 50 kali", M_MORNN, 50),
+            new A("wendn10", "Jagoan Akhir Pekan", "Buka game di akhir pekan 10 kali", M_WENDN, 10),
+            new A("wendn50", "Raja Akhir Pekan", "Buka game di akhir pekan 50 kali", M_WENDN, 50),
+            new A("chat100", "Curhat dengan Miru", "Kirim 100 pesan ke Miru", M_CHAT, 100),
+            new A("chat300", "Belahan Jiwa Miru", "Kirim 300 pesan ke Miru", M_CHAT, 300),
+            new A("meta40", "Ahli Piala", "Buka 40 pencapaian", M_META, 40),
+            new A("meta60", "Legenda Piala", "Buka 60 pencapaian", M_META, 60),
+            new A("meta80", "Dewa Piala", "Buka 80 pencapaian", M_META, 80),
             new A("meta10", "Pemburu Piala", "Buka 10 pencapaian", M_META, 10),
             new A("meta25", "Kolektor Piala", "Buka 25 pencapaian", M_META, 25),
             new A("metaall", "Sang Juara", "Buka semua pencapaian lainnya", M_META, -1),
@@ -102,13 +144,13 @@ final class Achievements {
 
     static void onLaunch(Store s) {
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        if (h < 4) s.puti("con_ach_night", 1);
-        if (h >= 5 && h < 8) s.puti("con_ach_morning", 1);
+        if (h < 4) { s.puti("con_ach_night", 1); s.puti("con_ach_nightn", s.geti("con_ach_nightn", 0) + 1); }
+        if (h >= 5 && h < 8) { s.puti("con_ach_morning", 1); s.puti("con_ach_mornn", s.geti("con_ach_mornn", 0) + 1); }
         int dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
-        if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) s.puti("con_ach_weekend", 1);
+        if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) { s.puti("con_ach_weekend", 1); s.puti("con_ach_wendn", s.geti("con_ach_wendn", 0) + 1); }
         String t = today();
         if (t.equals(s.gets("con_ach_ld", ""))) s.puti("con_ach_dl", s.geti("con_ach_dl", 0) + 1);
-        else { s.puts("con_ach_ld", t); s.puti("con_ach_dl", 1); }
+        else { s.puts("con_ach_ld", t); s.puti("con_ach_dl", 1); s.puti("con_ach_pdays", s.geti("con_ach_pdays", 0) + 1); }
         s.puti("con_ach_daymax", Math.max(s.geti("con_ach_daymax", 0), s.geti("con_ach_dl", 1)));
     }
 
@@ -156,6 +198,10 @@ final class Achievements {
         m[M_USERSCR] = s.geti("con_ach_userscr", 0);
         m[M_WEEKEND] = s.geti("con_ach_weekend", 0);
         m[M_SWITCH] = s.geti("con_ach_switch", 0);
+        m[M_PLAYDAYS] = s.geti("con_ach_pdays", 0);
+        m[M_NIGHTN] = s.geti("con_ach_nightn", 0);
+        m[M_MORNN] = s.geti("con_ach_mornn", 0);
+        m[M_WENDN] = s.geti("con_ach_wendn", 0);
         return m;
     }
 

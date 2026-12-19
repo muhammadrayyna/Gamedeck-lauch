@@ -202,7 +202,8 @@ final class MiruRoom extends FrameLayout {
     }
 
     private void bubble(String s, boolean me) {
-        TextView t = u.tv(s, 12, me ? 0xFF05060A : u.text, false);
+        TextView t = u.tv(s, 13, me ? 0xFF05060A : u.text, false);
+        t.setLineSpacing(0f, 1.18f);
         t.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
         t.setMaxWidth(sideMax > 0 ? sideMax : u.dp(200));
         t.setBackground(u.rr(me ? u.accent : 0x66000000, 14));

@@ -1759,6 +1759,15 @@ final class ConsoleMode extends FrameLayout {
             })), u.lpm(-1, -2, 0, 6, 0, 0));
         }
 
+        col.addView(u.sec("Panduan manual"));
+        col.addView(sBtn("Tur bersama Miru", false, () -> {
+            store.puts("miruPending", "tur");
+            store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
+            closeSettings();
+            host.miru();
+        }), u.lpm(-1, -2, 0, 6, 0, 0));
+        col.addView(Manual.accordion(getContext(), u, Manual.CON), u.lpm(-1, -2, 0, 8, 0, 4));
+
         col.addView(u.sec("Lainnya"));
         col.addView(u.sec("Miru"));
         col.addView(sToggle("Miru muncul sebagai bubble", "Sama seperti di Desktop: muncul dari samping atau bawah", store.getb("popOn", true), b -> store.putb("popOn", b)),

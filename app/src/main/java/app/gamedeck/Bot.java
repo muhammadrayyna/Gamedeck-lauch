@@ -151,26 +151,26 @@ final class Bot {
 
     // ===== tur panduan untuk pengguna baru =====
     private static final String[] TOUR_CON = {
-            "Selamat datang di mode Konsol! Ini tur singkat ${n} langkah. Ketik \"lanjut\" kapan saja, atau ketuk tombol Lanjut. Pertama: rak game di tengah. Geser kartu untuk memilih game, ketuk dua kali atau tekan Main untuk membukanya.",
-            "Tab di kiri atas: Semua, Favorit, dan Terakhir. Tab buatanmu sendiri juga muncul di sana. Di gamepad, L1 dan R1 berpindah tab.",
-            "Tombol \u22EF di bawah judul game membuka menu: Ganti banner (gambar atau video), Ganti logo judul (PNG transparan), Kategori, dan Menu game lainnya (ubah nama, favorit, hapus dari rak).",
-            "Ikon di kanan atas, dari kiri: \uD83D\uDCAC ruang Miru (ini), \u2605 Pencapaian, \u2315 Pustaka berisi semua game, \u2699 Pengaturan Konsol. Di ujung ada fotomu: ketuk untuk kembali ke layar pilih pengguna.",
-            "Pengaturan Konsol berisi bagian: Rak game (animasi geser), Warna tema (30 warna), Latar belakang (kecerahan, video banner, suara, partikel), Judul dan tombol, Kategori, Miru, dan Lainnya (lewati pilih pengguna, petunjuk tombol, atur ulang, pindah ke Desktop).",
-            "Warna tema mengubah aksen tombol dan latar rak. Coba ketik \"warna acak\" atau \"warna zamrud\" di sini, tanpa membuka pengaturan.",
-            "Video banner: kalau sebuah game punya banner video, videonya diputar di latar. Suaranya mati bawaan; nyalakan di Pengaturan > Latar belakang > Suara banner video. Video menambah pemakaian baterai.",
-            "Di layar pengguna ada tombol Foto dan Latar untuk mengganti foto profil dan wallpaper layar itu, serta menu daya. Kalau tak mau layar itu muncul tiap kali, nyalakan Lewati pilih pengguna.",
-            "Kalau memakai gamepad: D-pad menggerakkan pilihan, A memilih, B kembali, X membuka detail game, Y membuka Pustaka, L1/R1 pindah tab, Start membuka pengaturan, Select membuka pencapaian.",
-            "Tur selesai! Kamu bisa bertanya kapan saja, misalnya \"jelaskan kategori\", \"jelaskan video banner\", atau \"jelaskan warna tema\". Ketik \"bantuan\" untuk daftar perintah. Selamat bermain!"};
+            "Selamat datang di mode Konsol! \uD83C\uDFAE\n\nTur ini ${n} langkah singkat. Ketuk Lanjut kapan saja.\n\nPertama, RAK GAME di tengah:\n\u2022 Geser untuk memilih game\n\u2022 Ketuk dua kali atau tekan Main untuk membuka",
+            "TAB di kiri atas:\n\u2022 Semua\n\u2022 Favorit\n\u2022 Terakhir\n\u2022 Kategori buatanmu (maksimal 6)\n\nDi gamepad, L1 dan R1 untuk pindah tab.",
+            "TOMBOL \u22EF di bawah judul game:\n\u2022 Ganti banner (gambar atau video)\n\u2022 Ganti logo judul (PNG transparan)\n\u2022 Kategori\n\u2022 Menu game lainnya: ubah nama, favorit, hapus dari rak",
+            "IKON kanan atas, dari kiri:\n\u2022 \uD83D\uDCAC Ruang Miru (di sini)\n\u2022 \u2605 Pencapaian\n\u2022 \u2315 Pustaka (semua game)\n\u2022 \u2699 Pengaturan\n\u2022 Fotomu: kembali ke layar pengguna",
+            "PENGATURAN Konsol punya bagian:\n\u2022 Rak game\n\u2022 Warna tema (30 warna)\n\u2022 Latar belakang\n\u2022 Judul dan tombol\n\u2022 Kategori\n\u2022 Miru\n\u2022 Lainnya\n\nDi bagian paling bawah ada Panduan manual lengkap.",
+            "WARNA TEMA mengubah aksen tombol dan dinding rak.\n\nCoba ketik di sini:\n\u2022 warna acak\n\u2022 warna zamrud",
+            "VIDEO BANNER:\n\u2022 Game dengan banner video memutarnya di latar\n\u2022 Suara mati bawaannya; nyalakan di Pengaturan > Latar belakang\n\u2022 Video menambah pemakaian baterai",
+            "LAYAR PENGGUNA:\n\u2022 Tombol Foto dan Latar mengganti foto profil dan wallpaper\n\u2022 Ada menu daya\n\u2022 Mau dilewati? Nyalakan Lewati pilih pengguna",
+            "GAMEPAD:\n\u2022 D-pad: gerak\n\u2022 A: pilih, B: kembali\n\u2022 X: detail game\n\u2022 Y: Pustaka\n\u2022 L1 / R1: pindah tab\n\u2022 Start: pengaturan\n\u2022 Select: pencapaian",
+            "Tur selesai! \uD83C\uDF89\n\nTanya aku kapan saja:\n\u2022 jelaskan kategori\n\u2022 jelaskan video banner\n\u2022 jelaskan warna tema\n\nKetik \"bantuan\" untuk semua perintah."};
 
     private static final String[] TOUR_DESK = {
-            "Selamat datang di mode Desktop! Ini tur singkat ${n} langkah. Ketik \"lanjut\" atau ketuk tombol Lanjut. Pertama: desktop adalah beranda bergaya komputer. Ikon-ikon di sana membuka game dan halaman aplikasi.",
-            "Halaman bawaan: Pustaka (semua game), Statistik (waktu dan kebiasaan main), Fokus (mode tanpa gangguan), Studio (tampilan), Album (foto dan tangkapan), Pengaturan, Browser, dan Berkas. Menu \u2261 di pojok atas punya pintasan cepat, termasuk Tambah aplikasi.",
-            "Gaya Desktop bisa diganti di Pengaturan > Gaya desktop: Windows, Mac, Ubuntu, Chromebook, atau Klasik. Tiap gaya punya tata letak sendiri (bilah tugas, dock, panel, rak). Ketik misalnya \"gaya mac\" di sini.",
-            "Studio mengatur penampilan: Latar (polos, warna, aurora, foto, video), Desktop (gaya dan ikon), Karakter (Miru atau foto sendiri), dan Tema. Tiap tema punya pengaturannya sendiri.",
-            "Pengaturan juga punya: Username (dipakai di layar loading dan sapaan), Miru (seberapa sering aku muncul), Widget jam (model, posisi, ukuran), Rak aplikasi (tambah aplikasi terpasang), Alat bawaan, dan Suara.",
-            "Aku, Miru, muncul sebagai bubble untuk menyapa atau memberi saran. Atur seberapa sering di Pengaturan > Miru (Jarang, Normal, Sering). Tahan aku saat muncul untuk membuka chat ini.",
-            "Mode AQXO: hanya satu mode yang berjalan. Di Pengaturan > Mode AQXO kamu bisa pindah ke Konsol (tampilan layar penuh bergaya konsol game). Pilihanmu diingat saat AQXO dibuka lagi.",
-            "Tur selesai! Tanya kapan saja, misalnya \"jelaskan studio\", \"jelaskan widget\", atau \"jelaskan fokus\". Ketik \"bantuan\" untuk daftar perintah. Selamat menikmati!"};
+            "Selamat datang di mode Desktop! \uD83D\uDDA5\n\nTur ini ${n} langkah singkat. Ketuk Lanjut kapan saja.\n\nDesktop adalah beranda bergaya komputer. Ikon di sana membuka game dan halaman aplikasi.",
+            "HALAMAN bawaan:\n\u2022 Pustaka: semua game\n\u2022 Statistik: kebiasaan main\n\u2022 Fokus: tanpa gangguan\n\u2022 Studio: tampilan\n\u2022 Album: foto\n\u2022 Pengaturan\n\u2022 Browser dan Berkas\n\nMenu \u2261 di pojok atas punya pintasan cepat.",
+            "GAYA DESKTOP (Pengaturan > Tampilan):\n\u2022 Windows\n\u2022 Mac\n\u2022 Ubuntu\n\u2022 Chromebook\n\u2022 Klasik\n\nCoba ketik di sini: gaya mac",
+            "STUDIO mengatur penampilan:\n\u2022 Latar: polos, warna, aurora, foto, video\n\u2022 Desktop: gaya dan ikon\n\u2022 Karakter: Miru atau foto sendiri\n\u2022 Tema",
+            "PENGATURAN berisi:\n\u2022 Username\n\u2022 Miru\n\u2022 Widget jam\n\u2022 Rak aplikasi\n\u2022 Alat bawaan\n\u2022 Suara\n\nAda juga Panduan manual lengkap di sana.",
+            "AKU, MIRU, muncul sebagai bubble untuk menyapa dan memberi saran.\n\u2022 Atur seberapa sering: Pengaturan > Akun dan Miru\n\u2022 Tahan aku saat muncul untuk membuka chat ini",
+            "MODE AQXO:\n\u2022 Hanya satu mode berjalan\n\u2022 Pindah ke Konsol di Pengaturan > Tampilan > Mode AQXO\n\u2022 Pilihanmu diingat saat AQXO dibuka lagi",
+            "Tur selesai! \uD83C\uDF89\n\nTanya aku kapan saja:\n\u2022 jelaskan studio\n\u2022 jelaskan widget\n\u2022 jelaskan fokus\n\nKetik \"bantuan\" untuk semua perintah."};
 
     private static final String[][] TOPIC_CON = {
             {"rak|kartu|geser", "Rak adalah deretan kartu game. Ukuran kartu dan urutan (nama atau terakhir dimainkan) diatur di Pengaturan > Rak game. Animasi geser bisa dimatikan di sana juga."},
@@ -223,7 +223,7 @@ final class Bot {
         String[] t = store.geti("startMode", 0) == 1 ? TOUR_CON : TOUR_DESK;
         String body = t[tourStep].replace("${n}", String.valueOf(t.length));
         if (tourStep >= t.length - 1) { tourMode = 0; Achievements.flag(store, "tour"); return body; }
-        return "(" + (tourStep + 1) + "/" + t.length + ") " + body;
+        return "Langkah " + (tourStep + 1) + " dari " + t.length + "\n\n" + body;
     }
 
     private String startTour() {

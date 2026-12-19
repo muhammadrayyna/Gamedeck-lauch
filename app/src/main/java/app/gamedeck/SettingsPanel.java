@@ -24,13 +24,14 @@ final class SettingsPanel extends FrameLayout {
         default void conMode(int mode) { }
     }
 
-    private static final String[] CATS = {"Akun dan Miru", "Tampilan", "Aplikasi dan alat", "Suara dan layar", "Tentang"};
-    private static final String[] ICONS = {"\u263A", "\u25D0", "\u25A6", "\u266A", "\u24D8"};
+    private static final String[] CATS = {"Akun dan Miru", "Tampilan", "Aplikasi dan alat", "Suara dan layar", "Panduan", "Tentang"};
+    private static final String[] ICONS = {"\u263A", "\u25D0", "\u25A6", "\u266A", "\u2753", "\u24D8"};
     private static final String[] DESC = {
             "Namamu di AQXO dan pengaturan pendamping Miru.",
             "Gaya desktop, widget jam, dan latar.",
             "Tambah aplikasi ke rak, serta browser dan berkas bawaan.",
             "Efek suara dan pengaturan layar.",
+            "Cara memakai setiap bagian AQXO, bab demi bab.",
             "Versi aplikasi, fitur, dan privasi."};
     private final Ui u;
     private final Store store;
@@ -98,6 +99,7 @@ final class SettingsPanel extends FrameLayout {
             case 1: look(); break;
             case 2: apps(); break;
             case 3: soundScreen(); break;
+            case 4: guide(); break;
             default: about(); break;
         }
     }
@@ -188,6 +190,22 @@ final class SettingsPanel extends FrameLayout {
             if (b) sfx.play("ok");
             host.changed();
         }));
+    }
+
+    // ---------------------------------------------------------------- Panduan
+    private void guide() {
+        sect("Tur bersama Miru");
+        hint("Miru memandumu langkah demi langkah dan menjawab \"jelaskan <topik>\".");
+        action("Mulai tur Desktop", true, () -> {
+            store.puts("miruPending", "tur");
+            store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
+            dismiss();
+            host.openMiru();
+        });
+        sect("Panduan mode Desktop");
+        pane.addView(Manual.accordion(getContext(), u, Manual.DESK), u.lpm(-1, -2, 0, 0, 0, 12));
+        sect("Panduan mode Konsol");
+        pane.addView(Manual.accordion(getContext(), u, Manual.CON), u.lpm(-1, -2, 0, 0, 0, 12));
     }
 
     // ---------------------------------------------------------------- Tentang
