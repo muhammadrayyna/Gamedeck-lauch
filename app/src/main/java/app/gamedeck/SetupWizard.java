@@ -18,7 +18,7 @@ import android.widget.TextView;
 final class SetupWizard extends FrameLayout {
     interface Done { void finished(); }
 
-    private static final int STEPS = 6;
+    private static final int STEPS = 7;
     private android.widget.EditText nameEt;
     private final Ui u;
     private final Store store;
@@ -138,6 +138,67 @@ final class SetupWizard extends FrameLayout {
         body.addView(r, u.lpm(-1, -2, 0, 0, 0, 10));
     }
 
+    /** ikon gambar sendiri: layar monitor (kind 0) atau controller (kind 1) */
+    private static final class ModeIcon extends View {
+        private final int kind, color;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        ModeIcon(Context c, int kind, int color) { super(c); this.kind = kind; this.color = color; }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float w = getWidth(), h = getHeight();
+            p.setColor(color);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(w * 0.055f);
+            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            if (kind == 0) {
+                cv.drawRoundRect(new android.graphics.RectF(w * .10f, h * .14f, w * .90f, h * .66f), w * .07f, w * .07f, p);
+                cv.drawLine(w * .50f, h * .66f, w * .50f, h * .82f, p);
+                cv.drawLine(w * .30f, h * .84f, w * .70f, h * .84f, p);
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                p.setAlpha(60);
+                cv.drawRoundRect(new android.graphics.RectF(w * .16f, h * .20f, w * .84f, h * .60f), w * .04f, w * .04f, p);
+            } else {
+                android.graphics.Path b = new android.graphics.Path();
+                b.moveTo(w * .22f, h * .26f);
+                b.lineTo(w * .78f, h * .26f);
+                b.cubicTo(w * .93f, h * .26f, w * .97f, h * .62f, w * .90f, h * .76f);
+                b.cubicTo(w * .85f, h * .86f, w * .74f, h * .82f, w * .68f, h * .70f);
+                b.lineTo(w * .32f, h * .70f);
+                b.cubicTo(w * .26f, h * .82f, w * .15f, h * .86f, w * .10f, h * .76f);
+                b.cubicTo(w * .03f, h * .62f, w * .07f, h * .26f, w * .22f, h * .26f);
+                b.close();
+                cv.drawPath(b, p);
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                p.setAlpha(255);
+                // d-pad kiri
+                cv.drawRect(w * .24f, h * .42f, w * .38f, h * .48f, p);
+                cv.drawRect(w * .28f, h * .37f, w * .34f, h * .53f, p);
+                // tombol kanan
+                cv.drawCircle(w * .68f, h * .39f, w * .028f, p);
+                cv.drawCircle(w * .68f, h * .53f, w * .028f, p);
+                cv.drawCircle(w * .61f, h * .46f, w * .028f, p);
+                cv.drawCircle(w * .75f, h * .46f, w * .028f, p);
+            }
+        }
+    }
+
+    private View modeCard(final int mode, String title, String desc, boolean sel) {
+        LinearLayout c = u.vbox();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(u.dp(14), u.dp(14), u.dp(14), u.dp(14));
+        android.graphics.drawable.GradientDrawable g = u.rr(sel ? ((u.accent & 0xFFFFFF) | 0x2A000000) : u.panel, 18);
+        g.setStroke(u.dp(sel ? 2 : 1), sel ? u.accent : 0x22FFFFFF);
+        c.setBackground(g);
+        c.addView(new ModeIcon(getContext(), mode, sel ? u.accent : u.text), new LinearLayout.LayoutParams(u.dp(72), u.dp(72)));
+        c.addView(u.tv(title + (sel ? "  \u2713" : ""), 17, u.text, true), u.lpm(-2, -2, 0, 6, 0, 4));
+        TextView d = u.tv(desc, 12, u.muted, false);
+        d.setGravity(Gravity.CENTER);
+        d.setLineSpacing(0f, 1.15f);
+        c.addView(d, u.lpm(-1, -2, 0, 0, 0, 0));
+        c.setOnClickListener(v -> { store.puti("startMode", mode); sfx.play("tick"); render(); });
+        u.press(c);
+        return c;
+    }
+
     private void render() {
         body.removeAllViews();
         dots.removeAllViews();
@@ -147,7 +208,7 @@ final class SetupWizard extends FrameLayout {
             dots.addView(d, u.lpm(u.dp(i == step ? 26 : 8), u.dp(8), 0, 0, 6, 0));
         }
         back.setVisibility(step == 0 ? View.INVISIBLE : View.VISIBLE);
-        skip.setVisibility(step == 2 ? View.VISIBLE : View.GONE);
+        skip.setVisibility(step == 3 ? View.VISIBLE : View.GONE);
         next.setText(step == STEPS - 1 ? "Mulai" : "Lanjut");
 
         switch (step) {
@@ -163,18 +224,29 @@ final class SetupWizard extends FrameLayout {
                 body.addView(u.tv("2 sampai 16 karakter: huruf, angka, spasi, titik, atau strip.", 11, u.muted, false), u.lpm(-2, -2, 4, 8, 0, 0));
                 break;
             }
-            case 2:
+            case 2: {
+                head("\u25A3", "Pilih mode", "Pilih tampilan utama AQXO. Hanya satu mode yang berjalan, dan bisa diganti kapan saja di Pengaturan.");
+                final int cur = store.geti("startMode", 0);
+                LinearLayout row = u.hbox();
+                row.addView(modeCard(0, "Desktop", "Tampilan seperti komputer: ikon di layar, bilah menu, dan halaman aplikasi. Pilih gaya Windows, Mac, Ubuntu, Chromebook, atau Klasik.", cur == 0), u.lp(0, -2, 1f));
+                LinearLayout.LayoutParams l2 = u.lp(0, -2, 1f);
+                l2.leftMargin = u.dp(12);
+                row.addView(modeCard(1, "Konsol", "Tampilan layar penuh ala konsol game: rak game, banner besar, warna tema, dan pencapaian. Nyaman dengan sentuhan maupun gamepad.", cur == 1), l2);
+                body.addView(row, u.lpm(-1, -2, 0, 0, 0, 0));
+                break;
+            }
+            case 3:
                 head("◉", "Izin (pilihan)", "Dipakai untuk statistik dan mode jangan ganggu. Boleh dilewati.");
                 permRow("Akses penggunaan", "Untuk menampilkan waktu main di Statistik", usageOk(),
                         () -> getContext().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
                 permRow("Jangan ganggu", "Untuk membisukan notifikasi saat Fokus", dndOk(),
                         () -> getContext().startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));
                 break;
-            case 3:
+            case 4:
                 head("▤", "Datamu tetap di sini", "Daftar game, nama, sampul, dan pengaturan hanya disimpan di perangkat. Tidak ada akun dan tidak ada yang dikirim keluar.");
                 body.addView(u.tv("Kamu bisa menghapus semuanya dengan membersihkan data aplikasi dari Pengaturan sistem.", 12, u.muted, false));
                 break;
-            case 4:
+            case 5:
                 head("\u2665", "Kenalan dengan Miru", "Miru adalah pendampingmu. Dia muncul sendiri dari samping atau bawah layar saat HP panas, baterai tipis, atau ada pengingat. Ketik apa saja di chat Miru untuk mengatur app.");
                 body.addView(u.toggle("Miru muncul sebagai bubble", "Bisa dimatikan kapan saja", store.getb("popOn", true), b -> store.putb("popOn", b)), u.lpm(-1, -2, 0, 4, 0, 0));
                 break;

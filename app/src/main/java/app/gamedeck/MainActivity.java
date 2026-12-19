@@ -274,7 +274,10 @@ public class MainActivity extends Activity {
     }
 
     private void showWizard() {
-        SetupWizard w = new SetupWizard(this, newUi(), store, sfx, () -> rebuildTheme());
+        SetupWizard w = new SetupWizard(this, newUi(), store, sfx, () -> {
+            rebuildTheme();
+            if (store.geti("startMode", 0) == 1) { store.putb("conOpen", true); autoConsoleDone = false; outer.post(this::maybeAutoConsole); }
+        });
         outer.addView(w, new FrameLayout.LayoutParams(MP, MP));
     }
 
