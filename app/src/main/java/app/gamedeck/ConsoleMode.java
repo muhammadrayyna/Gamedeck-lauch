@@ -1543,7 +1543,7 @@ final class ConsoleMode extends FrameLayout {
         f.addView(ck, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.05f, 0));
 
         // karusel kartu potret di tengah layar
-        v3Cs = Math.round(sh() * 0.6f * cardMul());
+        v3Cs = Math.round(sh() * 0.5f * cardMul());
         v3Cw = Math.round(v3Cs / 1.42f);
         v3Gap = Math.round(v3Cs * 0.1f);
         v3X0 = (sw() - v3Cw) / 2;
@@ -1575,7 +1575,7 @@ final class ConsoleMode extends FrameLayout {
             shelf.addView(em, el);
         }
         LayoutParams sl = new LayoutParams(-1, Math.round(v3Cs * 1.2f), Gravity.TOP);
-        sl.topMargin = Math.round(sh() * 0.41f - v3Cs * 0.6f);
+        sl.topMargin = Math.round(sh() * 0.4f - v3Cs * 0.6f);
         f.addView(shelf, sl);
 
         // judul disimpan di kartu; objek ini hanya agar logika umum tetap jalan
@@ -1636,13 +1636,25 @@ final class ConsoleMode extends FrameLayout {
 
         swap(f);
         focusSel(false);
+        // kartu muncul dari bawah seperti pop up, bergiliran dari tengah
+        for (int i = 0; i < cards.size(); i++) {
+            View c = cards.get(i);
+            int ad = Math.abs(i - sel);
+            c.setTranslationY(v3Cs * 0.1f + v3Cs * 0.9f);
+            c.setAlpha(0f);
+            placeV3(c, i, i == sel, true, 520);
+            c.animate().setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).setDuration(560).setStartDelay(ad * 70L);
+        }
+        dock.setTranslationY(dp(90));
+        dock.animate().translationY(0).setDuration(480).setStartDelay(200).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
     }
 
     private static final class V3Card {
         FrameLayout root, slot;
         ImageView art;
         TextView title, sub, pct, play;
-        View grad;
+        View grad, bar;
+        RingView ring;
     }
 
     private final List<V3Card> v3Cards = new ArrayList<>();
@@ -1700,9 +1712,14 @@ final class ConsoleMode extends FrameLayout {
         tx.addView(vc.sub);
         LinearLayout br = u.hbox();
         br.setGravity(Gravity.CENTER_VERTICAL);
-        vc.pct = u.tv("", 11, 0xFFFFFFFF, true);
+        FrameLayout rh = new FrameLayout(getContext());
+        vc.ring = new RingView(getContext(), 0f, u.accent);
+        rh.addView(vc.ring, new FrameLayout.LayoutParams(-1, -1));
+        vc.pct = u.tv("", 8, 0xFFFFFFFF, true);
         vc.pct.setSingleLine(true);
-        br.addView(vc.pct, u.lpm(-2, -2, 0, 0, 8, 0));
+        vc.pct.setGravity(Gravity.CENTER);
+        rh.addView(vc.pct, new FrameLayout.LayoutParams(-1, -1));
+        br.addView(rh, u.lpm(dp(34), dp(34), 0, 0, 8, 0));
         vc.play = u.tv("\u25B6 " + I18n.t("Main"), 10, 0xFFFFFFFF, true);
         vc.play.setPadding(dp(10), dp(3), dp(10), dp(3));
         vc.play.setSingleLine(true);
@@ -1710,7 +1727,7 @@ final class ConsoleMode extends FrameLayout {
         vc.play.setOnClickListener(v -> { host.tick(); launchSel(); });
         br.addView(vc.play);
         br.setVisibility(GONE);
-        br.setTag("bar");
+        vc.bar = br;
         tx.addView(br, u.lpm(-2, -2, 0, 5, 0, 0));
         r.addView(tx, new FrameLayout.LayoutParams(-1, -1));
         r.setOnClickListener(v -> {
@@ -1728,9 +1745,13 @@ final class ConsoleMode extends FrameLayout {
         long mine = store.launchCount(g.pkg);
         for (int i = 0; i < v3Cards.size(); i++) {
             V3Card vc = v3Cards.get(i);
-            View bar = vc.pct.getParent() instanceof View ? (View) vc.pct.getParent() : null;
-            if (bar != null) bar.setVisibility(i == sel ? VISIBLE : GONE);
-            if (i == sel) vc.pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "%");
+            vc.bar.setVisibility(i == sel ? VISIBLE : GONE);
+            if (i == sel) {
+                int pc = tot > 0 ? Math.round(100f * mine / tot) : 0;
+                vc.pct.setText(pc + "%");
+                vc.ring.frac = pc / 100f;
+                vc.ring.invalidate();
+            }
         }
     }
 
