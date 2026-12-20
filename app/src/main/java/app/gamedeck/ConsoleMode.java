@@ -1361,11 +1361,11 @@ final class ConsoleMode extends FrameLayout {
         heroLogo.setVisibility(GONE);
         hero.addView(heroLogo, new LinearLayout.LayoutParams(-2, -2));
         int tsz = store.geti("con_titlesz", 1);
-        heroTitle = u.tv("", tsz == 0 ? 19 : tsz == 2 ? 30 : 24, 0xFFFFFFFF, false);
+        heroTitle = u.tv("", v2On ? (tsz == 0 ? 15 : tsz == 2 ? 22 : 18) : tsz == 0 ? 19 : tsz == 2 ? 30 : 24, 0xFFFFFFFF, false);
         heroTitle.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
         heroTitle.setMaxLines(1);
         heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        heroSub = u.tv("", 12, 0xBBFFFFFF, false);
+        heroSub = u.tv("", v2On ? 10 : 12, 0xBBFFFFFF, false);
         heroSub.setMaxLines(2);
         heroSub.setVisibility(store.getb("con_showdesc", true) ? VISIBLE : GONE);
         hero.addView(heroTitle);
@@ -1376,19 +1376,19 @@ final class ConsoleMode extends FrameLayout {
         play.setGravity(Gravity.CENTER);
         play.setBackground(u.rr(tintA(0xF2, 0x992A2F3A), 22));
         play.setOnClickListener(v -> { host.tick(); launchSel(); });
-        acts.addView(play, new LinearLayout.LayoutParams(Math.round(sw() * 0.17f), Math.round(sh() * 0.09f)));
+        acts.addView(play, new LinearLayout.LayoutParams(Math.round(sw() * (v2On ? 0.11f : 0.17f)), Math.round(sh() * (v2On ? 0.07f : 0.09f))));
         TextView more = u.tv("\u22EF", 16, 0xFFFFFFFF, true);
         more.setGravity(Gravity.CENTER);
         more.setBackground(u.rr(tintA(0x55, 0x992A2F3A), 22));
         more.setOnClickListener(v -> { host.tick(); gameSheet(); });
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Math.round(sh() * 0.09f), Math.round(sh() * 0.09f));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Math.round(sh() * (v2On ? 0.07f : 0.09f)), Math.round(sh() * (v2On ? 0.07f : 0.09f)));
         mp.leftMargin = dp(10);
         acts.addView(more, mp);
         acts.setVisibility(store.getb("con_showbtns", true) ? VISIBLE : GONE);
         hero.addView(acts, u.lpm(-2, -2, 0, Math.round(sh() * 0.05f / u.d), 0, 0));
         LayoutParams hl = new LayoutParams(Math.round(sw() * 0.55f), -2, Gravity.TOP | Gravity.START);
         hl.leftMargin = v2On ? v2X0 : focusPx() - dp(2);
-        hl.topMargin = Math.round(sh() * (v2On ? 0.56f : 0.5f));
+        hl.topMargin = Math.round(sh() * (v2On ? 0.6f : 0.5f));
         f.addView(hero, hl);
 
         // status di kanan, sejajar tombol
@@ -1418,15 +1418,15 @@ final class ConsoleMode extends FrameLayout {
     private LinearLayout v2Recent;
 
     private TextView v2Lbl(String t) {
-        TextView x = u.tv(t, 9, 0x99FFFFFF, false);
+        TextView x = u.tv(t, 8, 0x99FFFFFF, false);
         return x;
     }
 
     private void buildShelfV2(FrameLayout f) {
-        v2Cs = Math.round(sw() * 0.085f * cardMul());
+        v2Cs = Math.round(sw() * 0.062f * cardMul());
         v2Gap = Math.max(dp(4), Math.round(sw() * 0.008f));
         v2WH = Math.round(v2Cs * 1.55f);
-        v2WW = Math.round(sw() * 0.42f);
+        v2WW = Math.round(sw() * 0.33f);
         v2X0 = Math.round(sw() * 0.054f);
         shelfCs = v2Cs;
         shelfGap = v2Gap;
@@ -1467,27 +1467,27 @@ final class ConsoleMode extends FrameLayout {
         v2Wide.addView(v2Cover, cl);
         LinearLayout info = u.vbox();
         info.setGravity(Gravity.CENTER_VERTICAL);
-        v2Title = u.tv("", 17, 0xFFFFFFFF, true);
+        v2Title = u.tv("", 13, 0xFFFFFFFF, true);
         v2Title.setMaxLines(2);
         v2Title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info.addView(v2Title);
         LinearLayout st = u.hbox();
         st.setGravity(Gravity.CENTER_VERTICAL);
         v2Ring = new RingView(getContext(), 0f, u.accent);
-        st.addView(v2Ring, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        st.addView(v2Ring, new LinearLayout.LayoutParams(dp(28), dp(28)));
         LinearLayout pc = u.vbox();
         pc.setPadding(dp(6), 0, dp(16), 0);
-        v2Pct = u.tv("0%", 14, 0xFFFFFFFF, true);
+        v2Pct = u.tv("0%", 11, 0xFFFFFFFF, true);
         pc.addView(v2Pct);
         pc.addView(v2Lbl(I18n.t("Porsi main")));
         st.addView(pc);
-        TextView ic = u.tv("\u25B6", 13, 0xFFFFD76A, true);
+        TextView ic = u.tv("\u25B6", 10, 0xFFFFD76A, true);
         ic.setGravity(Gravity.CENTER);
         ic.setBackground(u.rr(0x33FFD76A, 40));
-        st.addView(ic, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        st.addView(ic, new LinearLayout.LayoutParams(dp(22), dp(22)));
         LinearLayout cc = u.vbox();
         cc.setPadding(dp(6), 0, 0, 0);
-        v2Cnt = u.tv("0", 14, 0xFFFFFFFF, true);
+        v2Cnt = u.tv("0", 11, 0xFFFFFFFF, true);
         cc.addView(v2Cnt);
         cc.addView(v2Lbl(I18n.t("Dibuka")));
         st.addView(cc);
@@ -1509,16 +1509,16 @@ final class ConsoleMode extends FrameLayout {
             shelf.addView(em, el);
         }
         LayoutParams sl = new LayoutParams(-1, v2WH, Gravity.TOP);
-        sl.topMargin = Math.round(sh() * 0.14f);
+        sl.topMargin = Math.round(sh() * 0.13f);
         f.addView(shelf, sl);
     }
 
     private LinearLayout v2Row(View thumb, String title, TextView sub) {
         LinearLayout r = u.hbox();
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(thumb, u.lpm(dp(28), dp(28), 0, 0, 10, 0));
+        r.addView(thumb, u.lpm(dp(22), dp(22), 0, 0, 8, 0));
         LinearLayout t = u.vbox();
-        TextView a = u.tv(title, 11, 0xFFFFFFFF, true);
+        TextView a = u.tv(title, 9, 0xFFFFFFFF, true);
         a.setMaxLines(1);
         t.addView(a);
         sub.setMaxLines(1);
@@ -1541,27 +1541,27 @@ final class ConsoleMode extends FrameLayout {
     private ImageView v2T1, v2T2;
 
     private void buildPanelsV2(FrameLayout f) {
-        int pw = Math.round(sw() * 0.27f);
+        int pw = Math.round(sw() * 0.21f);
         LinearLayout colp = u.vbox();
         LinearLayout p1 = u.vbox();
-        p1.setPadding(dp(12), dp(9), dp(12), dp(9));
+        p1.setPadding(dp(10), dp(7), dp(10), dp(7));
         p1.setBackground(u.rr(tintA(0x66, 0x55222630), 14));
-        p1.addView(u.tv("Aktivitas game", 11, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 5));
+        p1.addView(u.tv("Aktivitas game", 10, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 5));
         v2T1 = v2Thumb();
         v2T2 = v2Thumb();
-        v2Act1 = u.tv("", 10, 0xAAFFFFFF, false);
-        v2Act2 = u.tv("", 10, 0xAAFFFFFF, false);
+        v2Act1 = u.tv("", 8, 0xAAFFFFFF, false);
+        v2Act2 = u.tv("", 8, 0xAAFFFFFF, false);
         p1.addView(v2Row(v2T1, I18n.t("Terakhir dimainkan"), v2Act1), u.lpm(-1, -2, 0, 0, 0, 5));
         p1.addView(v2Row(v2T2, I18n.t("Total dibuka"), v2Act2));
         colp.addView(p1, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout p2 = u.vbox();
-        p2.setPadding(dp(12), dp(9), dp(12), dp(9));
+        p2.setPadding(dp(10), dp(7), dp(10), dp(7));
         p2.setBackground(u.rr(tintA(0x66, 0x55222630), 14));
-        p2.addView(u.tv("Baru dimainkan", 11, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 5));
+        p2.addView(u.tv("Baru dimainkan", 10, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 5));
         v2Recent = u.hbox();
         p2.addView(v2Recent);
         colp.addView(p2, u.lpm(-1, -2, 0, 8, 0, 0));
-        f.addView(colp, fp(pw, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.035f, 0.13f));
+        f.addView(colp, fp(pw, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.035f, 0.12f));
     }
 
     private void updateV2(GameInfo g) {
@@ -1603,7 +1603,7 @@ final class ConsoleMode extends FrameLayout {
                     host.tick();
                     for (int i = 0; i < cur.size(); i++) if (cur.get(i).pkg.equals(x.pkg)) { sel = i; focusSel(true); break; }
                 });
-                v2Recent.addView(iv, u.lpm(dp(26), dp(26), 0, 0, 6, 0));
+                v2Recent.addView(iv, u.lpm(dp(22), dp(22), 0, 0, 5, 0));
                 n++;
             }
             if (n == 0) v2Recent.addView(u.tv("Belum ada riwayat main.", 10, 0x88FFFFFF, false));
