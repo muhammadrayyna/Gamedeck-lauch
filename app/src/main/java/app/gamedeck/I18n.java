@@ -125,8 +125,9 @@ final class I18n {
                 for (String k : l) {
                     int e = i + k.length();
                     if (e > n || !s.startsWith(k, i)) continue;
-                    boolean shortWord = k.length() <= 4 && allLetters(k);
-                    if (shortWord && !(i == 0 && e == n)) continue;
+                    boolean frag = !k.equals(k.trim()) || !Character.isLetter(k.charAt(0)) || !Character.isLetter(k.charAt(k.length() - 1));
+                    boolean oneWord = k.indexOf(' ') < 0 && !frag;
+                    if (oneWord && !(i == 0 && e == n)) continue;
                     if (Character.isLetter(k.charAt(k.length() - 1)) && e < n && Character.isLetterOrDigit(s.charAt(e))) continue;
                     hit = k;
                     break;
