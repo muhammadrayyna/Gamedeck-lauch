@@ -686,14 +686,18 @@ final class ConsoleMode extends FrameLayout {
         java.io.File vf = bannerVid(getContext(), USER_KEY);
         java.io.File bi = bannerImg(getContext(), USER_KEY);
         if (vf.exists()) {
-            bgImg.animate().alpha(0f).setDuration(200).start();
+            bgImg.animate().alpha(0f).setDuration(600).start();
             if (!vf.equals(curVid)) {
                 curVid = vf;
-                vidSlot.removeAllViews();
-                VideoWallView v = makeVideo(vf);
+                final VideoWallView v = makeVideo(vf);
                 v.setAlpha(0f);
                 vidSlot.addView(v, new LayoutParams(-1, -1));
-                v.animate().alpha(1f).setDuration(500).start();
+                v.animate().alpha(1f).setDuration(600).withEndAction(() -> {
+                    for (int i = vidSlot.getChildCount() - 1; i >= 0; i--) {
+                        View c = vidSlot.getChildAt(i);
+                        if (c != v) vidSlot.removeViewAt(i);
+                    }
+                }).start();
             }
             vidSlot.setAlpha(1f);
         } else if (bi.exists()) {
@@ -1166,7 +1170,7 @@ final class ConsoleMode extends FrameLayout {
             vidSlot.setAlpha(k);
             return;
         }
-        clearVideo();
+        fadeOutVideo();
         Drawable d = null;
         float target = 0.95f;
         if (mode == 0) {
@@ -1185,9 +1189,27 @@ final class ConsoleMode extends FrameLayout {
             bgImg.animate().alpha(0f).setDuration(200).start();
             return;
         }
-        bgImg.setImageDrawable(d);
-        bgImg.setAlpha(0.15f * k);
-        ObjectAnimator.ofFloat(bgImg, View.ALPHA, 0.15f * k, target * k).setDuration(420).start();
+        Drawable old = bgImg.getDrawable();
+        if (old != null && bgImg.getAlpha() > 0.05f) {
+            android.graphics.drawable.TransitionDrawable td = new android.graphics.drawable.TransitionDrawable(new Drawable[]{old, d});
+            td.setCrossFadeEnabled(true);
+            bgImg.setImageDrawable(td);
+            td.startTransition(500);
+            bgImg.animate().alpha(target * k).setDuration(500).start();
+        } else {
+            bgImg.setImageDrawable(d);
+            bgImg.setAlpha(0.15f * k);
+            ObjectAnimator.ofFloat(bgImg, View.ALPHA, 0.15f * k, target * k).setDuration(500).start();
+        }
+    }
+
+    /** video latar memudar pelan, bukan langsung hilang */
+    private void fadeOutVideo() {
+        curVid = null;
+        for (int i = vidSlot.getChildCount() - 1; i >= 0; i--) {
+            final View c = vidSlot.getChildAt(i);
+            c.animate().alpha(0f).setDuration(500).withEndAction(() -> vidSlot.removeView(c)).start();
+        }
     }
 
     /** latar suasana dari warna ikon game: gambar kecil diperbesar sehingga halus seperti buram */
@@ -1659,6 +1681,7 @@ final class ConsoleMode extends FrameLayout {
 
     // ------------------------------------------------------------ tata letak V3: rel ikon kiri, hero, daftar game di kanan
     private boolean sideOn, sideHidden, sideNeedStart = true;
+    private LinearLayout sideHero;
     private int sideCs, sidePw;
     private View sideClock;
     private TextView sideChev;
@@ -1669,13 +1692,14 @@ final class ConsoleMode extends FrameLayout {
         cur = listFor(tab);
         if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
         v3On = false;
+        sideHero = null;
         if (sideNeedStart) { sel = cur.size() > 1 ? 1 : 0; sideNeedStart = false; }
         sideHidden = store.getb("con_sidehide", false);
         bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
         FrameLayout f = new FrameLayout(getContext());
         int railW = Math.round(sw() * 0.065f);
-        sidePw = Math.round(sw() * 0.19f);
-        sideCs = Math.round(sidePw * 0.72f * cardMul());
+        sidePw = Math.round(sw() * 0.16f);
+        sideCs = Math.round(sidePw * 0.74f * cardMul());
 
         // lapisan gelap agar teks terbaca
         View sc1 = new View(getContext());
@@ -1781,6 +1805,7 @@ final class ConsoleMode extends FrameLayout {
         hl.leftMargin = railW + Math.round(sw() * 0.035f);
         hl.bottomMargin = Math.round(sh() * 0.1f);
         f.addView(hero, hl);
+        sideHero = hero;
 
         // panel daftar game di kanan (vertikal)
         shelf = new Shelf(getContext(), Math.round(sideCs * 0.8f), d -> {
@@ -1855,22 +1880,28 @@ final class ConsoleMode extends FrameLayout {
         float cy = sh() / 2f;
         float ty = cy - sideCs / 2f + d * step + Math.signum(d) * sideCs * 0.12f;
         float sc = on ? 1.12f : 0.9f;
-        float al = ad <= 2 ? (on ? 1f : 0.85f) : 0f;
+        float al = ad <= 2 ? (on ? 1f : 0.85f) : ad == 3 ? 0.3f : 0f;
         float tx = (sidePw - sideCs) / 2f;
         c.setPivotX(sideCs / 2f);
         c.setPivotY(sideCs / 2f);
         c.setTranslationZ(on ? dp(8) : 0);
-        if (animate) c.animate().translationX(tx).translationY(ty).scaleX(sc).scaleY(sc).alpha(al).setDuration(300).setInterpolator(new android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f)).start();
+        if (animate) c.animate().translationX(tx).translationY(ty).scaleX(sc).scaleY(sc).alpha(al).setDuration(420).setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
         else { c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setAlpha(al); }
     }
 
-    private void updateSide(GameInfo g) {
+    private void updateSide(GameInfo g, boolean animate) {
         if (g == null || heroSub == null) return;
         long tot = 0;
         for (GameInfo x : listFor(0)) tot += store.launchCount(x.pkg);
         long mine = store.launchCount(g.pkg);
         int pc = tot > 0 ? Math.round(100f * mine / tot) : 0;
         heroSub.setText(heroSub.getText() + "\n" + I18n.t("Dibuka") + " " + mine + "x  \u00B7  " + I18n.t("Porsi main") + " " + pc + "%");
+        if (animate && sideHero != null) {
+            sideHero.animate().cancel();
+            sideHero.setAlpha(0f);
+            sideHero.setTranslationY(dp(10));
+            sideHero.animate().alpha(1f).translationY(0f).setDuration(380).setStartDelay(60).setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+        }
     }
 
     private static final class V3Card {
@@ -2361,7 +2392,7 @@ final class ConsoleMode extends FrameLayout {
         if (g != null && stage == ST_HOME) applyBackdrop(g);
         if (stage == ST_HOME && v2On && !v3On) updateV2(g);
         if (stage == ST_HOME && v3On) updateV3(g);
-        if (stage == ST_HOME && sideOn) updateSide(g);
+        if (stage == ST_HOME && sideOn) updateSide(g, animate);
         if (false) {
         } else if (stage == ST_LIB && libScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
