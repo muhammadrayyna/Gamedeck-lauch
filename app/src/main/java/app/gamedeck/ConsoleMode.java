@@ -1544,7 +1544,7 @@ final class ConsoleMode extends FrameLayout {
 
         // karusel kartu potret di tengah layar
         v3Cs = Math.round(sh() * 0.6f * cardMul());
-        v3Cw = Math.round(v3Cs * 0.74f);
+        v3Cw = Math.round(v3Cs / 1.42f);
         v3Gap = Math.round(v3Cs * 0.1f);
         v3X0 = (sw() - v3Cw) / 2;
         v3First = 0;
@@ -1552,6 +1552,7 @@ final class ConsoleMode extends FrameLayout {
         v3BannerOn = false;
         v3MediaIdx = -1;
         v3Cards.clear();
+        if (v3NeedCenter) { sel = cur.isEmpty() ? 0 : (cur.size() - 1) / 2; v3NeedCenter = false; }
         shelfCs = v3Cs;
         shelfGap = v3Gap;
         shelf = new Shelf(getContext(), Math.round(v3Cw * 0.5f), d -> {
@@ -1561,7 +1562,7 @@ final class ConsoleMode extends FrameLayout {
         shelf.setClipChildren(false);
         for (int i = 0; i < cur.size(); i++) {
             V3Card vc = makeV3Card(cur.get(i), i);
-            vc.root.setCameraDistance(sw() * 3f);
+            vc.root.setCameraDistance(sw() * 2.4f);
             v3Cards.add(vc);
             cards.add(vc.root);
             shelf.addView(vc.root, new LayoutParams(v3Cw, v3Cs, Gravity.TOP | Gravity.START));
@@ -1646,6 +1647,7 @@ final class ConsoleMode extends FrameLayout {
 
     private final List<V3Card> v3Cards = new ArrayList<>();
     private int v3MediaIdx = -1;
+    private boolean v3NeedCenter = true;
 
     private V3Card makeV3Card(final GameInfo g, final int idx) {
         final V3Card vc = new V3Card();
@@ -1667,7 +1669,7 @@ final class ConsoleMode extends FrameLayout {
         View dark = new View(getContext());
         dark.setBackgroundColor(0xB3000000);
         r.addView(dark, new FrameLayout.LayoutParams(-1, -1));
-        int as = Math.round(v3Cw * 0.84f), am = Math.round(v3Cw * 0.08f);
+        int as = Math.round(v3Cw * 0.86f), am = Math.round(v3Cw * 0.07f);
         vc.art = new ImageView(getContext());
         vc.art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         vc.art.setImageDrawable(cv);
@@ -1687,21 +1689,23 @@ final class ConsoleMode extends FrameLayout {
         r.addView(vc.grad, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout tx = u.vbox();
         tx.setGravity(Gravity.BOTTOM);
-        tx.setPadding(dp(12), 0, dp(12), dp(12));
-        vc.title = u.tv(g.label, 13, 0xFFFFFFFF, true);
+        tx.setPadding(dp(12), 0, dp(12), dp(9));
+        vc.title = u.tv(g.label, 12, 0xFFFFFFFF, true);
         vc.title.setMaxLines(1);
         vc.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tx.addView(vc.title);
         long lp = store.lastPlayed(g.pkg);
-        vc.sub = u.tv(lp > 0 ? new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp)) : I18n.t("Belum pernah dimainkan"), 9, 0xBBFFFFFF, false);
+        vc.sub = u.tv(lp > 0 ? new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp)) : I18n.t("Belum pernah dimainkan"), 8, 0xBBFFFFFF, false);
         vc.sub.setMaxLines(1);
         tx.addView(vc.sub);
         LinearLayout br = u.hbox();
         br.setGravity(Gravity.CENTER_VERTICAL);
         vc.pct = u.tv("", 11, 0xFFFFFFFF, true);
+        vc.pct.setSingleLine(true);
         br.addView(vc.pct, u.lpm(-2, -2, 0, 0, 8, 0));
         vc.play = u.tv("\u25B6 " + I18n.t("Main"), 10, 0xFFFFFFFF, true);
         vc.play.setPadding(dp(10), dp(3), dp(10), dp(3));
+        vc.play.setSingleLine(true);
         vc.play.setBackground(u.rr(0x55FFFFFF, 12));
         vc.play.setOnClickListener(v -> { host.tick(); launchSel(); });
         br.addView(vc.play);
@@ -1726,7 +1730,7 @@ final class ConsoleMode extends FrameLayout {
             V3Card vc = v3Cards.get(i);
             View bar = vc.pct.getParent() instanceof View ? (View) vc.pct.getParent() : null;
             if (bar != null) bar.setVisibility(i == sel ? VISIBLE : GONE);
-            if (i == sel) vc.pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "% " + I18n.t("Porsi main"));
+            if (i == sel) vc.pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "%");
         }
     }
 
@@ -1735,14 +1739,14 @@ final class ConsoleMode extends FrameLayout {
         int d = i - sel, ad = Math.abs(d);
         float center = sw() / 2f - v3Cw / 2f;
         float sg = Math.signum(d);
-        float tx = d == 0 ? center : center + sg * (v3Cw * 0.98f + (ad - 1) * v3Cw * 0.62f);
-        float al = ad == 0 ? 1f : ad == 1 ? 0.95f : ad == 2 ? 0.75f : ad == 3 ? 0.45f : 0f;
-        float rot = d == 0 ? 0f : sg * 32f;
-        float sc = d == 0 ? 1.08f : ad == 1 ? 0.9f : 0.82f;
+        float tx = d == 0 ? center : center + sg * (v3Cw * 1.1f + (ad - 1) * v3Cw * 0.8f);
+        float al = ad == 0 ? 1f : ad == 1 ? 0.95f : ad == 2 ? 0.7f : ad == 3 ? 0.4f : 0f;
+        float rot = d == 0 ? 0f : sg * (34f + (ad - 1) * 9f);
+        float sc = d == 0 ? 1.06f : ad == 1 ? 0.86f : ad == 2 ? 0.76f : 0.68f;
         float ty = v3Cs * 0.1f;
         c.setPivotX(v3Cw / 2f);
         c.setPivotY(v3Cs / 2f);
-        float tz = dp(30) - ad * dp(6);
+        float tz = dp(40) - ad * dp(8);
         if (animate) c.animate().translationX(tx).translationY(ty).translationZ(tz).scaleX(sc).scaleY(sc).rotationY(rot).alpha(al).setDuration(400).setInterpolator(new android.view.animation.PathInterpolator(0.22f, 0.9f, 0.25f, 1f)).start();
         else { c.setTranslationZ(tz); c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setRotationY(rot); c.setAlpha(al); }
     }
@@ -2031,6 +2035,7 @@ final class ConsoleMode extends FrameLayout {
         if (t == tab && stage == ST_HOME) return;
         tab = t;
         sel = 0;
+        v3NeedCenter = true;
         store.puti("con_curtab", t);
         if (stage == ST_LIB) buildLib(); else buildHome();
     }
