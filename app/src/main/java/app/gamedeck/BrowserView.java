@@ -24,9 +24,15 @@ final class BrowserView extends LinearLayout {
     private final TextView modeBtn;
     private boolean desktop = true;
     private String mobileUa;
+    private android.widget.FrameLayout fsLayer;
+    private android.view.View customView;
+    private WebChromeClient.CustomViewCallback customCb;
+    private static BrowserView fsActive;
+    private final Ui ui;
 
     BrowserView(Context c, Ui u, Store store) {
         super(c);
+        ui = u;
         setOrientation(VERTICAL);
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -55,6 +61,7 @@ final class BrowserView extends LinearLayout {
         bar.addView(chip(u, "+", () -> zoom(1 / 1.2f)), u.lpm(u.dp(28), u.dp(28), 4, 0, 0, 0));
         TextView ext = chip(u, "\u2197", () -> { if (wv != null && wv.getUrl() != null && !wv.getUrl().startsWith("file:")) openExternal(wv.getUrl()); });
         bar.addView(ext, u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
+        bar.addView(chip(u, "\u26F6", () -> toggleFull()), u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
         modeBtn = chip(u, "Desktop", () -> setDesktop(!desktop));
         modeBtn.setPadding(u.dp(10), 0, u.dp(10), 0);
         bar.addView(modeBtn, u.lpm(-2, u.dp(28), 6, 0, 0, 0));
@@ -108,6 +115,14 @@ final class BrowserView extends LinearLayout {
                 }
             });
             wv.setWebChromeClient(new WebChromeClient() {
+                @Override public void onShowCustomView(android.view.View view, CustomViewCallback cb) {
+                    // video layar penuh dari halaman web
+                    if (customView != null) { cb.onCustomViewHidden(); return; }
+                    customView = view;
+                    customCb = cb;
+                    showFsLayer(view, false);
+                }
+                @Override public void onHideCustomView() { hideCustom(); }
                 @Override public boolean onJsPrompt(WebView v, String u2, String msg, String def, android.webkit.JsPromptResult res) {
                     final EditText et = new I18nEditText(getContext());
                     new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog).setTitle(msg).setView(et)
@@ -137,6 +152,95 @@ final class BrowserView extends LinearLayout {
         } catch (Exception e) {
             addView(u.tv("WebView tidak tersedia di perangkat ini.", 13, u.muted, false));
         }
+    }
+
+    private android.app.Activity activity() {
+        Context c = getContext();
+        while (c instanceof android.content.ContextWrapper) {
+            if (c instanceof android.app.Activity) return (android.app.Activity) c;
+            c = ((android.content.ContextWrapper) c).getBaseContext();
+        }
+        return null;
+    }
+
+    /** menampilkan konten (halaman atau video) memenuhi seluruh layar */
+    private void showFsLayer(android.view.View content, boolean withExit) {
+        android.app.Activity a = activity();
+        if (a == null) return;
+        ((android.view.ViewGroup) a.getWindow().getDecorView()).removeView(fsLayer);
+        fsLayer = new android.widget.FrameLayout(getContext());
+        fsLayer.setBackgroundColor(0xFF000000);
+        fsLayer.setClickable(true);
+        if (content.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) content.getParent()).removeView(content);
+        fsLayer.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (withExit) {
+            TextView x = ui.tv("\u2715  " + I18n.t("Keluar layar penuh"), 12, 0xFFFFFFFF, true);
+            x.setBackground(ui.rr(0x99000000, 16));
+            x.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+            x.setOnClickListener(v -> exitFull());
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            lp.setMargins(0, ui.dp(10), ui.dp(10), 0);
+            fsLayer.addView(x, lp);
+        }
+        ((android.view.ViewGroup) a.getWindow().getDecorView()).addView(fsLayer, new android.view.ViewGroup.LayoutParams(-1, -1));
+        fsActive = this;
+    }
+
+    private void toggleFull() {
+        if (wv == null) return;
+        if (fsLayer != null) exitFull(); else enterFull();
+    }
+
+    private void enterFull() {
+        if (wv == null) return;
+        removeView(wv);
+        showFsLayer(wv, true);
+        wv.requestFocus();
+    }
+
+    private void leaveLayer() {
+        android.app.Activity a = activity();
+        if (fsLayer != null) {
+            fsLayer.removeAllViews();
+            if (a != null) ((android.view.ViewGroup) a.getWindow().getDecorView()).removeView(fsLayer);
+            fsLayer = null;
+        }
+        if (fsActive == this) fsActive = null;
+    }
+
+    private void exitFull() {
+        if (customView != null) { hideCustom(); return; }
+        if (fsLayer == null) return;
+        if (wv != null) {
+            fsLayer.removeView(wv);
+            leaveLayer();
+            addView(wv, new LayoutParams(-1, 0, 1f));
+            wv.requestFocus();
+        } else {
+            leaveLayer();
+        }
+    }
+
+    private void hideCustom() {
+        if (customView == null) return;
+        android.view.View v = customView;
+        customView = null;
+        if (fsLayer != null) fsLayer.removeView(v);
+        if (wv != null && wv.getParent() == null && fsLayer != null) {
+            // halaman sedang layar penuh: pulihkan WebView ke layer
+            fsLayer.addView(wv, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        } else {
+            leaveLayer();
+        }
+        try { if (customCb != null) customCb.onCustomViewHidden(); } catch (Exception ignored) { }
+        customCb = null;
+    }
+
+    /** dipanggil dari tombol kembali: true bila layar penuh browser baru saja ditutup */
+    static boolean handleBack() {
+        if (fsActive == null) return false;
+        fsActive.exitFull();
+        return true;
     }
 
     private void openExternal(String url) {
@@ -194,6 +298,7 @@ final class BrowserView extends LinearLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        leaveLayer();
         if (wv != null) {
             try { wv.stopLoading(); wv.destroy(); } catch (Exception ignored) { }
             wv = null;

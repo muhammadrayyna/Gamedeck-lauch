@@ -574,6 +574,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         // sebagai launcher, tombol kembali tidak keluar dari layar utama
         if (MediaViewer.dismissCurrent()) return;
+        if (BrowserView.handleBack()) return;
         int n = outer.getChildCount();
         if (n > 0) {
             View top = outer.getChildAt(n - 1);
