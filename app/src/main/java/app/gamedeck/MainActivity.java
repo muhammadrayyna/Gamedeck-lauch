@@ -472,7 +472,16 @@ public class MainActivity extends Activity {
         if (!store.getb("popOn", true) || NameGate.get(store).isEmpty()) return false;
         boolean con = store.geti("startMode", 0) == 1;
         String key = con ? "tour_con_offered" : "tour_desk_offered";
-        if (store.getb(key, false)) return false;
+        if (store.getb(key, false)) {
+            // pengguna lama: kabarkan fitur versi 2 sekali saja
+            if (store.getb("whatsnew_2", false)) return false;
+            store.putb("whatsnew_2", true);
+            store.puts("miruPending", "yang baru");
+            store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
+            showPopup(MiruCue.of(MiruCue.L("AQXO sekarang versi 2.0! Ketuk aku, kuceritakan yang baru.", "senang")));
+            return true;
+        }
+        store.putb("whatsnew_2", true);
         store.putb(key, true);
         store.puts("miruPending", "tur");
         store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));

@@ -149,6 +149,41 @@ final class Bot {
             "Ganti foto profil dan latar layar pengguna lewat tombol Foto dan Latar di sana."};
 
 
+
+    private String rekap() {
+        List<GameInfo> gs = host.games();
+        if (gs == null || gs.isEmpty()) return "Rak masih kosong, jadi belum ada yang direkap. Tambahkan game dulu ya.";
+        long total = 0; int tried = 0;
+        GameInfo[] top = new GameInfo[3];
+        for (GameInfo g : gs) {
+            long n = store.launchCount(g.pkg);
+            total += n;
+            if (n > 0) tried++;
+            for (int i = 0; i < 3; i++) {
+                if (top[i] == null || n > store.launchCount(top[i].pkg)) {
+                    for (int j = 2; j > i; j--) top[j] = top[j - 1];
+                    top[i] = g;
+                    break;
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder("REKAP MAINMU\n\n");
+        sb.append("\u2022 Game di rak: ").append(gs.size()).append("\n");
+        sb.append("\u2022 Pernah dimainkan: ").append(tried).append("\n");
+        sb.append("\u2022 Total dibuka: ").append(total).append(" kali\n");
+        if (top[0] != null && store.launchCount(top[0].pkg) > 0) {
+            sb.append("\nPALING SERING:\n");
+            for (int i = 0; i < 3; i++) if (top[i] != null && store.launchCount(top[i].pkg) > 0)
+                sb.append(i + 1).append(". ").append(top[i].label).append(" (").append(store.launchCount(top[i].pkg)).append("x)\n");
+        }
+        if (store.geti("startMode", 0) == 1) {
+            sb.append("\nPencapaian terbuka: ").append(Achievements.unlockedCount(store)).append(" dari ").append(Achievements.ALL.length);
+        }
+        return sb.toString().trim();
+    }
+
+    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser hanya Google";
+
     // ===== tur panduan untuk pengguna baru =====
     private static final String[] TOUR_CON = {
             "Selamat datang di mode Konsol! \uD83C\uDFAE\n\nTur ini ${n} langkah singkat. Ketuk Lanjut kapan saja.\n\nPertama, RAK GAME di tengah:\n\u2022 Geser untuk memilih game\n\u2022 Ketuk dua kali atau tekan Main untuk membuka",
@@ -328,6 +363,8 @@ final class Bot {
         String nm = store.gets("charName", "Miru");
 
         Achievements.chat(store);
+        if (has(q, "rekap", "statistik saya", "ringkasan main")) return rekap();
+        if (has(q, "yang baru", "versi 2", "changelog", "fitur baru")) return NEWS;
         String tr = tourReply(q);
         if (tr != null) return tr;
         if (store.geti("startMode", 0) == 1) {

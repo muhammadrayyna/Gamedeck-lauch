@@ -9,6 +9,14 @@ import android.widget.TextView;
 final class Manual {
     private Manual() { }
 
+    static final String[][] NEW = {
+            {"Mode Konsol dan Desktop", "\u2022 Pilih mode saat pertama membuka AQXO.\n\u2022 Konsol: rak layar penuh, banner video, 30 warna tema, kategori, dan favorit.\n\u2022 Desktop: lima gaya (Windows, Mac, Ubuntu, Chromebook, Klasik)."},
+            {"95 pencapaian", "\u2022 Dari yang mudah sampai yang butuh berbulan-bulan.\n\u2022 Buka lewat \u2605 di Konsol."},
+            {"Miru memandu", "\u2022 Ketik tur untuk panduan tiap mode.\n\u2022 Ketik jelaskan <topik> untuk arti sebuah setelan.\n\u2022 Ketik rekap untuk ringkasan mainmu."},
+            {"Panduan manual", "\u2022 Ada di Pengaturan, lengkap bab demi bab."},
+            {"Hemat baterai", "\u2022 Satu tombol di Pengaturan Konsol mematikan animasi, video banner, dan partikel."},
+            {"Browser hanya Google", "\u2022 Beranda Browser disederhanakan; semua pencarian lewat Google."}};
+
     static final String[][] CON = {
             {"Memulai", "\u2022 Pilih pengguna di layar awal, lalu rak game muncul.\n\u2022 Geser kartu untuk memilih game, ketuk dua kali atau tekan Main untuk membuka.\n\u2022 Tambah game lewat Pustaka atau menu pintasan di Desktop."},
             {"Rak dan tab", "\u2022 Tab: Semua, Favorit, Terakhir, dan kategori buatanmu.\n\u2022 Ukuran kartu dan urutan diatur di Pengaturan > Rak game.\n\u2022 Gamepad: L1 dan R1 pindah tab."},

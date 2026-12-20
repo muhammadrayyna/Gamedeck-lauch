@@ -210,7 +210,7 @@ final class SettingsPanel extends FrameLayout {
 
     // ---------------------------------------------------------------- Tentang
     private void about() {
-        String ver = "1.0";
+        String ver = "2.0";
         long code = 0;
         try {
             android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
@@ -219,6 +219,8 @@ final class SettingsPanel extends FrameLayout {
         } catch (Exception ignored) { }
         add(u.tv("AQXO Launcher", 18, u.text, true));
         pane.addView(u.tv("Versi " + ver + "  \u00B7  build " + code, 12, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 10));
+        sect("Yang baru di 2.0");
+        pane.addView(Manual.accordion(getContext(), u, Manual.NEW), u.lpm(-1, -2, 0, 0, 0, 10));
         sect("Fitur");
         hint("\u2022 Rak game dan beranda berkartu, dengan mode Jelajah, Handheld, Gamepad\n"
                 + "\u2022 Desktop PC: Windows, Mac, Ubuntu, Chromebook, dan klasik (tanpa logo aslinya)\n"

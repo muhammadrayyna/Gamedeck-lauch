@@ -1719,6 +1719,14 @@ final class ConsoleMode extends FrameLayout {
                 b -> { store.putb("con_vidsound", b); if (b) { Achievements.flag(store, "vidsnd"); checkAch(); } applyVidVolume(); }), u.lpm(-1, -2, 0, 8, 0, 0));
         col.addView(sSlider("Volume banner video", 0, 100, store.geti("con_vidvol", 60), "%", v -> { store.puti("con_vidvol", v); applyVidVolume(); }),
                 u.lpm(-1, -2, 0, 8, 0, 0));
+        col.addView(sToggle("Mode hemat baterai", "Mematikan animasi geser, video banner, dan partikel sekaligus. Matikan lagi untuk mengaktifkan animasi dan video.", !store.getb("con_anim", true) && !store.getb("con_video", true) && !store.getb("con_bokeh", false), b -> {
+            store.putb("con_anim", !b);
+            store.putb("con_video", !b);
+            store.putb("con_bokeh", false);
+            bokeh.setVisibility(GONE);
+            refresh();
+            reopenSettings();
+        }), u.lpm(-1, -2, 0, 8, 0, 0));
         col.addView(sToggle("Putar video banner", "Video hanya diputar bila game punya banner video. Menambah pemakaian baterai.", store.getb("con_video", true),
                 b -> { store.putb("con_video", b); refresh(); }), u.lpm(-1, -2, 0, 8, 0, 0));
         col.addView(u.tv("Warna latar polos dan suasana", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 8, 0, 2));
