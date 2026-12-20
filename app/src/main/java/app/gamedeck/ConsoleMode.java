@@ -1216,7 +1216,10 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void buildHome() {
-        v3On = store.geti("con_layout", 0) == 2;
+        int lay = store.geti("con_layout", 0);
+        sideOn = lay == 2;
+        v3On = lay == 3;
+        if (sideOn) { v2On = false; buildHomeSide(); return; }
         if (v3On) { buildHomeV3(); return; }
         tabViews.clear();
         cards.clear();
@@ -1654,6 +1657,187 @@ final class ConsoleMode extends FrameLayout {
         dock.animate().translationY(0).setDuration(480).setStartDelay(200).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
     }
 
+    // ------------------------------------------------------------ tata letak V3: rel ikon kiri, hero, daftar game di kanan
+    private boolean sideOn;
+    private int sideCs, sidePw;
+
+    private void buildHomeSide() {
+        tabViews.clear();
+        cards.clear();
+        cur = listFor(tab);
+        if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
+        v3On = false;
+        bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
+        FrameLayout f = new FrameLayout(getContext());
+        int railW = Math.round(sw() * 0.065f);
+        sidePw = Math.round(sw() * 0.19f);
+        sideCs = Math.round(sidePw * 0.72f * cardMul());
+
+        // lapisan gelap agar teks terbaca
+        View sc1 = new View(getContext());
+        sc1.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xAA000000, 0x00000000}));
+        f.addView(sc1, new LayoutParams(Math.round(sw() * 0.75f), -1, Gravity.START));
+        View sc2 = new View(getContext());
+        sc2.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xD0000000}));
+        f.addView(sc2, new LayoutParams(-1, Math.round(sh() * 0.6f), Gravity.BOTTOM));
+
+        // rel ikon di kiri
+        LinearLayout rail = u.vbox();
+        rail.setBackgroundColor(0xB30B0D12);
+        rail.setGravity(Gravity.CENTER_HORIZONTAL);
+        rail.setPadding(0, dp(10), 0, dp(10));
+        int bs = Math.min(dp(36), (sh() - dp(30)) / 8);
+        FrameLayout avw = new FrameLayout(getContext());
+        File ph = logoFile(getContext(), "__user__");
+        android.graphics.Bitmap pb = ph.exists() ? decode(ph, 120) : null;
+        ImageView aiv = new ImageView(getContext());
+        aiv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (pb != null) aiv.setImageBitmap(pb); else aiv.setBackground(u.rr(u.accent, 40));
+        aiv.setClipToOutline(true);
+        aiv.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
+        avw.addView(aiv, new LayoutParams(bs - dp(8), bs - dp(8), Gravity.CENTER));
+        View dot = new View(getContext());
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(0xFF3DDC84);
+        dg.setStroke(dp(1), 0xFF0B0D12);
+        dot.setBackground(dg);
+        avw.addView(dot, new LayoutParams(dp(8), dp(8), Gravity.BOTTOM | Gravity.END));
+        avw.setOnClickListener(v -> { host.tick(); Achievements.flag(store, "userscr"); showUser(); checkAch(); });
+        rail.addView(avw, new LinearLayout.LayoutParams(bs, bs));
+        rail.addView(new View(getContext()), new LinearLayout.LayoutParams(1, dp(8)));
+        String[] tk = {"", "", ""};
+        for (int i = 0; i < 3; i++) {
+            final int ti = i;
+            rail.addView(dockIcon(i, i == tab ? u.accent : 0xFFFFFFFF, false, i == tab, () -> setTab(ti)), new LinearLayout.LayoutParams(bs, bs));
+        }
+        rail.addView(dockIcon(3, 0xFFFFFFFF, false, false, this::openLib), new LinearLayout.LayoutParams(bs, bs));
+        rail.addView(dockIcon(4, 0xFFFFD76A, true, false, this::openAch), new LinearLayout.LayoutParams(bs, bs));
+        rail.addView(dockIcon(5, 0xFFFFFFFF, false, false, () -> host.miru()), new LinearLayout.LayoutParams(bs, bs));
+        rail.addView(new View(getContext()), new LinearLayout.LayoutParams(1, 0, 1f));
+        rail.addView(dockIcon(8, 0xFFFFFFFF, false, false, this::powerMenu), new LinearLayout.LayoutParams(bs, bs));
+        f.addView(rail, new LayoutParams(railW, -1, Gravity.START));
+
+        // kolom cari
+        LinearLayout sp = u.hbox();
+        sp.setGravity(Gravity.CENTER_VERTICAL);
+        sp.setBackground(u.rr(0x55FFFFFF, 20));
+        sp.setPadding(dp(12), dp(6), dp(18), dp(6));
+        IconView si = new IconView(getContext(), 4);
+        sp.addView(si, u.lpm(dp(14), dp(14), 0, 0, 8, 0));
+        sp.addView(u.tv("Cari game\u2026", 11, 0xCCFFFFFF, false));
+        sp.setOnClickListener(v -> { host.tick(); openLib(); });
+        f.addView(sp, fp(-2, -2, Gravity.TOP | Gravity.START, 0.065f + 0.025f, 0.05f, 0, 0));
+
+        // jam di sebelah panel kanan
+        TextView ck = clockView(14);
+        LayoutParams ckp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        ckp.rightMargin = sidePw + dp(16);
+        ckp.topMargin = Math.round(sh() * 0.05f);
+        f.addView(ck, ckp);
+
+        // hero: judul, keterangan, tombol
+        LinearLayout hero = u.vbox();
+        heroLogo = new ImageView(getContext());
+        heroLogo.setAdjustViewBounds(true);
+        heroLogo.setScaleType(ImageView.ScaleType.FIT_START);
+        heroLogo.setMaxHeight(Math.round(sh() * 0.18f));
+        heroLogo.setMaxWidth(Math.round(sw() * 0.35f));
+        heroLogo.setVisibility(GONE);
+        hero.addView(heroLogo, new LinearLayout.LayoutParams(-2, -2));
+        heroTitle = u.tv("", 26, 0xFFFFFFFF, true);
+        heroTitle.setMaxLines(1);
+        heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heroSub = u.tv("", 11, 0xDDFFFFFF, false);
+        heroSub.setMaxLines(3);
+        heroSub.setVisibility(store.getb("con_showdesc", true) ? VISIBLE : GONE);
+        heroTag = null;
+        hero.addView(heroTitle);
+        hero.addView(heroSub, u.lpm(-2, -2, 0, 6, 0, 0));
+        LinearLayout acts = u.hbox();
+        acts.setGravity(Gravity.CENTER_VERTICAL);
+        TextView play = u.tv("\u25B6  " + I18n.t("Main"), 13, 0xFFFFFFFF, true);
+        play.setGravity(Gravity.CENTER);
+        play.setBackground(u.rr(0xA0707680, 8));
+        play.setOnClickListener(v -> { host.tick(); launchSel(); });
+        acts.addView(play, new LinearLayout.LayoutParams(Math.round(sw() * 0.12f), Math.round(sh() * 0.075f)));
+        TextView more = u.tv("\u22EF", 16, 0xFFFFFFFF, true);
+        more.setGravity(Gravity.CENTER);
+        more.setBackground(u.rr(0x66707680, 8));
+        more.setOnClickListener(v -> { host.tick(); gameSheet(); });
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Math.round(sh() * 0.075f), Math.round(sh() * 0.075f));
+        mp.leftMargin = dp(8);
+        acts.addView(more, mp);
+        acts.setVisibility(store.getb("con_showbtns", true) ? VISIBLE : GONE);
+        hero.addView(acts, u.lpm(-2, -2, 0, 12, 0, 0));
+        LayoutParams hl = new LayoutParams(Math.round(sw() * 0.46f), -2, Gravity.BOTTOM | Gravity.START);
+        hl.leftMargin = railW + Math.round(sw() * 0.035f);
+        hl.bottomMargin = Math.round(sh() * 0.1f);
+        f.addView(hero, hl);
+
+        // panel daftar game di kanan (vertikal)
+        shelf = new Shelf(getContext(), Math.round(sideCs * 0.8f), d -> {
+            int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
+            if (ns != sel) { sel = ns; focusSel(true); }
+        });
+        shelf.vertical = true;
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(0xEB0E1014);
+        float pr = dp(20);
+        pbg.setCornerRadii(new float[]{pr, pr, 0, 0, 0, 0, pr, pr});
+        shelf.setBackground(pbg);
+        shelfCs = sideCs;
+        for (int i = 0; i < cur.size(); i++) {
+            View c = card(cur.get(i), i, sideCs);
+            cards.add(c);
+            shelf.addView(c, new LayoutParams(sideCs, sideCs, Gravity.TOP | Gravity.START));
+        }
+        if (cur.isEmpty()) {
+            TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 11, 0xAAFFFFFF, false);
+            em.setPadding(dp(14), 0, dp(14), 0);
+            LayoutParams el = new LayoutParams(-2, -2, Gravity.CENTER_VERTICAL | Gravity.START);
+            shelf.addView(em, el);
+        }
+        f.addView(shelf, new LayoutParams(sidePw, -1, Gravity.END));
+        TextView chev = u.tv("\u2039", 16, 0xFFFFFFFF, true);
+        chev.setGravity(Gravity.CENTER);
+        chev.setBackground(u.rr(0xFF14161B, 8));
+        LayoutParams cvp = new LayoutParams(dp(18), dp(38), Gravity.END | Gravity.CENTER_VERTICAL);
+        cvp.rightMargin = sidePw - dp(9);
+        f.addView(chev, cvp);
+
+        swap(f);
+        focusSel(false);
+        shelf.setTranslationX(sidePw);
+        shelf.animate().translationX(0).setDuration(420).setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
+    }
+
+    private void placeSide(View c, int i, boolean on, boolean animate) {
+        int d = i - sel, ad = Math.abs(d);
+        float step = sideCs * 1.06f;
+        float cy = sh() / 2f;
+        float ty = cy - sideCs / 2f + d * step + Math.signum(d) * sideCs * 0.1f;
+        float sc = d == 0 ? 1.12f : 0.9f;
+        float al = ad <= 2 ? (d == 0 ? 1f : 0.85f) : 0f;
+        float tx = (sidePw - sideCs) / 2f;
+        c.setPivotX(sideCs / 2f);
+        c.setPivotY(sideCs / 2f);
+        c.setTranslationZ(on ? dp(8) : 0);
+        if (animate) c.animate().translationX(tx).translationY(ty).scaleX(sc).scaleY(sc).alpha(al).setDuration(300).setInterpolator(new android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f)).start();
+        else { c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setAlpha(al); }
+    }
+
+    private void updateSide(GameInfo g) {
+        if (g == null || heroSub == null) return;
+        long tot = 0;
+        for (GameInfo x : listFor(0)) tot += store.launchCount(x.pkg);
+        long mine = store.launchCount(g.pkg);
+        int pc = tot > 0 ? Math.round(100f * mine / tot) : 0;
+        heroSub.setText(heroSub.getText() + "\n" + I18n.t("Dibuka") + " " + mine + "x  \u00B7  " + I18n.t("Porsi main") + " " + pc + "%");
+    }
+
     private static final class V3Card {
         FrameLayout root, slot;
         ImageView art;
@@ -2077,7 +2261,9 @@ final class ConsoleMode extends FrameLayout {
             float sc = on ? (stage == ST_LIB || v2On ? (v3On && stage == ST_HOME ? 1.22f : 1.0f) : homeScale()) : 1f;
             int dur = store.getb("con_anim", true) ? 170 : 0;
             int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
-            if (stage == ST_HOME && v3On) {
+            if (stage == ST_HOME && sideOn) {
+                placeSide(c, i, on, animate);
+            } else if (stage == ST_HOME && v3On) {
                 placeV3(c, i, on, animate, dur);
             } else if (stage == ST_HOME && v2On) {
                 c.setPivotX(0f);
@@ -2139,6 +2325,7 @@ final class ConsoleMode extends FrameLayout {
         if (g != null && stage == ST_HOME) applyBackdrop(g);
         if (stage == ST_HOME && v2On && !v3On) updateV2(g);
         if (stage == ST_HOME && v3On) updateV3(g);
+        if (stage == ST_HOME && sideOn) updateSide(g);
         if (false) {
         } else if (stage == ST_LIB && libScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
@@ -2603,7 +2790,7 @@ final class ConsoleMode extends FrameLayout {
         col.addView(u.tv("Terpisah dari pengaturan Desktop. Saat Konsol aktif, Desktop dimatikan total.", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 6));
 
         col.addView(u.sec("Tata letak"));
-        col.addView(sChips(new String[]{"Klasik", "V2 (kartu lebar)", "V3 (simpel)"}, store.geti("con_layout", 0), i -> { store.puti("con_layout", i); rebuildStage(); }));
+        col.addView(sChips(new String[]{"Klasik", "V2 (kartu lebar)", "V3 (panel samping)", "V4 (karusel)"}, store.geti("con_layout", 0), i -> { store.puti("con_layout", i); rebuildStage(); }));
         col.addView(u.sec("Rak game"));
         col.addView(u.tv("Ukuran kartu", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
         col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_card", 1), i -> { store.puti("con_card", i); rebuildStage(); }));
@@ -3053,6 +3240,8 @@ final class ConsoleMode extends FrameLayout {
         else if (k == KeyEvent.KEYCODE_DPAD_RIGHT) step = 1;
         else if (stage == ST_LIB && k == KeyEvent.KEYCODE_DPAD_UP) step = -libCols;
         else if (stage == ST_LIB && k == KeyEvent.KEYCODE_DPAD_DOWN) step = libCols;
+        else if (stage == ST_HOME && sideOn && k == KeyEvent.KEYCODE_DPAD_UP) step = -1;
+        else if (stage == ST_HOME && sideOn && k == KeyEvent.KEYCODE_DPAD_DOWN) step = 1;
         else if (stage == ST_HOME && k == KeyEvent.KEYCODE_DPAD_DOWN) { openLib(); return true; }
         else return false;
         int ns = sel + step;
@@ -3069,7 +3258,8 @@ final class ConsoleMode extends FrameLayout {
         private final int slop;
         private float downX, anchor;
         private boolean drag;
-        boolean invert;
+        boolean invert, vertical;
+        private float pos(android.view.MotionEvent e) { return vertical ? e.getY() : e.getX(); }
 
         Shelf(Context c, int stepPx, java.util.function.IntConsumer cb) {
             super(c);
@@ -3080,9 +3270,9 @@ final class ConsoleMode extends FrameLayout {
 
         @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
             switch (e.getActionMasked()) {
-                case android.view.MotionEvent.ACTION_DOWN: downX = anchor = e.getX(); drag = false; break;
+                case android.view.MotionEvent.ACTION_DOWN: downX = anchor = pos(e); drag = false; break;
                 case android.view.MotionEvent.ACTION_MOVE:
-                    if (Math.abs(e.getX() - downX) > slop) { drag = true; anchor = e.getX(); return true; }
+                    if (Math.abs(pos(e) - downX) > slop) { drag = true; anchor = pos(e); return true; }
                     break;
                 default: break;
             }
@@ -3091,12 +3281,12 @@ final class ConsoleMode extends FrameLayout {
 
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && drag) {
-                float dx = anchor - e.getX();
+                float dx = anchor - pos(e);
                 while (Math.abs(dx) >= stepPx) {
                     int dir = dx > 0 ? 1 : -1;
                     cb.accept(invert ? -dir : dir);
                     anchor -= dir * stepPx;
-                    dx = anchor - e.getX();
+                    dx = anchor - pos(e);
                 }
             }
             return true;
