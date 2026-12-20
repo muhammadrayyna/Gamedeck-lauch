@@ -1712,9 +1712,9 @@ final class ConsoleMode extends FrameLayout {
             int gotN = Achievements.unlockedCount(store), totN = Achievements.ALL.length;
             LinearLayout trk = u.hbox();
             trk.setBackground(u.rr(0x22FFFFFF, 3));
-            View pb = new View(getContext());
-            pb.setBackground(u.rr(0xFFFFD76A, 3));
-            trk.addView(pb, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, gotN)));
+            View pbar = new View(getContext());
+            pbar.setBackground(u.rr(0xFFFFD76A, 3));
+            trk.addView(pbar, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, gotN)));
             trk.addView(new View(getContext()), new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, totN - gotN)));
             r.addView(trk, u.lpm(-1, -2, 0, 6, 0, 0));
             r.addView(u.tv(gotN + "/" + totN, 10, 0x88FFFFFF, false), u.lpm(-2, -2, 0, 3, 0, 0));
