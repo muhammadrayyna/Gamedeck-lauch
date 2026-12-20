@@ -1543,7 +1543,7 @@ final class ConsoleMode extends FrameLayout {
         f.addView(ck, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.05f, 0));
 
         // karusel kartu potret di tengah layar
-        v3Cs = Math.round(sh() * 0.5f * cardMul());
+        v3Cs = Math.round(sh() * 0.6f * cardMul());
         v3Cw = Math.round(v3Cs * 0.74f);
         v3Gap = Math.round(v3Cs * 0.1f);
         v3X0 = (sw() - v3Cw) / 2;
@@ -1574,7 +1574,7 @@ final class ConsoleMode extends FrameLayout {
             shelf.addView(em, el);
         }
         LayoutParams sl = new LayoutParams(-1, Math.round(v3Cs * 1.2f), Gravity.TOP);
-        sl.topMargin = Math.round(sh() * 0.11f);
+        sl.topMargin = Math.round(sh() * 0.41f - v3Cs * 0.6f);
         f.addView(shelf, sl);
 
         // judul disimpan di kartu; objek ini hanya agar logika umum tetap jalan
@@ -1728,8 +1728,6 @@ final class ConsoleMode extends FrameLayout {
             if (bar != null) bar.setVisibility(i == sel ? VISIBLE : GONE);
             if (i == sel) vc.pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "% " + I18n.t("Porsi main"));
         }
-        removeCallbacks(v3Rest);
-        postDelayed(v3Rest, 700);
     }
 
     /** posisi satu kartu pada karusel: kartu terpilih di tengah, tetangga miring menghadap tengah */
@@ -1737,16 +1735,16 @@ final class ConsoleMode extends FrameLayout {
         int d = i - sel, ad = Math.abs(d);
         float center = sw() / 2f - v3Cw / 2f;
         float sg = Math.signum(d);
-        float tx = d == 0 ? center : center + sg * (v3Cw * 0.84f + (ad - 1) * v3Cw * 0.46f);
+        float tx = d == 0 ? center : center + sg * (v3Cw * 0.98f + (ad - 1) * v3Cw * 0.62f);
         float al = ad == 0 ? 1f : ad == 1 ? 0.95f : ad == 2 ? 0.75f : ad == 3 ? 0.45f : 0f;
         float rot = d == 0 ? 0f : sg * 32f;
         float sc = d == 0 ? 1.08f : ad == 1 ? 0.9f : 0.82f;
         float ty = v3Cs * 0.1f;
         c.setPivotX(v3Cw / 2f);
         c.setPivotY(v3Cs / 2f);
-        c.setTranslationZ(dp(30) - ad * dp(6));
-        if (animate) c.animate().translationX(tx).translationY(ty).scaleX(sc).scaleY(sc).rotationY(rot).alpha(al).setDuration(dur).start();
-        else { c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setRotationY(rot); c.setAlpha(al); }
+        float tz = dp(30) - ad * dp(6);
+        if (animate) c.animate().translationX(tx).translationY(ty).translationZ(tz).scaleX(sc).scaleY(sc).rotationY(rot).alpha(al).setDuration(400).setInterpolator(new android.view.animation.PathInterpolator(0.22f, 0.9f, 0.25f, 1f)).start();
+        else { c.setTranslationZ(tz); c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setRotationY(rot); c.setAlpha(al); }
     }
 
     /** pilihan berubah: tutup banner di kartu sebelumnya */
