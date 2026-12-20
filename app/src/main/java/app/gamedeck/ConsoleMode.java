@@ -1423,11 +1423,11 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void buildShelfV2(FrameLayout f) {
-        v2Cs = Math.round(sw() * 0.07f * cardMul());
+        v2Cs = Math.round(sw() * 0.085f * cardMul());
         v2Gap = Math.max(dp(4), Math.round(sw() * 0.008f));
         v2WH = Math.round(v2Cs * 1.55f);
-        v2WW = Math.round(sw() * 0.36f);
-        v2X0 = Math.round(sw() * 0.135f);
+        v2WW = Math.round(sw() * 0.42f);
+        v2X0 = Math.round(sw() * 0.054f);
         shelfCs = v2Cs;
         shelfGap = v2Gap;
         shelf = new Shelf(getContext(), v2Cs + v2Gap, d -> {
@@ -1467,17 +1467,17 @@ final class ConsoleMode extends FrameLayout {
         v2Wide.addView(v2Cover, cl);
         LinearLayout info = u.vbox();
         info.setGravity(Gravity.CENTER_VERTICAL);
-        v2Title = u.tv("", 15, 0xFFFFFFFF, true);
+        v2Title = u.tv("", 17, 0xFFFFFFFF, true);
         v2Title.setMaxLines(2);
         v2Title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info.addView(v2Title);
         LinearLayout st = u.hbox();
         st.setGravity(Gravity.CENTER_VERTICAL);
         v2Ring = new RingView(getContext(), 0f, u.accent);
-        st.addView(v2Ring, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        st.addView(v2Ring, new LinearLayout.LayoutParams(dp(40), dp(40)));
         LinearLayout pc = u.vbox();
         pc.setPadding(dp(6), 0, dp(16), 0);
-        v2Pct = u.tv("0%", 12, 0xFFFFFFFF, true);
+        v2Pct = u.tv("0%", 14, 0xFFFFFFFF, true);
         pc.addView(v2Pct);
         pc.addView(v2Lbl(I18n.t("Porsi main")));
         st.addView(pc);
@@ -1487,7 +1487,7 @@ final class ConsoleMode extends FrameLayout {
         st.addView(ic, new LinearLayout.LayoutParams(dp(30), dp(30)));
         LinearLayout cc = u.vbox();
         cc.setPadding(dp(6), 0, 0, 0);
-        v2Cnt = u.tv("0", 12, 0xFFFFFFFF, true);
+        v2Cnt = u.tv("0", 14, 0xFFFFFFFF, true);
         cc.addView(v2Cnt);
         cc.addView(v2Lbl(I18n.t("Dibuka")));
         st.addView(cc);
@@ -1509,14 +1509,14 @@ final class ConsoleMode extends FrameLayout {
             shelf.addView(em, el);
         }
         LayoutParams sl = new LayoutParams(-1, v2WH, Gravity.TOP);
-        sl.topMargin = Math.round(sh() * 0.15f);
+        sl.topMargin = Math.round(sh() * 0.14f);
         f.addView(shelf, sl);
     }
 
     private LinearLayout v2Row(View thumb, String title, TextView sub) {
         LinearLayout r = u.hbox();
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(thumb, u.lpm(dp(34), dp(34), 0, 0, 10, 0));
+        r.addView(thumb, u.lpm(dp(28), dp(28), 0, 0, 10, 0));
         LinearLayout t = u.vbox();
         TextView a = u.tv(title, 11, 0xFFFFFFFF, true);
         a.setMaxLines(1);
@@ -1542,24 +1542,26 @@ final class ConsoleMode extends FrameLayout {
 
     private void buildPanelsV2(FrameLayout f) {
         int pw = Math.round(sw() * 0.27f);
+        LinearLayout colp = u.vbox();
         LinearLayout p1 = u.vbox();
-        p1.setPadding(dp(14), dp(12), dp(14), dp(12));
+        p1.setPadding(dp(12), dp(9), dp(12), dp(9));
         p1.setBackground(u.rr(tintA(0x66, 0x55222630), 14));
-        p1.addView(u.tv("Aktivitas game", 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 8));
+        p1.addView(u.tv("Aktivitas game", 11, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 5));
         v2T1 = v2Thumb();
         v2T2 = v2Thumb();
         v2Act1 = u.tv("", 10, 0xAAFFFFFF, false);
         v2Act2 = u.tv("", 10, 0xAAFFFFFF, false);
-        p1.addView(v2Row(v2T1, I18n.t("Terakhir dimainkan"), v2Act1), u.lpm(-1, -2, 0, 0, 0, 8));
+        p1.addView(v2Row(v2T1, I18n.t("Terakhir dimainkan"), v2Act1), u.lpm(-1, -2, 0, 0, 0, 5));
         p1.addView(v2Row(v2T2, I18n.t("Total dibuka"), v2Act2));
-        f.addView(p1, fp(pw, -2, Gravity.TOP | Gravity.END, 0, 0.5f, 0.035f, 0));
+        colp.addView(p1, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout p2 = u.vbox();
-        p2.setPadding(dp(14), dp(12), dp(14), dp(12));
+        p2.setPadding(dp(12), dp(9), dp(12), dp(9));
         p2.setBackground(u.rr(tintA(0x66, 0x55222630), 14));
-        p2.addView(u.tv("Baru dimainkan", 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 8));
+        p2.addView(u.tv("Baru dimainkan", 11, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 5));
         v2Recent = u.hbox();
         p2.addView(v2Recent);
-        f.addView(p2, fp(pw, -2, Gravity.TOP | Gravity.END, 0, 0.74f, 0.035f, 0));
+        colp.addView(p2, u.lpm(-1, -2, 0, 8, 0, 0));
+        f.addView(colp, fp(pw, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.035f, 0.13f));
     }
 
     private void updateV2(GameInfo g) {
@@ -1601,7 +1603,7 @@ final class ConsoleMode extends FrameLayout {
                     host.tick();
                     for (int i = 0; i < cur.size(); i++) if (cur.get(i).pkg.equals(x.pkg)) { sel = i; focusSel(true); break; }
                 });
-                v2Recent.addView(iv, u.lpm(dp(30), dp(30), 0, 0, 6, 0));
+                v2Recent.addView(iv, u.lpm(dp(26), dp(26), 0, 0, 6, 0));
                 n++;
             }
             if (n == 0) v2Recent.addView(u.tv("Belum ada riwayat main.", 10, 0x88FFFFFF, false));
@@ -1663,7 +1665,7 @@ final class ConsoleMode extends FrameLayout {
                 c.setPivotY(0f);
                 int dd = i - sel;
                 float tx2 = dd == 0 ? v2X0 : dd > 0 ? v2X0 + v2WW + v2Gap + (dd - 1) * (v2Cs + v2Gap) : v2X0 - v2Cs - v2Gap;
-                float al2 = dd == 0 ? 0f : dd == -1 ? 0.55f : dd < -1 ? 0f : 1f;
+                float al2 = dd == 0 ? 0f : dd < 0 ? 0f : 1f;
                 float ty2 = (v2WH - v2Cs) / 2f;
                 if (animate) c.animate().translationX(tx2).translationY(ty2).alpha(al2).setDuration(dur).start();
                 else { c.setTranslationX(tx2); c.setTranslationY(ty2); c.setAlpha(al2); }
