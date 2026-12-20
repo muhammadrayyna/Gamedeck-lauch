@@ -1579,15 +1579,47 @@ final class ConsoleMode extends FrameLayout {
         side.setPadding(0, dp(14), 0, dp(12));
         LinearLayout head = u.hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(14), 0, dp(10), dp(12));
+        head.setPadding(dp(14), 0, dp(10), dp(14));
         String un = userName();
-        TextView av = u.tv(un.substring(0, 1).toUpperCase(Locale.ROOT), 15, 0xFFFFFFFF, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 40));
-        head.addView(av, u.lpm(dp(34), dp(34), 0, 0, 10, 0));
-        TextView nm = u.tv(un, 13, 0xFFFFFFFF, true);
+        FrameLayout avw = new FrameLayout(getContext());
+        GradientDrawable ring = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFFFFFF, u.accent, 0xFFFFD76A});
+        ring.setShape(GradientDrawable.OVAL);
+        avw.setBackground(ring);
+        avw.setPadding(dp(2), dp(2), dp(2), dp(2));
+        File ph = logoFile(getContext(), USER_KEY);
+        android.graphics.Bitmap pb = ph.exists() ? decode(ph, 200) : null;
+        if (pb != null) {
+            ImageView piv = new ImageView(getContext());
+            piv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            piv.setImageBitmap(pb);
+            piv.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View v, Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+            });
+            piv.setClipToOutline(true);
+            avw.addView(piv, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            GradientDrawable inner = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A2D3A, 0xFF11131B});
+            inner.setShape(GradientDrawable.OVAL);
+            TextView av = u.tv(un.substring(0, 1).toUpperCase(Locale.getDefault()), 16, 0xFFFFFFFF, true);
+            av.setGravity(Gravity.CENTER);
+            av.setBackground(inner);
+            avw.addView(av, new FrameLayout.LayoutParams(-1, -1));
+        }
+        View dot = new View(getContext());
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(0xFF3DDC84);
+        dg.setStroke(dp(2), 0xFF0D0F14);
+        dot.setBackground(dg);
+        avw.addView(dot, new FrameLayout.LayoutParams(dp(12), dp(12), Gravity.BOTTOM | Gravity.END));
+        avw.setOnClickListener(v -> { host.tick(); photoMenu(); });
+        head.addView(avw, u.lpm(dp(46), dp(46), 0, 0, 10, 0));
+        LinearLayout hn = u.vbox();
+        TextView nm = u.tv(un, 14, 0xFFFFFFFF, true);
         nm.setMaxLines(1);
-        head.addView(nm);
+        hn.addView(nm);
+        hn.addView(u.tv("Online", 11, 0xFF3DDC84, false));
+        head.addView(hn);
         side.addView(head);
 
         ScrollView navSv = new ScrollView(getContext());
@@ -1601,7 +1633,7 @@ final class ConsoleMode extends FrameLayout {
             View bar = new View(getContext());
             bar.setBackgroundColor(on ? u.accent : 0);
             r.addView(bar, new LinearLayout.LayoutParams(dp(3), dp(22)));
-            TextView t = u.tv(tabName(i, true), 13, on ? 0xFFFFFFFF : 0xAAFFFFFF, on);
+            TextView t = u.tv((i == 0 ? "\u25A6  " : i == 1 ? "\u2605  " : i == 2 ? "\u25F7  " : "\u25A4  ") + I18n.t(tabName(i, true)), 13, on ? 0xFFFFFFFF : 0xAAFFFFFF, on);
             t.setMaxLines(1);
             t.setPadding(dp(12), 0, 0, 0);
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1609,7 +1641,7 @@ final class ConsoleMode extends FrameLayout {
             cn.setPadding(0, 0, dp(12), 0);
             r.addView(cn);
             r.setPadding(0, dp(9), 0, dp(9));
-            r.setBackgroundColor(on ? 0x14FFFFFF : 0);
+            r.setBackground(on ? u.rr(tintA(0x30, 0x1AFFFFFF), 8) : null);
             r.setOnClickListener(v -> { host.tick(); setTab(ti); });
             navRows.add(r);
             nav.addView(r);
@@ -1619,13 +1651,14 @@ final class ConsoleMode extends FrameLayout {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(1));
         sp.setMargins(dp(14), dp(8), dp(14), dp(8));
         nav.addView(sep, sp);
+        nav.setPadding(dp(8), 0, dp(8), 0);
         String[][] extra = {{"Pencapaian", Achievements.unlockedCount(store) + "/" + Achievements.ALL.length}, {"Pengaturan", ""}};
         for (int i = 0; i < extra.length; i++) {
             final int ei = i;
             LinearLayout r = u.hbox();
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(dp(15), dp(9), 0, dp(9));
-            TextView t = u.tv(extra[i][0], 13, 0xAAFFFFFF, false);
+            TextView t = u.tv((i == 0 ? "\u2605  " : "\u2699  ") + I18n.t(extra[i][0]), 13, 0xAAFFFFFF, false);
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
             if (!extra[i][1].isEmpty()) {
                 TextView cn = u.tv(extra[i][1], 12, 0x88FFFFFF, false);
@@ -1662,12 +1695,14 @@ final class ConsoleMode extends FrameLayout {
         // ---- kanan: judul + toolbar
         float lx = 0.2f + 0.025f;
         TextView title = u.tv(tabName(tab, true), 22, 0xFFFFFFFF, true);
-        f.addView(title, fp(-2, -2, Gravity.TOP | Gravity.START, lx, 0.045f, 0, 0));
+        f.addView(title, fp(-2, -2, Gravity.TOP | Gravity.START, lx, 0.035f, 0, 0));
+        TextView subc = u.tv(cur.size() + " game", 12, 0x99FFFFFF, false);
+        f.addView(subc, fp(-2, -2, Gravity.TOP | Gravity.START, lx, 0.125f, 0, 0));
 
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
         int so = Math.max(0, Math.min(3, store.geti("con_sort", 0)));
-        TextView sort = libBtn(SORT_N[so] + " \u25BE", false);
+        TextView sort = libBtn(SORT_N[so] + " \u25BE", so != 0);
         sort.setOnClickListener(v -> { host.tick(); store.puti("con_sort", (store.geti("con_sort", 0) + 1) % 4); sel = 0; buildLib(); });
         bar.addView(sort, u.lpm(-2, -2, 0, 0, 8, 0));
         int fl = store.geti("con_libfilter", 0);
@@ -1706,7 +1741,7 @@ final class ConsoleMode extends FrameLayout {
         HorizontalScrollView barSv = new HorizontalScrollView(getContext());
         barSv.setHorizontalScrollBarEnabled(false);
         barSv.addView(bar);
-        f.addView(barSv, fp(Math.round(sw() * 0.76f), -2, Gravity.TOP | Gravity.START, lx, 0.16f, 0, 0));
+        f.addView(barSv, fp(Math.round(sw() * 0.76f), -2, Gravity.TOP | Gravity.START, lx, 0.185f, 0, 0));
 
         // ---- grid
         libCols = cardMul() < 0.9f ? 6 : cardMul() > 1.1f ? 4 : 5;
@@ -1718,7 +1753,7 @@ final class ConsoleMode extends FrameLayout {
         libGridCol = u.vbox();
         libGridCol.setPadding(4, 4, 4, sh());
         libScroll.addView(libGridCol);
-        f.addView(libScroll, fp(-1, -1, Gravity.TOP | Gravity.START, lx - 4f / sw(), 0.29f, 0, 0));
+        f.addView(libScroll, fp(-1, -1, Gravity.TOP | Gravity.START, lx - 4f / sw(), 0.32f, 0, 0));
 
         heroTitle = u.tv("", 13, 0xFFFFFFFF, true);
         heroTitle.setMaxLines(1);
