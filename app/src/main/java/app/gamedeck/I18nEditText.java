@@ -7,8 +7,4 @@ import android.widget.EditText;
 class I18nEditText extends EditText {
     I18nEditText(Context c) { super(c); }
 
-    @Override
-    public void setHint(CharSequence hint) {
-        super.setHint(I18n.tr(hint));
-    }
 }

@@ -31,7 +31,7 @@ final class NameGate extends FrameLayout {
         et.setTextSize(20);
         et.setTextColor(u.text);
         et.setHintTextColor(u.muted);
-        et.setHint("Nama panggilan");
+        et.setHint(I18n.t("Nama panggilan"));
         et.setText(init);
         et.setSelection(et.getText().length());
         et.setGravity(Gravity.CENTER);

@@ -1467,7 +1467,7 @@ public class MainActivity extends Activity {
         col.addView(head, lp(MP, WC));
 
         searchBox = new I18nEditText(this);
-        searchBox.setHint("Cari game");
+        searchBox.setHint(I18n.t("Cari game"));
         searchBox.setHintTextColor(muted);
         searchBox.setTextColor(text);
         searchBox.setTextSize(15);

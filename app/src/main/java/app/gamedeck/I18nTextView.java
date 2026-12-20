@@ -14,10 +14,6 @@ class I18nTextView extends TextView {
         super.setText(raw ? text : I18n.tr(text), type);
     }
 
-    @Override
-    public void setHint(CharSequence hint) {
-        super.setHint(I18n.tr(hint));
-    }
 
     /** tampilkan apa adanya, tanpa terjemahan */
     void setRaw(CharSequence text) {

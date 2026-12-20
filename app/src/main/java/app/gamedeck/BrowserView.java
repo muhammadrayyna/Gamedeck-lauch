@@ -44,7 +44,7 @@ final class BrowserView extends LinearLayout {
         url.setTextSize(12);
         url.setTextColor(u.text);
         url.setHintTextColor(u.muted);
-        url.setHint("Cari di Google atau ketik alamat");
+        url.setHint(I18n.t("Cari di Google atau ketik alamat"));
         url.setBackground(u.rr(0x22FFFFFF, 14));
         url.setPadding(u.dp(12), 0, u.dp(12), 0);
         url.setImeOptions(EditorInfo.IME_ACTION_GO);

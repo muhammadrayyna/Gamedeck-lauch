@@ -1430,7 +1430,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         box.setBackground(g);
         box.setElevation(u.dp(14));
         final EditText et = new I18nEditText(getContext());
-        et.setHint("⌕  Pencarian");
+        et.setHint(I18n.t("⌕  Pencarian"));
         et.setHintTextColor(u.muted);
         et.setTextColor(u.text);
         et.setTextSize(15);

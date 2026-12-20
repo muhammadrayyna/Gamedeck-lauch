@@ -89,7 +89,7 @@ final class MiruRoom extends FrameLayout {
         LinearLayout row = ui.hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
         input = new I18nEditText(c);
-        input.setHint("Ketik perintah…");
+        input.setHint(I18n.t("Ketik perintah…"));
         input.setHintTextColor(ui.muted);
         input.setTextColor(ui.text);
         input.setTextSize(13);
