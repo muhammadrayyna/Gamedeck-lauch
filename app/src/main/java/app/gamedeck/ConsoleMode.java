@@ -1538,6 +1538,11 @@ final class ConsoleMode extends FrameLayout {
         bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
         FrameLayout f = new FrameLayout(getContext());
 
+        // lapisan gelap tipis agar latar yang bergerak tidak mengganggu
+        View scrim = new View(getContext());
+        scrim.setBackgroundColor(0x66000000);
+        f.addView(scrim, new LayoutParams(-1, -1));
+
         // jam kecil di kanan atas
         TextView ck = clockView(15);
         f.addView(ck, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.05f, 0));
@@ -1555,14 +1560,14 @@ final class ConsoleMode extends FrameLayout {
         if (v3NeedCenter) { sel = cur.isEmpty() ? 0 : (cur.size() - 1) / 2; v3NeedCenter = false; }
         shelfCs = v3Cs;
         shelfGap = v3Gap;
-        shelf = new Shelf(getContext(), Math.round(v3Cw * 0.5f), d -> {
+        shelf = new Shelf(getContext(), Math.round(v3Cw * 0.85f), d -> {
             int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
             if (ns != sel) { sel = ns; focusSel(true); }
         });
         shelf.setClipChildren(false);
         for (int i = 0; i < cur.size(); i++) {
             V3Card vc = makeV3Card(cur.get(i), i);
-            vc.root.setCameraDistance(sw() * 2.4f);
+            vc.root.setCameraDistance(sw() * 4f);
             v3Cards.add(vc);
             cards.add(vc.root);
             shelf.addView(vc.root, new LayoutParams(v3Cw, v3Cs, Gravity.TOP | Gravity.START));
@@ -1640,10 +1645,10 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             int ad = Math.abs(i - sel);
-            c.setTranslationY(v3Cs * 0.1f + v3Cs * 0.9f);
+            c.setTranslationY(v3Cs * 0.1f + v3Cs * 0.45f);
             c.setAlpha(0f);
-            placeV3(c, i, i == sel, true, 520);
-            c.animate().setInterpolator(new android.view.animation.OvershootInterpolator(0.9f)).setDuration(560).setStartDelay(ad * 70L);
+            placeV3(c, i, i == sel, true, 420);
+            c.animate().setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).setDuration(420).setStartDelay(ad * 50L);
         }
         dock.setTranslationY(dp(90));
         dock.animate().translationY(0).setDuration(480).setStartDelay(200).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
@@ -1760,15 +1765,15 @@ final class ConsoleMode extends FrameLayout {
         int d = i - sel, ad = Math.abs(d);
         float center = sw() / 2f - v3Cw / 2f;
         float sg = Math.signum(d);
-        float tx = d == 0 ? center : center + sg * (v3Cw * 1.1f + (ad - 1) * v3Cw * 0.8f);
+        float tx = d == 0 ? center : center + sg * (v3Cw * 1.1f + (ad - 1) * v3Cw * 0.88f);
         float al = ad == 0 ? 1f : ad == 1 ? 0.95f : ad == 2 ? 0.7f : ad == 3 ? 0.4f : 0f;
-        float rot = d == 0 ? 0f : sg * (34f + (ad - 1) * 9f);
-        float sc = d == 0 ? 1.06f : ad == 1 ? 0.86f : ad == 2 ? 0.76f : 0.68f;
+        float rot = d == 0 ? 0f : sg * (20f + (ad - 1) * 6f);
+        float sc = d == 0 ? 1.05f : ad == 1 ? 0.9f : ad == 2 ? 0.82f : 0.75f;
         float ty = v3Cs * 0.1f;
         c.setPivotX(v3Cw / 2f);
         c.setPivotY(v3Cs / 2f);
         float tz = dp(40) - ad * dp(8);
-        if (animate) c.animate().translationX(tx).translationY(ty).translationZ(tz).scaleX(sc).scaleY(sc).rotationY(rot).alpha(al).setDuration(400).setInterpolator(new android.view.animation.PathInterpolator(0.22f, 0.9f, 0.25f, 1f)).start();
+        if (animate) c.animate().translationX(tx).translationY(ty).translationZ(tz).scaleX(sc).scaleY(sc).rotationY(rot).alpha(al).setDuration(320).setInterpolator(new android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f)).start();
         else { c.setTranslationZ(tz); c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setRotationY(rot); c.setAlpha(al); }
     }
 
