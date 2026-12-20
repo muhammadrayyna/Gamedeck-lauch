@@ -1411,9 +1411,32 @@ final class ConsoleMode extends FrameLayout {
 
     // ------------------------------------------------------------ tata letak V3 (simpel: deretan kartu + dok)
     private boolean v3On;
-    private int v3Cs, v3Gap, v3X0;
+    private int v3Cs, v3Cw, v3Gap, v3X0;
     private LinearLayout v3Info;
     private TextView v3Pct;
+
+    private final List<View> dockTabs = new ArrayList<>();
+
+    private View dockSep() {
+        View v = new View(getContext());
+        v.setBackgroundColor(0x33FFFFFF);
+        return v;
+    }
+
+    /** ikon daya buatan sendiri (lingkaran terbuka + garis) */
+    private static final class PowerIcon extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        PowerIcon(Context c) { super(c); }
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f, r = Math.min(w, h) * 0.24f;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(Math.max(2f, r * 0.2f));
+            p.setColor(0xFFFFFFFF);
+            cv.drawArc(new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), -60, 300, false, p);
+            cv.drawLine(cx, cy - r * 1.15f, cx, cy - r * 0.1f, p);
+        }
+    }
 
     private View dockBtn(String glyph, Runnable r) {
         TextView t = u.tv(glyph, 16, 0xFFFFFFFF, false);
@@ -1436,9 +1459,12 @@ final class ConsoleMode extends FrameLayout {
         f.addView(ck, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.05f, 0));
 
         // deretan kartu di bagian bawah
-        v3Cs = Math.round(sw() * 0.095f * cardMul());
+        v3Cs = Math.round(sw() * 0.066f * cardMul());
+        v3Cw = Math.round(v3Cs * 1.3f);
         v3Gap = Math.max(dp(6), Math.round(sw() * 0.012f));
-        v3X0 = Math.round(sw() * 0.1f);
+        int vis = Math.max(1, Math.min(cur.size(), 6));
+        int rowW = Math.round(v3Cw * 1.3f) + (vis - 1) * (v3Cw + v3Gap) + (vis > 1 ? v3Gap : 0);
+        v3X0 = Math.max(dp(8), (sw() - rowW) / 2);
         shelfCs = v3Cs;
         shelfGap = v3Gap;
         shelf = new Shelf(getContext(), v3Cs + v3Gap, d -> {
@@ -1449,10 +1475,10 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < cur.size(); i++) {
             View c = card(cur.get(i), i, v3Cs);
             cards.add(c);
-            shelf.addView(c, new LayoutParams(v3Cs, v3Cs, Gravity.TOP | Gravity.START));
+            shelf.addView(c, new LayoutParams(v3Cw, v3Cs, Gravity.TOP | Gravity.START));
         }
         // info di atas kartu terpilih: persentase dan tombol main
-        int iw = Math.round(v3Cs * 1.3f), ih = Math.round(v3Cs * 0.6f);
+        int iw = Math.round(v3Cw * 1.3f), ih = Math.round(v3Cs * 0.7f);
         v3Info = u.vbox();
         v3Info.setGravity(Gravity.BOTTOM);
         v3Info.setPadding(dp(8), dp(4), dp(8), dp(7));
@@ -1471,6 +1497,7 @@ final class ConsoleMode extends FrameLayout {
         shelf.addView(v3Info, new LayoutParams(iw, ih, Gravity.TOP | Gravity.START));
         v3Info.setTranslationX(v3X0);
         v3Info.setTranslationY(v3Cs * 1.4f - ih);
+        v3Info.setTranslationZ(dp(10));
         v3Info.setVisibility(cur.isEmpty() ? GONE : VISIBLE);
         if (cur.isEmpty()) {
             TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 12, 0xAAFFFFFF, false);
@@ -1500,23 +1527,37 @@ final class ConsoleMode extends FrameLayout {
         heroTag = null;
         LayoutParams hl = new LayoutParams(Math.round(sw() * 0.5f), -2, Gravity.TOP | Gravity.START);
         hl.leftMargin = v3X0;
-        hl.topMargin = Math.round(sh() * 0.36f);
+        hl.topMargin = Math.round(sh() * 0.3f);
         f.addView(hero, hl);
 
-        // dok tombol di tengah bawah
+        // dok tombol di tengah bawah, dibagi per kelompok
         LinearLayout dock = u.hbox();
         dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setBackground(u.rr(tintA(0x70, 0x66111319), 22));
-        dock.setPadding(dp(10), dp(4), dp(10), dp(4));
-        int bs = dp(36);
+        dock.setBackground(u.rr(tintA(0x70, 0x66111319), 24));
+        dock.setPadding(dp(12), dp(4), dp(12), dp(4));
+        int bs = dp(34);
+        dockTabs.clear();
+        String[] tg = {"\u2302", "\u2665", "\u25F7"};
+        for (int i = 0; i < 3; i++) {
+            final int ti = i;
+            TextView tb = (TextView) dockBtn(tg[i], () -> setTab(ti));
+            tb.setTextColor(i == tab ? u.accent : 0xAAFFFFFF);
+            if (i == tab) tb.setBackground(u.rr(0x22FFFFFF, 40));
+            dock.addView(tb, new LinearLayout.LayoutParams(bs, bs));
+        }
+        dock.addView(dockBtn("\u25A6", this::openLib), new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockSep(), u.lpm(dp(1), dp(20), 8, 0, 8, 0));
         View trophy = dockBtn("\u2605", this::openAch);
         ((TextView) trophy).setTextColor(0xFFFFD76A);
         dock.addView(trophy, new LinearLayout.LayoutParams(bs, bs));
-        dock.addView(dockBtn("\u25A6", this::openLib), new LinearLayout.LayoutParams(bs, bs));
         dock.addView(dockBtn("\u2709", () -> host.miru()), new LinearLayout.LayoutParams(bs, bs));
-        View home = dockBtn("\u2302", () -> { sel = 0; focusSel(true); });
-        dock.addView(home, new LinearLayout.LayoutParams(bs, bs));
-        dock.addView(dockBtn("\u21C5", () -> setTab(tab + 1)), new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockBtn("\u25B7", this::launchSel), new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockBtn("\u2684", () -> {
+            if (cur.isEmpty()) return;
+            sel = new java.util.Random().nextInt(cur.size());
+            focusSel(true);
+        }), new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockSep(), u.lpm(dp(1), dp(20), 8, 0, 8, 0));
         FrameLayout avw = new FrameLayout(getContext());
         File ph = logoFile(getContext(), "__user__");
         android.graphics.Bitmap pb2 = ph.exists() ? decode(ph, 120) : null;
@@ -1537,8 +1578,10 @@ final class ConsoleMode extends FrameLayout {
         avw.addView(dot, new LayoutParams(dp(7), dp(7), Gravity.BOTTOM | Gravity.END));
         avw.setOnClickListener(v -> { host.tick(); Achievements.flag(store, "userscr"); showUser(); checkAch(); });
         dock.addView(avw, new LinearLayout.LayoutParams(bs, bs));
-        dock.addView(dockBtn("\u23FB", this::powerMenu), new LinearLayout.LayoutParams(bs, bs));
-        f.addView(dock, fp(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0.06f));
+        View pw = new PowerIcon(getContext());
+        pw.setOnClickListener(v -> { host.tick(); powerMenu(); });
+        dock.addView(pw, new LinearLayout.LayoutParams(bs, bs));
+        f.addView(dock, fp(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0.05f));
 
         swap(f);
         focusSel(false);
@@ -1809,7 +1852,7 @@ final class ConsoleMode extends FrameLayout {
                 c.setPivotX(0f);
                 c.setPivotY(v3Cs);
                 int d3 = i - sel;
-                float tx3 = d3 == 0 ? v3X0 : d3 > 0 ? v3X0 + Math.round(v3Cs * 1.3f) + v3Gap + (d3 - 1) * (v3Cs + v3Gap) : v3X0 - v3Cs - v3Gap;
+                float tx3 = d3 == 0 ? v3X0 : d3 > 0 ? v3X0 + Math.round(v3Cw * 1.3f) + v3Gap + (d3 - 1) * (v3Cw + v3Gap) : v3X0 - v3Cw - v3Gap;
                 float al3 = d3 < 0 ? 0f : 1f;
                 float ty3 = v3Cs * 0.4f;
                 if (animate) c.animate().translationX(tx3).translationY(ty3).scaleX(sc).scaleY(sc).alpha(al3).setDuration(dur).start();
