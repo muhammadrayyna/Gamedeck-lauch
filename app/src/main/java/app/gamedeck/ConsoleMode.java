@@ -567,7 +567,51 @@ final class ConsoleMode extends FrameLayout {
         return row;
     }
 
-    private void detailSel() { gameSheet(); }
+    private void detailSel() { infoSheet(); }
+
+    /** detail game: info pemakaian, favorit, kategori, info aplikasi, hapus game */
+    private void infoSheet() {
+        if (sel < 0 || sel >= cur.size()) return;
+        final GameInfo g = cur.get(sel);
+        closePop(true);
+        popRows.clear();
+        popActs.clear();
+        popIdx = 0;
+        final FrameLayout ov = new FrameLayout(getContext());
+        ov.setBackgroundColor(0x88000000);
+        ov.setOnClickListener(v -> closePop());
+        LinearLayout col = u.vbox();
+        col.setPadding(dp(12), dp(14), dp(12), dp(12));
+        col.setBackground(u.rr(0xF2151821, 16));
+        col.setOnClickListener(v -> { });
+        col.addView(u.tv(g.label, 15, 0xFFFFFFFF, true), u.lpm(-2, -2, 14, 0, 0, 4));
+        long lp = store.lastPlayed(g.pkg);
+        String last = lp > 0 ? I18n.t("Terakhir dimainkan") + " " + new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp)) : I18n.t("Belum pernah dimainkan");
+        col.addView(u.tv(last, 11, 0xAAFFFFFF, false), u.lpm(-2, -2, 14, 0, 0, 0));
+        col.addView(u.tv(I18n.t("Dibuka") + " " + store.launchCount(g.pkg) + "x", 11, 0xAAFFFFFF, false), u.lpm(-2, -2, 14, 0, 0, 0));
+        col.addView(u.tv(g.pkg, 10, 0x77FFFFFF, false), u.lpm(-2, -2, 14, 0, 0, 8));
+        final boolean fav = host.favs().contains(g.pkg);
+        addPop(col, fav ? "Hapus dari favorit" : "Tambah ke favorit", () -> { store.toggle("favs", g.pkg); closePop(); refresh(); });
+        addPop(col, "Kategori", () -> catSheet(g));
+        addPop(col, "Info aplikasi", () -> {
+            closePop();
+            try {
+                getContext().startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + g.pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Throwable ignore) { }
+        });
+        addPop(col, "Hapus game", () -> {
+            closePop();
+            try {
+                getContext().startActivity(new Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:" + g.pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Throwable ignore) { }
+        });
+        ov.addView(col, new LayoutParams(Math.round(sw() * 0.4f), -2, Gravity.CENTER));
+        addView(ov, new LayoutParams(-1, -1));
+        popSheet = ov;
+        paintPop();
+        ov.setAlpha(0f);
+        ov.animate().alpha(1f).setDuration(140).start();
+    }
 
     private void addPop(LinearLayout col, String label, Runnable r) {
         TextView t = u.tv(label, 13, 0xFFFFFFFF, false);
@@ -1211,9 +1255,7 @@ final class ConsoleMode extends FrameLayout {
         View search = iconBtn(4, 32, 0x26FFFFFF);
         search.setOnClickListener(v -> { host.tick(); openLib(); });
         tr.addView(search, u.lpm(ib, ib, 0, 0, 8, 0));
-        View gear = iconBtn(5, 32, 0x26FFFFFF);
-        gear.setOnClickListener(v -> { host.tick(); toggleSettings(); });
-        tr.addView(gear, u.lpm(ib, ib, 0, 0, 12, 0));
+        tr.addView(new View(getContext()), u.lpm(dp(4), dp(1), 0, 0, 0, 0));
 
         // kapsul status: pengguna, baterai, jam
         LinearLayout cap = u.hbox();
@@ -1328,7 +1370,7 @@ final class ConsoleMode extends FrameLayout {
         TextView more = u.tv("\u22EF", 16, 0xFFFFFFFF, true);
         more.setGravity(Gravity.CENTER);
         more.setBackground(u.rr(tintA(0x55, 0x992A2F3A), 22));
-        more.setOnClickListener(v -> { host.tick(); detailSel(); });
+        more.setOnClickListener(v -> { host.tick(); gameSheet(); });
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(Math.round(sh() * 0.09f), Math.round(sh() * 0.09f));
         mp.leftMargin = dp(10);
         acts.addView(more, mp);
@@ -1346,8 +1388,8 @@ final class ConsoleMode extends FrameLayout {
         heroTag.setVisibility(store.getb("con_showtag", true) ? VISIBLE : GONE);
         f.addView(heroTag, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.775f, 0.06f, 0));
 
-        View hb = hintBar(new String[][]{{"\u2261", "Opsi"}, {"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}},
-                this::toggleSettings, this::openLib, this::detailSel, this::launchSel);
+        View hb = hintBar(new String[][]{{"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}},
+                this::openLib, this::detailSel, this::launchSel);
         f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.06f, 0.035f));
 
         swap(f);
@@ -2289,7 +2331,7 @@ final class ConsoleMode extends FrameLayout {
             if (k == KeyEvent.KEYCODE_BUTTON_B) { powerMenu(); return true; }
             return false;
         }
-        if (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU) { toggleSettings(); return true; }
+        if (k == KeyEvent.KEYCODE_BUTTON_START || k == KeyEvent.KEYCODE_MENU) { if (stage == ST_LIB) toggleSettings(); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_SELECT) { openAch(); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_L1) { setTab(tab - 1); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_R1) { setTab(tab + 1); return true; }
