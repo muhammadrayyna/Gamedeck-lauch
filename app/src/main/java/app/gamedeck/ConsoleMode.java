@@ -1223,10 +1223,16 @@ final class ConsoleMode extends FrameLayout {
         bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
 
         FrameLayout f = new FrameLayout(getContext());
+        v2On = store.geti("con_layout", 0) == 1;
 
         // kiri atas: tab kategori
         LinearLayout tabs = u.hbox();
         tabs.setGravity(Gravity.CENTER_VERTICAL);
+        if (v2On) {
+            TextView wm = u.tv("\u25C6 AQXO", 14, 0xFFFFFFFF, true);
+            wm.setPadding(dp(2), dp(4), dp(18), dp(4));
+            tabs.addView(wm);
+        }
         for (int i = 0; i < tabCount(); i++) {
             final int ti = i;
             TextView t = u.tv(tabName(i, false), 13, 0xFFFFFFFF, false);
@@ -1308,38 +1314,42 @@ final class ConsoleMode extends FrameLayout {
         tr.addView(cap);
         f.addView(tr, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.035f, 0.035f, 0));
 
+        if (v2On) {
+            buildShelfV2(f);
+        } else {
         // deretan ikon game kecil di atas; kartu terpilih sedikit lebih besar
-        int cs = cardPx();
-        int gap = Math.max(dp(2), Math.round(sw() * 0.004f));
-        shelf = new Shelf(getContext(), cs + gap, d -> {
-            int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
-            if (ns != sel) { sel = ns; focusSel(true); }
-        });
-        shelf.setClipChildren(false);
-        shelfCs = cs;
-        shelfGap = gap;
-        for (int i = 0; i < cur.size(); i++) {
-            View c = card(cur.get(i), i, cs);
-            cards.add(c);
-            shelf.addView(c, new LayoutParams(cs, cs, Gravity.TOP | Gravity.START));
+            int cs = cardPx();
+            int gap = Math.max(dp(2), Math.round(sw() * 0.004f));
+            shelf = new Shelf(getContext(), cs + gap, d -> {
+                int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
+                if (ns != sel) { sel = ns; focusSel(true); }
+            });
+            shelf.setClipChildren(false);
+            shelfCs = cs;
+            shelfGap = gap;
+            for (int i = 0; i < cur.size(); i++) {
+                View c = card(cur.get(i), i, cs);
+                cards.add(c);
+                shelf.addView(c, new LayoutParams(cs, cs, Gravity.TOP | Gravity.START));
+            }
+            // ubin pustaka di ujung kiri
+            TextView lib = u.tv("\u25A6", cs * 0.3f / u.d, 0xFFFFFFFF, true);
+            lib.setGravity(Gravity.CENTER);
+            lib.setBackground(u.rr(tintA(0x66, 0x55222630), 9));
+            lib.setOnClickListener(v -> { host.tick(); openLib(); });
+            shelf.addView(lib, new LayoutParams(cs, cs, Gravity.TOP | Gravity.START));
+            lib.setTranslationX(Math.round(sw() * 0.044f));
+            if (cur.isEmpty()) {
+                TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 12, 0xAAFFFFFF, false);
+                LayoutParams el = new LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+                el.leftMargin = focusPx();
+                el.topMargin = cs / 3;
+                shelf.addView(em, el);
+            }
+            LayoutParams sl = new LayoutParams(-1, Math.round(cs * 1.9f), Gravity.TOP);
+            sl.topMargin = Math.round(sh() * 0.115f);
+            f.addView(shelf, sl);
         }
-        // ubin pustaka di ujung kiri
-        TextView lib = u.tv("\u25A6", cs * 0.3f / u.d, 0xFFFFFFFF, true);
-        lib.setGravity(Gravity.CENTER);
-        lib.setBackground(u.rr(tintA(0x66, 0x55222630), 9));
-        lib.setOnClickListener(v -> { host.tick(); openLib(); });
-        shelf.addView(lib, new LayoutParams(cs, cs, Gravity.TOP | Gravity.START));
-        lib.setTranslationX(Math.round(sw() * 0.044f));
-        if (cur.isEmpty()) {
-            TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 12, 0xAAFFFFFF, false);
-            LayoutParams el = new LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-            el.leftMargin = focusPx();
-            el.topMargin = cs / 3;
-            shelf.addView(em, el);
-        }
-        LayoutParams sl = new LayoutParams(-1, Math.round(cs * 1.9f), Gravity.TOP);
-        sl.topMargin = Math.round(sh() * 0.115f);
-        f.addView(shelf, sl);
 
         // judul besar, keterangan, tombol
         LinearLayout hero = u.vbox();
@@ -1377,16 +1387,17 @@ final class ConsoleMode extends FrameLayout {
         acts.setVisibility(store.getb("con_showbtns", true) ? VISIBLE : GONE);
         hero.addView(acts, u.lpm(-2, -2, 0, Math.round(sh() * 0.05f / u.d), 0, 0));
         LayoutParams hl = new LayoutParams(Math.round(sw() * 0.55f), -2, Gravity.TOP | Gravity.START);
-        hl.leftMargin = focusPx() - dp(2);
-        hl.topMargin = Math.round(sh() * 0.5f);
+        hl.leftMargin = v2On ? v2X0 : focusPx() - dp(2);
+        hl.topMargin = Math.round(sh() * (v2On ? 0.56f : 0.5f));
         f.addView(hero, hl);
 
         // status di kanan, sejajar tombol
         heroTag = u.tv("", 11, 0xFFFFFFFF, true);
         heroTag.setPadding(dp(10), dp(5), dp(10), dp(5));
         heroTag.setBackground(u.rr(tintA(0x55, 0x99222630), 14));
-        heroTag.setVisibility(store.getb("con_showtag", true) ? VISIBLE : GONE);
+        heroTag.setVisibility(store.getb("con_showtag", true) && !v2On ? VISIBLE : GONE);
         f.addView(heroTag, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.775f, 0.06f, 0));
+        if (v2On) buildPanelsV2(f);
 
         View hb = hintBar(new String[][]{{"Y", "Pustaka"}, {"X", "Detail"}, {"A", "Main"}},
                 this::openLib, this::detailSel, this::launchSel);
@@ -1394,6 +1405,207 @@ final class ConsoleMode extends FrameLayout {
 
         swap(f);
         focusSel(false);
+    }
+
+    // ------------------------------------------------------------ tata letak V2
+    private boolean v2On;
+    private int v2X0, v2WW, v2WH, v2Cs, v2Gap;
+    private FrameLayout v2Wide;
+    private ImageView v2Bg, v2Cover;
+    private TextView v2Title, v2Pct, v2Cnt;
+    private RingView v2Ring;
+    private TextView v2Act1, v2Act2;
+    private LinearLayout v2Recent;
+
+    private TextView v2Lbl(String t) {
+        TextView x = u.tv(t, 9, 0x99FFFFFF, false);
+        return x;
+    }
+
+    private void buildShelfV2(FrameLayout f) {
+        v2Cs = Math.round(sw() * 0.07f * cardMul());
+        v2Gap = Math.max(dp(4), Math.round(sw() * 0.008f));
+        v2WH = Math.round(v2Cs * 1.55f);
+        v2WW = Math.round(sw() * 0.36f);
+        v2X0 = Math.round(sw() * 0.135f);
+        shelfCs = v2Cs;
+        shelfGap = v2Gap;
+        shelf = new Shelf(getContext(), v2Cs + v2Gap, d -> {
+            int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
+            if (ns != sel) { sel = ns; focusSel(true); }
+        });
+        shelf.setClipChildren(false);
+        for (int i = 0; i < cur.size(); i++) {
+            View c = card(cur.get(i), i, v2Cs);
+            cards.add(c);
+            shelf.addView(c, new LayoutParams(v2Cs, v2Cs, Gravity.TOP | Gravity.START));
+        }
+        // kartu lebar untuk game terpilih
+        v2Wide = new FrameLayout(getContext());
+        v2Wide.setClipToOutline(true);
+        final int rad = dp(16);
+        v2Wide.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rad); }
+        });
+        v2Wide.setBackground(u.rr(0xFF10131B, 16));
+        v2Bg = new ImageView(getContext());
+        v2Bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        v2Wide.addView(v2Bg, new FrameLayout.LayoutParams(-1, -1));
+        View dim = new View(getContext());
+        dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x66000000, 0xCC0B0E16}));
+        v2Wide.addView(dim, new FrameLayout.LayoutParams(-1, -1));
+        v2Cover = new ImageView(getContext());
+        v2Cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        v2Cover.setClipToOutline(true);
+        final int r2 = dp(12);
+        v2Cover.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r2); }
+        });
+        int pad = dp(10), cvs = v2WH - 2 * pad;
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(cvs, cvs, Gravity.START | Gravity.CENTER_VERTICAL);
+        cl.leftMargin = pad;
+        v2Wide.addView(v2Cover, cl);
+        LinearLayout info = u.vbox();
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        v2Title = u.tv("", 15, 0xFFFFFFFF, true);
+        v2Title.setMaxLines(2);
+        v2Title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        info.addView(v2Title);
+        LinearLayout st = u.hbox();
+        st.setGravity(Gravity.CENTER_VERTICAL);
+        v2Ring = new RingView(getContext(), 0f, u.accent);
+        st.addView(v2Ring, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        LinearLayout pc = u.vbox();
+        pc.setPadding(dp(6), 0, dp(16), 0);
+        v2Pct = u.tv("0%", 12, 0xFFFFFFFF, true);
+        pc.addView(v2Pct);
+        pc.addView(v2Lbl(I18n.t("Porsi main")));
+        st.addView(pc);
+        TextView ic = u.tv("\u25B6", 13, 0xFFFFD76A, true);
+        ic.setGravity(Gravity.CENTER);
+        ic.setBackground(u.rr(0x33FFD76A, 40));
+        st.addView(ic, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        LinearLayout cc = u.vbox();
+        cc.setPadding(dp(6), 0, 0, 0);
+        v2Cnt = u.tv("0", 12, 0xFFFFFFFF, true);
+        cc.addView(v2Cnt);
+        cc.addView(v2Lbl(I18n.t("Dibuka")));
+        st.addView(cc);
+        info.addView(st, u.lpm(-2, -2, 0, 8, 0, 0));
+        FrameLayout.LayoutParams il = new FrameLayout.LayoutParams(-1, -1);
+        il.leftMargin = v2WH + dp(4);
+        il.rightMargin = dp(12);
+        v2Wide.addView(info, il);
+        v2Wide.setOnClickListener(v -> { host.tick(); launchSel(); });
+        v2Wide.setOnLongClickListener(v -> { if (sel < cur.size()) host.gameMenu(cur.get(sel)); return true; });
+        shelf.addView(v2Wide, new LayoutParams(v2WW, v2WH, Gravity.TOP | Gravity.START));
+        v2Wide.setTranslationX(v2X0);
+        if (cur.isEmpty()) {
+            v2Wide.setVisibility(GONE);
+            TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 12, 0xAAFFFFFF, false);
+            LayoutParams el = new LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+            el.leftMargin = v2X0;
+            el.topMargin = v2WH / 3;
+            shelf.addView(em, el);
+        }
+        LayoutParams sl = new LayoutParams(-1, v2WH, Gravity.TOP);
+        sl.topMargin = Math.round(sh() * 0.15f);
+        f.addView(shelf, sl);
+    }
+
+    private LinearLayout v2Row(View thumb, String title, TextView sub) {
+        LinearLayout r = u.hbox();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(thumb, u.lpm(dp(34), dp(34), 0, 0, 10, 0));
+        LinearLayout t = u.vbox();
+        TextView a = u.tv(title, 11, 0xFFFFFFFF, true);
+        a.setMaxLines(1);
+        t.addView(a);
+        sub.setMaxLines(1);
+        t.addView(sub);
+        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        return r;
+    }
+
+    private ImageView v2Thumb() {
+        ImageView iv = new ImageView(getContext());
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setClipToOutline(true);
+        final int rr2 = dp(7);
+        iv.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rr2); }
+        });
+        return iv;
+    }
+
+    private ImageView v2T1, v2T2;
+
+    private void buildPanelsV2(FrameLayout f) {
+        int pw = Math.round(sw() * 0.27f);
+        LinearLayout p1 = u.vbox();
+        p1.setPadding(dp(14), dp(12), dp(14), dp(12));
+        p1.setBackground(u.rr(tintA(0x66, 0x55222630), 14));
+        p1.addView(u.tv("Aktivitas game", 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 8));
+        v2T1 = v2Thumb();
+        v2T2 = v2Thumb();
+        v2Act1 = u.tv("", 10, 0xAAFFFFFF, false);
+        v2Act2 = u.tv("", 10, 0xAAFFFFFF, false);
+        p1.addView(v2Row(v2T1, I18n.t("Terakhir dimainkan"), v2Act1), u.lpm(-1, -2, 0, 0, 0, 8));
+        p1.addView(v2Row(v2T2, I18n.t("Total dibuka"), v2Act2));
+        f.addView(p1, fp(pw, -2, Gravity.TOP | Gravity.END, 0, 0.5f, 0.035f, 0));
+        LinearLayout p2 = u.vbox();
+        p2.setPadding(dp(14), dp(12), dp(14), dp(12));
+        p2.setBackground(u.rr(tintA(0x66, 0x55222630), 14));
+        p2.addView(u.tv("Baru dimainkan", 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 0, 0, 8));
+        v2Recent = u.hbox();
+        p2.addView(v2Recent);
+        f.addView(p2, fp(pw, -2, Gravity.TOP | Gravity.END, 0, 0.74f, 0.035f, 0));
+    }
+
+    private void updateV2(GameInfo g) {
+        if (v2Wide == null || v2Title == null) return;
+        if (g == null) return;
+        v2Title.setText(g.label);
+        Drawable cv = host.cover(g);
+        v2Cover.setImageDrawable(cv);
+        v2T1.setImageDrawable(cv);
+        v2T2.setImageDrawable(cv);
+        java.io.File bi = bannerImg(getContext(), g.pkg);
+        android.graphics.Bitmap bm = bi.exists() ? decode(bi, 900) : null;
+        if (bm != null) v2Bg.setImageBitmap(bm); else v2Bg.setImageDrawable(cv);
+        long tot = 0;
+        for (GameInfo x : listFor(0)) tot += store.launchCount(x.pkg);
+        long mine = store.launchCount(g.pkg);
+        int pc = tot > 0 ? Math.round(100f * mine / tot) : 0;
+        v2Ring.frac = pc / 100f;
+        v2Ring.invalidate();
+        v2Pct.setText(pc + "%");
+        v2Cnt.setText(String.valueOf(mine));
+        long lp = store.lastPlayed(g.pkg);
+        v2Act1.setText(lp > 0 ? new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp)) : I18n.t("Belum pernah dimainkan"));
+        v2Act2.setText(mine + "x");
+        if (v2Recent != null) {
+            v2Recent.removeAllViews();
+            List<GameInfo> rec = listFor(2);
+            int n = 0;
+            for (final GameInfo x : rec) {
+                if (n >= 6) break;
+                ImageView iv = new ImageView(getContext());
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setImageDrawable(host.cover(x));
+                iv.setClipToOutline(true);
+                iv.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View v, Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+                });
+                iv.setOnClickListener(v -> {
+                    host.tick();
+                    for (int i = 0; i < cur.size(); i++) if (cur.get(i).pkg.equals(x.pkg)) { sel = i; focusSel(true); break; }
+                });
+                v2Recent.addView(iv, u.lpm(dp(30), dp(30), 0, 0, 6, 0));
+                n++;
+            }
+            if (n == 0) v2Recent.addView(u.tv("Belum ada riwayat main.", 10, 0x88FFFFFF, false));
+        }
     }
 
     private View card(final GameInfo g, final int idx, int sizeDp) {
@@ -1443,10 +1655,19 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             boolean on = i == sel;
-            float sc = on ? (stage == ST_LIB ? 1.0f : homeScale()) : 1f;
+            float sc = on ? (stage == ST_LIB || v2On ? 1.0f : homeScale()) : 1f;
             int dur = store.getb("con_anim", true) ? 170 : 0;
             int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
-            if (stage == ST_HOME) {
+            if (stage == ST_HOME && v2On) {
+                c.setPivotX(0f);
+                c.setPivotY(0f);
+                int dd = i - sel;
+                float tx2 = dd == 0 ? v2X0 : dd > 0 ? v2X0 + v2WW + v2Gap + (dd - 1) * (v2Cs + v2Gap) : v2X0 - v2Cs - v2Gap;
+                float al2 = dd == 0 ? 0f : dd == -1 ? 0.55f : dd < -1 ? 0f : 1f;
+                float ty2 = (v2WH - v2Cs) / 2f;
+                if (animate) c.animate().translationX(tx2).translationY(ty2).alpha(al2).setDuration(dur).start();
+                else { c.setTranslationX(tx2); c.setTranslationY(ty2); c.setAlpha(al2); }
+            } else if (stage == ST_HOME) {
                 c.setPivotX(0f);
                 c.setPivotY(0f);
                 int tx = focusPx() + (i - sel) * (shelfCs + shelfGap) + (i > sel ? Math.round(shelfCs * (homeScale() - 1f)) : 0);
@@ -1495,6 +1716,7 @@ final class ConsoleMode extends FrameLayout {
                     : "Belum pernah dimainkan");
         }
         if (g != null && stage == ST_HOME) applyBackdrop(g);
+        if (stage == ST_HOME && v2On) updateV2(g);
         if (false) {
         } else if (stage == ST_LIB && libScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
@@ -1958,6 +2180,8 @@ final class ConsoleMode extends FrameLayout {
         col.addView(u.tv("Pengaturan Konsol", 17, 0xFFFFFFFF, true));
         col.addView(u.tv("Terpisah dari pengaturan Desktop. Saat Konsol aktif, Desktop dimatikan total.", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 6));
 
+        col.addView(u.sec("Tata letak"));
+        col.addView(sChips(new String[]{"Klasik", "V2 (kartu lebar)"}, store.geti("con_layout", 0), i -> { store.puti("con_layout", i); rebuildStage(); }));
         col.addView(u.sec("Rak game"));
         col.addView(u.tv("Ukuran kartu", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
         col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_card", 1), i -> { store.puti("con_card", i); rebuildStage(); }));
@@ -2064,7 +2288,7 @@ final class ConsoleMode extends FrameLayout {
 
     /** mengembalikan semua pengaturan Konsol ke bawaan (banner dan logo per game tidak dihapus) */
     private void resetSettings() {
-        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz", "con_theme"};
+        String[] ik = {"con_card", "con_scale", "con_focus", "con_sort", "con_tab", "con_bg", "con_bright", "con_wall", "con_titlesz", "con_theme", "con_layout"};
         int[] iv = {1, 1, 0, 0, 0, 0, 100, 3, 1, 0};
         for (int i = 0; i < ik.length; i++) store.puti(ik[i], iv[i]);
         String[] bk = {"con_anim", "con_video", "con_bokeh", "con_showdesc", "con_showbtns", "con_showtag", "con_clock", "con_clock24", "con_skipuser", "con_hints", "con_wallfollow"};
