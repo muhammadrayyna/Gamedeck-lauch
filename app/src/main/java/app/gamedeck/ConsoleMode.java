@@ -1411,7 +1411,15 @@ final class ConsoleMode extends FrameLayout {
 
     // ------------------------------------------------------------ tata letak V3 (simpel: deretan kartu + dok)
     private boolean v3On;
-    private int v3Cs, v3Cw, v3Gap, v3X0, v3First, v3Vis;
+    private int v3Cs, v3Cw, v3Gap, v3X0, v3First, v3Vis, v3Bw, v3InfoW;
+    private float v3Shift;
+    private boolean v3BannerOn;
+    private FrameLayout v3Banner;
+    private ImageView v3BannerImg;
+    private TextView v3BannerTitle, v3BannerSub;
+    private LinearLayout v3Hero;
+    private final Runnable v3Rest = this::v3ShowBanner;
+    private String v3ThumbPkg = "";
     private LinearLayout v3Info;
     private TextView v3Pct;
 
@@ -1535,29 +1543,28 @@ final class ConsoleMode extends FrameLayout {
         f.addView(ck, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.05f, 0));
 
         // deretan kartu di bagian bawah
-        v3Cs = Math.round(sw() * 0.1f * cardMul());
-        v3Cw = Math.round(v3Cs * 1.12f);
-        v3Gap = Math.round(v3Cw * 0.2f);
-        v3Vis = Math.max(3, Math.min(7, (int) ((sw() * 0.92f) / (v3Cw + v3Gap))));
-        int vis = Math.max(1, Math.min(cur.size(), v3Vis));
-        int rowW = vis * v3Cw + (vis - 1) * v3Gap;
-        v3X0 = Math.max(dp(8), (sw() - rowW) / 2);
+        v3Cs = Math.round(sw() * 0.115f * cardMul());
+        v3Cw = v3Cs;
+        v3Gap = Math.round(v3Cs * 0.12f);
+        v3X0 = (sw() - v3Cs) / 2;
         v3First = 0;
+        v3Shift = 0f;
+        v3BannerOn = false;
         shelfCs = v3Cs;
         shelfGap = v3Gap;
-        shelf = new Shelf(getContext(), v3Cs + v3Gap, d -> {
+        shelf = new Shelf(getContext(), Math.round(v3Cs * 0.6f), d -> {
             int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
             if (ns != sel) { sel = ns; focusSel(true); }
         });
-        shelf.invert = true;
         shelf.setClipChildren(false);
         for (int i = 0; i < cur.size(); i++) {
             View c = card(cur.get(i), i, v3Cs);
+            c.setCameraDistance(sw() * 3f);
             cards.add(c);
             shelf.addView(c, new LayoutParams(v3Cw, v3Cs, Gravity.TOP | Gravity.START));
         }
         // info di atas kartu terpilih: persentase dan tombol main
-        int iw = Math.round(v3Cw * 1.22f), ih = Math.round(v3Cs * 0.55f);
+        int iw = Math.round(v3Cw * 1.15f), ih = Math.round(v3Cs * 0.55f);
         v3Info = u.vbox();
         v3Info.setGravity(Gravity.BOTTOM);
         v3Info.setPadding(dp(8), dp(4), dp(8), dp(7));
@@ -1574,10 +1581,41 @@ final class ConsoleMode extends FrameLayout {
         v3Info.addView(pl, u.lpm(-2, -2, 0, 3, 0, 0));
         v3Info.setOnClickListener(v -> { host.tick(); launchSel(); });
         shelf.addView(v3Info, new LayoutParams(iw, ih, Gravity.TOP | Gravity.START));
-        v3Info.setTranslationX(v3X0 - v3Cw * 0.11f);
-        v3Info.setTranslationY(v3Cs * 1.25f - ih);
-        v3Info.setTranslationZ(dp(10));
+        v3Info.setTranslationX(sw() / 2f - iw / 2f);
+        v3Info.setTranslationY(v3Cs * 0.25f + v3Cs * 1.075f - ih);
+        v3Info.setTranslationZ(dp(40));
+        v3InfoW = iw;
         v3Info.setVisibility(cur.isEmpty() ? GONE : VISIBLE);
+        // kartu banner game: muncul di samping kartu terpilih saat pilihan berhenti
+        v3Bw = Math.round(v3Cs * 1.9f);
+        v3Banner = new FrameLayout(getContext());
+        v3Banner.setClipToOutline(true);
+        final int brad = dp(16);
+        v3Banner.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), brad); }
+        });
+        v3Banner.setBackground(u.rr(0xFF10131B, 16));
+        v3BannerImg = new ImageView(getContext());
+        v3BannerImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        v3Banner.addView(v3BannerImg, new FrameLayout.LayoutParams(-1, -1));
+        View bsh = new View(getContext());
+        bsh.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xCC000000}));
+        v3Banner.addView(bsh, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout bt = u.vbox();
+        bt.setPadding(dp(12), 0, dp(12), dp(10));
+        bt.setGravity(Gravity.BOTTOM);
+        v3BannerTitle = u.tv("", 13, 0xFFFFFFFF, true);
+        v3BannerTitle.setMaxLines(1);
+        bt.addView(v3BannerTitle);
+        v3BannerSub = u.tv("", 9, 0xBBFFFFFF, false);
+        bt.addView(v3BannerSub);
+        v3Banner.addView(bt, new FrameLayout.LayoutParams(-1, -1));
+        v3Banner.setOnClickListener(v -> { host.tick(); launchSel(); });
+        shelf.addView(v3Banner, new LayoutParams(v3Bw, v3Cs, Gravity.TOP | Gravity.START));
+        v3Banner.setAlpha(0f);
+        v3Banner.setVisibility(GONE);
+        v3Banner.setTranslationZ(dp(20));
+        v3Banner.setTranslationY(v3Cs * 0.25f);
         if (cur.isEmpty()) {
             TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 12, 0xAAFFFFFF, false);
             LayoutParams el = new LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
@@ -1593,19 +1631,21 @@ final class ConsoleMode extends FrameLayout {
         LinearLayout hero = u.vbox();
         heroLogo = new ImageView(getContext());
         heroLogo.setAdjustViewBounds(true);
-        heroLogo.setScaleType(ImageView.ScaleType.FIT_START);
+        heroLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         heroLogo.setMaxHeight(Math.round(sh() * 0.1f));
         heroLogo.setMaxWidth(Math.round(sw() * 0.3f));
         heroLogo.setVisibility(GONE);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        v3Hero = hero;
         hero.addView(heroLogo, new LinearLayout.LayoutParams(-2, -2));
         heroTitle = u.tv("", 19, 0xFFFFFFFF, true);
+        heroTitle.setGravity(Gravity.CENTER);
         heroTitle.setMaxLines(1);
         heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hero.addView(heroTitle);
         heroSub = null;
         heroTag = null;
-        LayoutParams hl = new LayoutParams(Math.round(sw() * 0.5f), -2, Gravity.TOP | Gravity.START);
-        hl.leftMargin = v3X0;
+        LayoutParams hl = new LayoutParams(-1, -2, Gravity.TOP | Gravity.START);
         hl.topMargin = Math.round(sh() * 0.77f - v3Cs * 1.25f) - dp(36);
         f.addView(hero, hl);
 
@@ -1665,8 +1705,78 @@ final class ConsoleMode extends FrameLayout {
         for (GameInfo x : listFor(0)) tot += store.launchCount(x.pkg);
         long mine = store.launchCount(g.pkg);
         v3Pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "%");
-        float ix = v3X0 + (sel - v3First) * (v3Cw + v3Gap) - v3Cw * 0.11f;
-        v3Info.animate().translationX(ix).setDuration(170).start();
+        v3Info.animate().translationX(sw() / 2f + v3Shift - v3InfoW / 2f).setDuration(170).start();
+        if (v3Hero != null) v3Hero.animate().translationX(v3Shift).setDuration(170).start();
+        removeCallbacks(v3Rest);
+        postDelayed(v3Rest, 700);
+    }
+
+    /** posisi satu kartu pada karusel: kartu terpilih di tengah, tetangga miring menghadap tengah */
+    private void placeV3(View c, int i, boolean on, boolean animate, int dur) {
+        int d = i - sel, ad = Math.abs(d);
+        float cx = sw() / 2f + v3Shift;
+        float center = cx - v3Cw / 2f;
+        float sg = Math.signum(d);
+        float tx = d == 0 ? center : center + sg * (v3Cs * 0.32f + ad * v3Cs * 0.5f);
+        float al = ad == 0 ? 1f : ad == 1 ? 0.95f : ad == 2 ? 0.7f : ad == 3 ? 0.4f : 0f;
+        if (v3BannerOn && d > 0) al = 0f;
+        float rot = d == 0 ? 0f : sg * 38f;
+        float sc = d == 0 ? 1.15f : ad == 1 ? 0.88f : 0.8f;
+        float ty = v3Cs * 0.25f;
+        c.setPivotX(v3Cw / 2f);
+        c.setPivotY(v3Cs / 2f);
+        c.setTranslationZ(dp(30) - ad * dp(6));
+        if (animate) c.animate().translationX(tx).translationY(ty).scaleX(sc).scaleY(sc).rotationY(rot).alpha(al).setDuration(dur).start();
+        else { c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setRotationY(rot); c.setAlpha(al); }
+    }
+
+    /** pilihan berubah: sembunyikan banner dan kembalikan susunan ke tengah */
+    private void v3Reset() {
+        removeCallbacks(v3Rest);
+        if (v3Banner != null && v3BannerOn) {
+            v3BannerOn = false;
+            v3Banner.animate().alpha(0f).setDuration(120).withEndAction(() -> { if (!v3BannerOn) v3Banner.setVisibility(GONE); }).start();
+        }
+        v3Shift = 0f;
+    }
+
+    /** pilihan sudah berhenti: tampilkan kartu banner di samping kartu terpilih */
+    private void v3ShowBanner() {
+        if (stage != ST_HOME || !v3On || v3Banner == null || sel < 0 || sel >= cur.size()) return;
+        final GameInfo g = cur.get(sel);
+        v3BannerTitle.setText(g.label);
+        long lp = store.lastPlayed(g.pkg);
+        v3BannerSub.setText(lp > 0 ? I18n.t("Terakhir dimainkan") + " " + new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp)) : I18n.t("Belum pernah dimainkan"));
+        v3ThumbPkg = g.pkg;
+        java.io.File bi = bannerImg(getContext(), g.pkg);
+        java.io.File bv = bannerVid(getContext(), g.pkg);
+        android.graphics.Bitmap bm = bi.exists() ? decode(bi, 900) : null;
+        if (bm != null) v3BannerImg.setImageBitmap(bm);
+        else {
+            v3BannerImg.setImageDrawable(host.cover(g));
+            if (bv.exists()) {
+                final String path = bv.getAbsolutePath();
+                new Thread(() -> {
+                    try {
+                        android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+                        mr.setDataSource(path);
+                        final android.graphics.Bitmap fr = mr.getFrameAtTime(1000000);
+                        mr.release();
+                        if (fr != null) post(() -> { if (g.pkg.equals(v3ThumbPkg)) v3BannerImg.setImageBitmap(fr); });
+                    } catch (Throwable ignore) { }
+                }).start();
+            }
+        }
+        v3BannerOn = true;
+        v3Shift = -(v3Bw + v3Cs * 0.05f) / 2f;
+        float bx = sw() / 2f + v3Shift + v3Cs * 0.62f;
+        v3Banner.setTranslationX(bx - v3Cs * 0.3f);
+        v3Banner.setAlpha(0f);
+        v3Banner.setVisibility(VISIBLE);
+        v3Banner.animate().translationX(bx).alpha(1f).setDuration(260).start();
+        for (int i = 0; i < cards.size(); i++) placeV3(cards.get(i), i, i == sel, true, 260);
+        v3Info.animate().translationX(sw() / 2f + v3Shift - v3InfoW / 2f).setDuration(260).start();
+        if (v3Hero != null) v3Hero.animate().translationX(v3Shift).setDuration(260).start();
     }
 
     // ------------------------------------------------------------ tata letak V2
@@ -1916,10 +2026,7 @@ final class ConsoleMode extends FrameLayout {
     private void focusSel(boolean animate) {
         long nowT = System.currentTimeMillis();
         if (stage != ST_USER && nowT - achChk > 5000) { achChk = nowT; post(this::checkAch); }
-        if (stage == ST_HOME && v3On) {
-            if (sel < v3First) v3First = sel;
-            else if (sel >= v3First + v3Vis) v3First = sel - v3Vis + 1;
-        }
+        if (stage == ST_HOME && v3On) v3Reset();
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             boolean on = i == sel;
@@ -1927,15 +2034,7 @@ final class ConsoleMode extends FrameLayout {
             int dur = store.getb("con_anim", true) ? 170 : 0;
             int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
             if (stage == ST_HOME && v3On) {
-                c.setPivotX(v3Cw / 2f);
-                c.setPivotY(v3Cs);
-                int slot = i - v3First;
-                boolean vis3 = slot >= 0 && slot < v3Vis;
-                float tx3 = v3X0 + slot * (v3Cw + v3Gap);
-                float al3 = vis3 ? (on ? 1f : 0.8f) : 0f;
-                float ty3 = v3Cs * 0.25f;
-                if (animate) c.animate().translationX(tx3).translationY(ty3).scaleX(sc).scaleY(sc).alpha(al3).setDuration(dur).start();
-                else { c.setTranslationX(tx3); c.setTranslationY(ty3); c.setScaleX(sc); c.setScaleY(sc); c.setAlpha(al3); }
+                placeV3(c, i, on, animate, dur);
             } else if (stage == ST_HOME && v2On) {
                 c.setPivotX(0f);
                 c.setPivotY(0f);
