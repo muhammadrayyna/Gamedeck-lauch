@@ -1549,6 +1549,7 @@ final class ConsoleMode extends FrameLayout {
             int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
             if (ns != sel) { sel = ns; focusSel(true); }
         });
+        shelf.invert = true;
         shelf.setClipChildren(false);
         for (int i = 0; i < cur.size(); i++) {
             View c = card(cur.get(i), i, v3Cs);
@@ -1585,7 +1586,7 @@ final class ConsoleMode extends FrameLayout {
             shelf.addView(em, el);
         }
         LayoutParams sl = new LayoutParams(-1, Math.round(v3Cs * 1.5f), Gravity.TOP);
-        sl.topMargin = Math.round(sh() * 0.36f);
+        sl.topMargin = Math.round(sh() * 0.77f - v3Cs * 1.25f);
         f.addView(shelf, sl);
 
         // judul kecil di atas kartu (atau logo PNG)
@@ -1605,7 +1606,7 @@ final class ConsoleMode extends FrameLayout {
         heroTag = null;
         LayoutParams hl = new LayoutParams(Math.round(sw() * 0.5f), -2, Gravity.TOP | Gravity.START);
         hl.leftMargin = v3X0;
-        hl.topMargin = Math.round(sh() * 0.25f);
+        hl.topMargin = Math.round(sh() * 0.77f - v3Cs * 1.25f) - dp(36);
         f.addView(hero, hl);
 
         // dok tombol: ikon digambar sendiri, latar tipis
@@ -2925,6 +2926,7 @@ final class ConsoleMode extends FrameLayout {
         private final int slop;
         private float downX, anchor;
         private boolean drag;
+        boolean invert;
 
         Shelf(Context c, int stepPx, java.util.function.IntConsumer cb) {
             super(c);
@@ -2949,7 +2951,7 @@ final class ConsoleMode extends FrameLayout {
                 float dx = anchor - e.getX();
                 while (Math.abs(dx) >= stepPx) {
                     int dir = dx > 0 ? 1 : -1;
-                    cb.accept(dir);
+                    cb.accept(invert ? -dir : dir);
                     anchor -= dir * stepPx;
                     dx = anchor - e.getX();
                 }
