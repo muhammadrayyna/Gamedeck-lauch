@@ -1263,5 +1263,8 @@
  "Pengaturan tampilan": "Display settings",
  "Personalisasi": "Personalization",
  "Tidak bisa membuka pengaturan itu": "Can't open that setting",
- "Beri izin Jangan Ganggu dulu di Pengaturan": "Grant Do Not Disturb permission in Settings first"
+ "Beri izin Jangan Ganggu dulu di Pengaturan": "Grant Do Not Disturb permission in Settings first",
+ "Izinkan akses status Wi-Fi, Internet & Bluetooth": "Allow access to Wi-Fi, Internet & Bluetooth status",
+ "Izin sudah diberikan": "Permission already granted",
+ "Tidak bisa membuka panel itu": "Can't open that panel"
 }

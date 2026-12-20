@@ -1312,6 +1312,35 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return t;
     }
 
+    private boolean netPermOk() {
+        Context c = getContext();
+        boolean ok = c.checkSelfPermission("android.permission.ACCESS_WIFI_STATE") == 0
+                && c.checkSelfPermission("android.permission.ACCESS_NETWORK_STATE") == 0;
+        if (android.os.Build.VERSION.SDK_INT >= 31) ok &= c.checkSelfPermission("android.permission.BLUETOOTH_CONNECT") == 0;
+        return ok;
+    }
+
+    private void askNetPerm() {
+        closeOverlay();
+        if (!(getContext() instanceof android.app.Activity)) return;
+        String[] p = android.os.Build.VERSION.SDK_INT >= 31
+                ? new String[]{"android.permission.BLUETOOTH_CONNECT"} : new String[]{};
+        if (p.length > 0) ((android.app.Activity) getContext()).requestPermissions(p, 78);
+        else toast("Izin sudah diberikan");
+    }
+
+    /** Android melarang aplikasi menyalakan Wi-Fi/data sendiri: pakai panel sistem resmi */
+    private void netAct(int kind, boolean btOn) {
+        closeOverlay();
+        if (!netPermOk() && android.os.Build.VERSION.SDK_INT >= 31) { askNetPerm(); return; }
+        try {
+            if (kind == 0) sysPanel(android.provider.Settings.Panel.ACTION_WIFI);
+            else if (kind == 1) sysPanel(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+            else if (btOn) sysPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS);
+            else sysPanel(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE);
+        } catch (Exception e) { toast("Tidak bisa membuka panel itu"); }
+    }
+
     private void sysPanel(String action) {
         try {
             Intent i = new Intent(action);
@@ -1329,10 +1358,24 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final boolean dnd = host.dnd();
         LinearLayout r1 = u.hbox();
         LinearLayout r2 = u.hbox();
+        final boolean pOk = netPermOk();
+        boolean wOn = false, iOn = false, bOn = false;
+        if (pOk) {
+            try {
+                android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                wOn = wm != null && wm.isWifiEnabled();
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+                iOn = nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+                android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+                bOn = ba != null && ba.isEnabled();
+            } catch (Exception e) { }
+        }
+        final boolean btOn = bOn;
         View[] t1 = {
-                qsTile("\u25D4", "Wi-Fi", true, () -> sysPanel(android.provider.Settings.ACTION_WIFI_SETTINGS)),
-                qsTile("\u21C5", "Internet", false, () -> sysPanel(android.provider.Settings.ACTION_WIRELESS_SETTINGS)),
-                qsTile("\u2735", "Bluetooth", false, () -> sysPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))};
+                qsTile("\u25D4", "Wi-Fi", wOn, () -> netAct(0, false)),
+                qsTile("\u21C5", "Internet", iOn, () -> netAct(1, false)),
+                qsTile("\u2735", "Bluetooth", bOn, () -> netAct(2, btOn))};
         View[] t2 = {
                 qsTile("\u263E", "Jangan ganggu", dnd, () -> {
                     if (!host.policyOk()) { toast("Beri izin Jangan Ganggu dulu di Pengaturan"); host.settings(); }
@@ -1345,6 +1388,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
         for (int i = 0; i < 3; i++) {
             ((LinearLayout.LayoutParams) t1[i].getLayoutParams()).weight = 1f;
             ((LinearLayout.LayoutParams) t2[i].getLayoutParams()).weight = 1f;
+        }
+        if (!pOk) {
+            TextView ask = u.tv("Izinkan akses status Wi-Fi, Internet & Bluetooth", 11, 0xFF05060A, true);
+            ask.setGravity(Gravity.CENTER);
+            ask.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
+            ask.setBackground(u.rr(u.accent, 8));
+            ask.setOnClickListener(v -> { host.tick(); askNetPerm(); });
+            panel.addView(ask, u.lpm(-1, -2, 0, 0, 0, 8));
         }
         panel.addView(r1);
         panel.addView(r2);
