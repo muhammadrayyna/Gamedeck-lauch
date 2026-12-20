@@ -264,7 +264,7 @@ public class MainActivity extends Activity {
         final String who = NameGate.get(store);
         popHd.postDelayed(() -> {
             if (brain == null) return;
-            brain.addUrgent(MiruCue.of(MiruCue.L("Pengingat" + (who.isEmpty() ? "" : " untuk " + who) + ":", "kaget"), MiruCue.L(t, "senang")));
+            brain.addUrgent(MiruCue.of(MiruCue.L(I18n.t("Pengingat") + (who.isEmpty() ? "" : I18n.t(" untuk ") + who) + ":", "kaget"), MiruCue.L(t, "senang")));
         }, minutes * 60000L);
     }
 

@@ -451,7 +451,7 @@ final class Bot {
                 if (n < 1 || n > 720) return "Pengingat bisa diatur 1 menit sampai 12 jam.";
                 String t = rm.group(3).trim();
                 host.remind(n, t);
-                return "Oke" + cu() + ". Aku ingatkan " + n + " menit lagi" + (t.isEmpty() ? "" : ": " + t) + ". (Berlaku selama AQXO masih berjalan.)";
+                return I18n.t("Oke") + cu() + ". Aku ingatkan " + n + " menit lagi" + (t.isEmpty() ? "" : ": " + t) + ". (Berlaku selama AQXO masih berjalan.)";
             }
             return "Ketik misalnya: ingatkan 10 menit istirahat.";
         }

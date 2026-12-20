@@ -29,11 +29,11 @@ final class MiruCue {
 
     /** semua ekspresi berurutan, untuk uji coba */
     static List<Line> demo() {
-        return of(L("Halo! Aku muncul seperti ini.", "idle"), L("Senang bertemu kamu!", "senang"),
-                L("Kadang aku sedih…", "sedih"), L("Kadang aku marah!", "marah"),
-                L("Kalau HP panas, aku kepanasan.", "kepanasan"), L("Kalau baterai tipis, aku lemas.", "lelah"),
-                L("Astaga, kaget!", "kaget"), L("A-aku malu…", "malu"),
-                L("Kalau sudah larut, aku ngantuk.", "mengantuk"), L("Hmm, aku juga bisa berpikir.", "berpikir"));
+        return of(L(I18n.t("Halo! Aku muncul seperti ini."), "idle"), L(I18n.t("Senang bertemu kamu!"), "senang"),
+                L(I18n.t("Kadang aku sedih…"), "sedih"), L(I18n.t("Kadang aku marah!"), "marah"),
+                L(I18n.t("Kalau HP panas, aku kepanasan."), "kepanasan"), L(I18n.t("Kalau baterai tipis, aku lemas."), "lelah"),
+                L(I18n.t("Astaga, kaget!"), "kaget"), L(I18n.t("A-aku malu…"), "malu"),
+                L(I18n.t("Kalau sudah larut, aku ngantuk."), "mengantuk"), L(I18n.t("Hmm, aku juga bisa berpikir."), "berpikir"));
     }
 
     static final class Brain {
@@ -55,8 +55,8 @@ final class MiruCue {
             long now = System.currentTimeMillis();
             if (last > 0 && now - last > 3L * 24 * 3600 * 1000) {
                 long d = (now - last) / (24 * 3600 * 1000);
-                queue.add(of(L("Akhirnya kamu datang… " + d + " hari tidak main.", "sedih"),
-                        L("Aku kangen, tahu.", "malu")));
+                queue.add(of(L(I18n.t("Akhirnya kamu datang… ") + d + I18n.t(" hari tidak main."), "sedih"),
+                        L(I18n.t("Aku kangen, tahu."), "malu")));
             }
             pl("lastSeen", now);
         }
@@ -82,11 +82,11 @@ final class MiruCue {
                 String g = gameLabel == null ? "game" : gameLabel;
                 gameStart = 0;
                 if (mins >= 60) {
-                    queue.add(0, of(L("Kamu main " + g + " sudah " + mins + " menit!", "kaget"),
-                            L("Istirahat dulu, minum air, rilekskan mata.", "lelah")));
+                    queue.add(0, of(L(I18n.t("Kamu main ") + g + I18n.t(" sudah ") + mins + I18n.t(" menit!"), "kaget"),
+                            L(I18n.t("Istirahat dulu, minum air, rilekskan mata."), "lelah")));
                 } else if (mins >= 20) {
-                    queue.add(0, of(L("Seru main " + g + "? " + mins + " menit ya.", "senang"),
-                            L("Mau lanjut, atau istirahat sebentar?", "berpikir")));
+                    queue.add(0, of(L(I18n.t("Seru main ") + g + "? " + mins + I18n.t(" menit ya."), "senang"),
+                            L(I18n.t("Mau lanjut, atau istirahat sebentar?"), "berpikir")));
                 }
             }
         }
@@ -119,28 +119,28 @@ final class MiruCue {
             if (temp >= 41 && now - gl("cdHeat") > 10 * 60000L) {
                 pl("cdHeat", now);
                 hotSeen = true;
-                if (temp >= 45) return of(L("Astaga! HP-mu " + temp + "°C!", "kaget"),
-                        L("Panas sekali… tutup game berat dulu.", "kepanasan"));
-                return of(L("Hhh… HP-mu panas, " + temp + "°C" + c() + ".", "kepanasan"),
-                        L(pick(rnd, "Istirahatkan dulu, jangan sambil dicas ya.", "Lepas casing dan jauhkan dari matahari, yuk."), "berpikir"));
+                if (temp >= 45) return of(L(I18n.t("Astaga! HP-mu ") + temp + I18n.t("°C!"), "kaget"),
+                        L(I18n.t("Panas sekali… tutup game berat dulu."), "kepanasan"));
+                return of(L(I18n.t("Hhh… HP-mu panas, ") + temp + I18n.t("°C") + c() + ".", "kepanasan"),
+                        L(pick(rnd, I18n.t("Istirahatkan dulu, jangan sambil dicas ya."), I18n.t("Lepas casing dan jauhkan dari matahari, yuk.")), "berpikir"));
             }
             if (hotSeen && temp <= 37) {
                 hotSeen = false;
-                return of(L("Fiuh, sudah adem lagi. Terima kasih" + c() + "!", "senang"));
+                return of(L(I18n.t("Fiuh, sudah adem lagi. Terima kasih") + c() + "!", "senang"));
             }
             if (pct <= 15 && !chg && now - gl("cdBat") > 20 * 60000L) {
                 pl("cdBat", now);
-                if (pct <= 5) return of(L("Sedikit lagi aku mati… " + pct + "%.", "sedih"), L("Tolong colok charger.", "lelah"));
-                return of(L("Baterainya tinggal " + pct + "%… aku lemas.", "lelah"), L("Colok charger dulu, yuk?", "berpikir"));
+                if (pct <= 5) return of(L(I18n.t("Sedikit lagi aku mati… ") + pct + "%.", "sedih"), L(I18n.t("Tolong colok charger."), "lelah"));
+                return of(L(I18n.t("Baterainya tinggal ") + pct + I18n.t("%… aku lemas."), "lelah"), L(I18n.t("Colok charger dulu, yuk?"), "berpikir"));
             }
             if (plugChanged && now - gl("cdPlug") > 3 * 60000L) {
                 pl("cdPlug", now);
-                if (chg) return of(L("Yey, lagi diisi daya! Sekarang boleh santai.", "senang"));
-                if (pct < 30) return of(L("Eh, chargernya dicabut! Baru " + pct + "%.", "kaget"));
+                if (chg) return of(L(I18n.t("Yey, lagi diisi daya! Sekarang boleh santai."), "senang"));
+                if (pct < 30) return of(L(I18n.t("Eh, chargernya dicabut! Baru ") + pct + "%.", "kaget"));
             }
             if (chg && pct >= 100 && now - gl("cdFull") > 60 * 60000L) {
                 pl("cdFull", now);
-                return of(L("Baterai penuh 100%! Boleh dicabut.", "senang"));
+                return of(L(I18n.t("Baterai penuh 100%! Boleh dicabut."), "senang"));
             }
             if (!queue.isEmpty()) return queue.remove(0);
 
@@ -152,14 +152,14 @@ final class MiruCue {
                 s.puts("popGreet", key);
                 switch (slot) {
                     case 0: return rnd.nextBoolean()
-                            ? of(L("Selamat pagi" + c() + "! Semangat hari ini ya.", "senang"), L("Sudah sarapan belum?", "berpikir"))
-                            : of(L("Pagi" + c() + "! Main sebentar sebelum sibuk?", "idle"));
+                            ? of(L(I18n.t("Selamat pagi") + c() + I18n.t("! Semangat hari ini ya."), "senang"), L(I18n.t("Sudah sarapan belum?"), "berpikir"))
+                            : of(L(I18n.t("Pagi") + c() + I18n.t("! Main sebentar sebelum sibuk?"), "idle"));
                     case 1: return rnd.nextBoolean()
-                            ? of(L("Sudah siang… jangan lupa makan siang.", "idle"), L("Habis makan, main santai boleh.", "senang"))
-                            : of(L("Siang" + c() + "! Jangan lupa minum air ya.", "senang"));
-                    case 2: return of(L("Sore" + c() + "! Waktunya rehat sebentar.", "idle"), L("Mau main apa sore ini?", "berpikir"));
-                    case 3: return of(L("Selamat malam" + c() + "! Waktunya santai.", "senang"));
-                    default: return of(L("Ngantuk… kenapa belum tidur" + c() + "?", "mengantuk"), L("Besok bangun pagi lho. Jangan begadang.", "lelah"));
+                            ? of(L(I18n.t("Sudah siang… jangan lupa makan siang."), "idle"), L(I18n.t("Habis makan, main santai boleh."), "senang"))
+                            : of(L(I18n.t("Siang") + c() + I18n.t("! Jangan lupa minum air ya."), "senang"));
+                    case 2: return of(L(I18n.t("Sore") + c() + I18n.t("! Waktunya rehat sebentar."), "idle"), L(I18n.t("Mau main apa sore ini?"), "berpikir"));
+                    case 3: return of(L(I18n.t("Selamat malam") + c() + I18n.t("! Waktunya santai."), "senang"));
+                    default: return of(L(I18n.t("Ngantuk… kenapa belum tidur") + c() + "?", "mengantuk"), L(I18n.t("Besok bangun pagi lho. Jangan begadang."), "lelah"));
                 }
             }
 
@@ -178,14 +178,14 @@ final class MiruCue {
                 if (n == 0 && s.lastPlayed(g.pkg) <= 0 && (never == null || rnd.nextInt(3) == 0)) never = g;
             }
             List<List<Line>> pool = new ArrayList<>();
-            if (rg != null) pool.add(of(L("Hmm… bingung mau main apa? Bagaimana kalau " + rg.label + "?", "berpikir")));
-            if (fav != null) pool.add(of(L("Game favoritmu " + fav.label + ", sudah " + best + "x dibuka!", "kaget"), L("Main lagi yuk!", "senang")));
-            if (never != null) pool.add(of(L("Hmph! " + never.label + " belum pernah kamu buka sama sekali!", "marah"), L("…kasihan dia, sendirian di rak.", "sedih")));
-            pool.add(of(L("E-eh… kamu sering mampir ke sini ya. Senang sih.", "malu")));
-            pool.add(of(L("Tahu nggak? Ketik 'bantuan' di chat-ku, aku bisa mengatur app untukmu.", "idle")));
-            pool.add(of(L("Mau ganti suasana? Ketik 'ganti tema' di chat-ku.", "idle"), L("Aku bisa memilihkan warna juga.", "senang")));
-            if (slot == 4) pool.add(of(L("Sudah larut… jangan lupa istirahat.", "mengantuk")));
-            if (games.size() >= 10) pool.add(of(L("Wah, ada " + games.size() + " game di rakmu! Banyak banget.", "kaget")));
+            if (rg != null) pool.add(of(L(I18n.t("Hmm… bingung mau main apa? Bagaimana kalau ") + rg.label + "?", "berpikir")));
+            if (fav != null) pool.add(of(L(I18n.t("Game favoritmu ") + fav.label + I18n.t(", sudah ") + best + I18n.t("x dibuka!"), "kaget"), L(I18n.t("Main lagi yuk!"), "senang")));
+            if (never != null) pool.add(of(L(I18n.t("Hmph! ") + never.label + I18n.t(" belum pernah kamu buka sama sekali!"), "marah"), L(I18n.t("…kasihan dia, sendirian di rak."), "sedih")));
+            pool.add(of(L(I18n.t("E-eh… kamu sering mampir ke sini ya. Senang sih."), "malu")));
+            pool.add(of(L(I18n.t("Tahu nggak? Ketik 'bantuan' di chat-ku, aku bisa mengatur app untukmu."), "idle")));
+            pool.add(of(L(I18n.t("Mau ganti suasana? Ketik 'ganti tema' di chat-ku."), "idle"), L(I18n.t("Aku bisa memilihkan warna juga."), "senang")));
+            if (slot == 4) pool.add(of(L(I18n.t("Sudah larut… jangan lupa istirahat."), "mengantuk")));
+            if (games.size() >= 10) pool.add(of(L(I18n.t("Wah, ada ") + games.size() + I18n.t(" game di rakmu! Banyak banget."), "kaget")));
             return pool.get(rnd.nextInt(pool.size()));
         }
     }
