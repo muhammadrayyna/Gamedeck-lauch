@@ -2099,6 +2099,7 @@ final class ConsoleMode extends FrameLayout {
             int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
             if (ns != sel) { sel = ns; focusSel(true); }
         });
+        shelf.invert = true;
         shelf.setClipChildren(false);
         for (int i = 0; i < cur.size(); i++) {
             View c = card(cur.get(i), i, v2Cs);
