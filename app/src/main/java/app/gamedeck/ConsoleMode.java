@@ -282,7 +282,7 @@ final class ConsoleMode extends FrameLayout {
 
     private String clockText() {
         boolean h24 = store.getb("con_clock24", true);
-        return new SimpleDateFormat(h24 ? "HH:mm" : "h:mm a", Locale.getDefault()).format(new Date());
+        return new SimpleDateFormat(h24 ? "HH:mm" : "h:mm a", I18n.locale()).format(new Date());
     }
 
     private int battery() {
@@ -1437,7 +1437,7 @@ final class ConsoleMode extends FrameLayout {
         if (heroSub != null) {
             long lp = g == null ? 0 : store.lastPlayed(g.pkg);
             heroSub.setText(g == null ? "" : lp > 0
-                    ? "Terakhir dimainkan " + new SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(new Date(lp))
+                    ? "Terakhir dimainkan " + new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp))
                     : "Belum pernah dimainkan");
         }
         if (g != null && stage == ST_HOME) applyBackdrop(g);

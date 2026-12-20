@@ -177,7 +177,7 @@ final class MiruRoom extends FrameLayout {
             TextView t = u.tv(s, 11, u.text, false);
             t.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
             t.setBackground(u.rr(0x88000000, 14));
-            t.setOnClickListener(v -> send(s));
+            t.setOnClickListener(v -> send(I18n.tr(s)));
             u.press(t);
             chipRow.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
         }

@@ -255,5 +255,5 @@ final class Achievements {
         return out;
     }
 
-    static String dateText(long t) { return new SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(new Date(t)); }
+    static String dateText(long t) { return new SimpleDateFormat("d MMM yyyy", I18n.locale()).format(new Date(t)); }
 }
