@@ -1702,22 +1702,29 @@ final class ConsoleMode extends FrameLayout {
         sp.setMargins(dp(14), dp(8), dp(14), dp(8));
         nav.addView(sep, sp);
         nav.setPadding(dp(8), 0, dp(8), 0);
-        String[][] extra = {{"Pencapaian", Achievements.unlockedCount(store) + "/" + Achievements.ALL.length}, {"Pengaturan", ""}};
-        for (int i = 0; i < extra.length; i++) {
-            final int ei = i;
-            LinearLayout r = u.hbox();
-            r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setPadding(dp(15), dp(9), 0, dp(9));
-            TextView t = u.tv((i == 0 ? "\u2605  " : "\u2699  ") + I18n.t(extra[i][0]), 12, 0xAAFFFFFF, false);
-            t.setMaxLines(1);
-            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-            if (!extra[i][1].isEmpty()) {
-                TextView cn = u.tv(extra[i][1], 12, 0x88FFFFFF, false);
-                cn.setPadding(0, 0, dp(12), 0);
-                r.addView(cn);
-            }
-            r.setOnClickListener(v -> { host.tick(); if (ei == 0) openAch(); else toggleSettings(); });
+        {
+            LinearLayout r = u.vbox();
+            r.setPadding(dp(15), dp(9), dp(12), dp(9));
+            LinearLayout top = u.hbox();
+            TextView t = u.tv("\u2605  " + I18n.t("Pencapaian"), 12, 0xAAFFFFFF, false);
+            top.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            r.addView(top);
+            int gotN = Achievements.unlockedCount(store), totN = Achievements.ALL.length;
+            LinearLayout trk = u.hbox();
+            trk.setBackground(u.rr(0x22FFFFFF, 3));
+            View pb = new View(getContext());
+            pb.setBackground(u.rr(0xFFFFD76A, 3));
+            trk.addView(pb, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, gotN)));
+            trk.addView(new View(getContext()), new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, totN - gotN)));
+            r.addView(trk, u.lpm(-1, -2, 0, 6, 0, 0));
+            r.addView(u.tv(gotN + "/" + totN, 10, 0x88FFFFFF, false), u.lpm(-2, -2, 0, 3, 0, 0));
+            r.setOnClickListener(v -> { host.tick(); openAch(); });
             nav.addView(r);
+            LinearLayout r2 = u.hbox();
+            r2.setPadding(dp(15), dp(9), 0, dp(9));
+            r2.addView(u.tv("\u2699  " + I18n.t("Pengaturan"), 12, 0xAAFFFFFF, false));
+            r2.setOnClickListener(v -> { host.tick(); toggleSettings(); });
+            nav.addView(r2);
         }
         navSv.addView(nav);
         side.addView(navSv, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -2200,8 +2207,8 @@ final class ConsoleMode extends FrameLayout {
         for (Achievements.A a : Achievements.ALL) if (Achievements.unlockedAt(store, a.id) == 0) order.add(a);
         for (int i = 0; i < order.size(); i += 2) {
             LinearLayout row = u.hbox();
-            row.addView(achCard(order.get(i), m), new LinearLayout.LayoutParams(0, -2, 1f));
-            if (i + 1 < order.size()) row.addView(achCard(order.get(i + 1), m), u.lpm(0, -2, 8, 0, 0, 0));
+            row.addView(achCard(order.get(i), m), new LinearLayout.LayoutParams(0, -1, 1f));
+            if (i + 1 < order.size()) row.addView(achCard(order.get(i + 1), m), u.lpm(0, -1, 8, 0, 0, 0));
             else row.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1f));
             ((LinearLayout.LayoutParams) row.getChildAt(1).getLayoutParams()).weight = 1f;
             list.addView(row, u.lpm(-1, -2, 0, 0, 0, 8));
@@ -2216,26 +2223,75 @@ final class ConsoleMode extends FrameLayout {
         ov.animate().alpha(1f).setDuration(180).start();
     }
 
+    private static final String[] ACH_GLYPH = {"\u25B6", "\u25C6", "\u25CF", "\u25A6", "\u2665", "\u25AD", "\u270E", "\u25A4", "\u263A", "\u263E",
+            "\u2600", "\u2691", "\u26A1", "\u2302", "\u2699", "\u21BB", "\u273F", "\u2709", "\u2690", "\u2726",
+            "\u25B7", "\u266B", "\u2605", "\u263B", "\u2606", "\u21C4", "\u2637", "\u263D", "\u2600", "\u2740"};
+    private static final int[][] TIER_C = {{0xFFE0A070, 0xFF8A4F22}, {0xFFE8EEF8, 0xFF8E9BB0}, {0xFFFFE27A, 0xFFD9A100}, {0xFF9CF2FF, 0xFF3FA9D6}, {0xFFFFA6F0, 0xFF8E5CFF}};
+    private static final String[] TIER_N = {"Perunggu", "Perak", "Emas", "Platinum", "Legenda"};
+
+    private static int tierOf(Achievements.A a) {
+        if (a.goal < 0) return 4;
+        if (a.goal <= 1) return 0;
+        if (a.goal <= 10) return 1;
+        if (a.goal <= 50) return 2;
+        return 3;
+    }
+
+    /** medali buatan sendiri: cincin gradasi sesuai tingkat, cakram gelap, simbol di tengah */
+    private static final class MedalView extends View {
+        final int tier; final boolean on; final String glyph;
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        MedalView(Context c, int tier, boolean on, String glyph) { super(c); this.tier = tier; this.on = on; this.glyph = glyph; }
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f, r = Math.min(w, h) / 2f - 1f;
+            int c1 = on ? TIER_C[tier][0] : 0xFF4A4F5C, c2 = on ? TIER_C[tier][1] : 0xFF2B2F38;
+            p.setShader(new android.graphics.LinearGradient(0, 0, w, h, c1, c2, android.graphics.Shader.TileMode.CLAMP));
+            p.setStyle(Paint.Style.FILL);
+            cv.drawCircle(cx, cy, r, p);
+            p.setShader(null);
+            p.setColor(on ? 0xFF14161D : 0xFF1A1D25);
+            cv.drawCircle(cx, cy, r * 0.76f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1f, r * 0.05f));
+            p.setColor(on ? (c1 & 0xFFFFFF) | 0x88000000 : 0x33FFFFFF);
+            cv.drawCircle(cx, cy, r * 0.62f, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTextSize(r * 0.95f);
+            p.setColor(on ? c1 : 0x66FFFFFF);
+            cv.drawText(on ? glyph : "\u2022 \u2022", cx, cy + r * 0.32f, p);
+        }
+    }
+
     private View achCard(Achievements.A a, int[] m) {
         long at = Achievements.unlockedAt(store, a.id);
         boolean on = at > 0;
+        int tier = tierOf(a);
         LinearLayout c = u.hbox();
         c.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable bg = u.rr(on ? 0x26FFD76A : 0x12FFFFFF, 12);
-        if (on) bg.setStroke(Math.max(1, dp(1)), 0x66FFD76A);
+        GradientDrawable bg = u.rr(on ? 0xFF1C1B14 : 0xFF161922, 12);
+        bg.setStroke(dp(on ? 2 : 1), on ? TIER_C[tier][1] | 0xFF000000 : 0x26FFFFFF);
         c.setBackground(bg);
-        c.setPadding(dp(10), dp(9), dp(12), dp(9));
-        TextView star = u.tv(on ? "\u2605" : "\u2606", 17, on ? 0xFF3A2A00 : 0x77FFFFFF, true);
-        star.setGravity(Gravity.CENTER);
-        star.setBackground(u.rr(on ? 0xFFFFD76A : 0x22FFFFFF, 100));
-        c.addView(star, u.lpm(dp(38), dp(38), 0, 0, 10, 0));
+        c.setPadding(dp(11), dp(10), dp(12), dp(10));
+        c.setMinimumHeight(dp(76));
+        String gl = ACH_GLYPH[Math.max(0, Math.min(ACH_GLYPH.length - 1, a.metric))];
+        c.addView(new MedalView(getContext(), tier, on, gl), u.lpm(dp(46), dp(46), 0, 0, 11, 0));
         LinearLayout t = u.vbox();
-        t.addView(u.tv(a.title, 13, on ? 0xFFFFFFFF : 0xCCFFFFFF, true));
-        t.addView(u.tv(a.desc, 10, 0x99FFFFFF, false));
-        final int gl = Achievements.goalOf(a);
-        int val = Math.min(gl, m[a.metric]);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout tl = u.hbox();
+        tl.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ti = u.tv(a.title, 13, on ? 0xFFFFFFFF : 0xCCFFFFFF, true);
+        tl.addView(ti, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView chip = u.tv(TIER_N[tier], 9, on ? 0xFF14161D : 0x99FFFFFF, true);
+        chip.setPadding(dp(7), dp(2), dp(7), dp(2));
+        chip.setBackground(u.rr(on ? TIER_C[tier][0] | 0xFF000000 : 0x22FFFFFF, 20));
+        tl.addView(chip);
+        t.addView(tl);
+        t.addView(u.tv(a.desc, 10, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 0));
+        final int gl2 = Achievements.goalOf(a);
+        int val = Math.min(gl2, m[a.metric]);
         if (on) {
-            t.addView(u.tv("Terbuka " + Achievements.dateText(at), 10, 0xFFFFD76A, false), u.lpm(-2, -2, 0, 4, 0, 0));
+            t.addView(u.tv("\u2713 " + I18n.t("Terbuka") + " " + Achievements.dateText(at), 10, TIER_C[tier][0] | 0xFF000000, false), u.lpm(-2, -2, 0, 4, 0, 0));
         } else {
             LinearLayout pr = u.hbox();
             pr.setGravity(Gravity.CENTER_VERTICAL);
@@ -2245,9 +2301,9 @@ final class ConsoleMode extends FrameLayout {
             b.setBackground(u.rr(u.accent, 3));
             View r = new View(getContext());
             tr.addView(b, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, val)));
-            tr.addView(r, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, gl - val)));
+            tr.addView(r, new LinearLayout.LayoutParams(0, dp(4), Math.max(0.0001f, gl2 - val)));
             pr.addView(tr, new LinearLayout.LayoutParams(0, -2, 1f));
-            pr.addView(u.tv(val + "/" + gl, 10, 0xAAFFFFFF, false), u.lpm(-2, -2, 8, 0, 0, 0));
+            pr.addView(u.tv(val + "/" + gl2, 10, 0xAAFFFFFF, false), u.lpm(-2, -2, 8, 0, 0, 0));
             t.addView(pr, u.lpm(-1, -2, 0, 5, 0, 0));
         }
         c.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
