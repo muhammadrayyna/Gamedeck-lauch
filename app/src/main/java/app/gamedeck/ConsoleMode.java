@@ -1658,8 +1658,10 @@ final class ConsoleMode extends FrameLayout {
     }
 
     // ------------------------------------------------------------ tata letak V3: rel ikon kiri, hero, daftar game di kanan
-    private boolean sideOn;
+    private boolean sideOn, sideHidden, sideNeedStart = true;
     private int sideCs, sidePw;
+    private View sideClock;
+    private TextView sideChev;
 
     private void buildHomeSide() {
         tabViews.clear();
@@ -1667,6 +1669,8 @@ final class ConsoleMode extends FrameLayout {
         cur = listFor(tab);
         if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
         v3On = false;
+        if (sideNeedStart) { sel = cur.size() > 1 ? 1 : 0; sideNeedStart = false; }
+        sideHidden = store.getb("con_sidehide", false);
         bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
         FrameLayout f = new FrameLayout(getContext());
         int railW = Math.round(sw() * 0.065f);
@@ -1737,6 +1741,7 @@ final class ConsoleMode extends FrameLayout {
         ckp.rightMargin = sidePw + dp(16);
         ckp.topMargin = Math.round(sh() * 0.05f);
         f.addView(ck, ckp);
+        sideClock = ck;
 
         // hero: judul, keterangan, tombol
         LinearLayout hero = u.vbox();
@@ -1801,26 +1806,56 @@ final class ConsoleMode extends FrameLayout {
             shelf.addView(em, el);
         }
         f.addView(shelf, new LayoutParams(sidePw, -1, Gravity.END));
-        TextView chev = u.tv("\u2039", 16, 0xFFFFFFFF, true);
+        final TextView chev = u.tv(sideHidden ? "\u2039" : "\u203A", 16, 0xFFFFFFFF, true);
+        sideChev = chev;
         chev.setGravity(Gravity.CENTER);
         chev.setBackground(u.rr(0xFF14161B, 8));
-        LayoutParams cvp = new LayoutParams(dp(18), dp(38), Gravity.END | Gravity.CENTER_VERTICAL);
-        cvp.rightMargin = sidePw - dp(9);
+        LayoutParams cvp = new LayoutParams(dp(20), dp(44), Gravity.END | Gravity.CENTER_VERTICAL);
+        cvp.rightMargin = sidePw - dp(10);
         f.addView(chev, cvp);
+        chev.setOnClickListener(v -> {
+            host.tick();
+            sideHidden = !sideHidden;
+            store.putb("con_sidehide", sideHidden);
+            applySideHidden(true);
+        });
 
         swap(f);
         focusSel(false);
-        shelf.setTranslationX(sidePw);
-        shelf.animate().translationX(0).setDuration(420).setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
+        if (sideHidden) applySideHidden(false);
+        else {
+            shelf.setTranslationX(sidePw);
+            shelf.animate().translationX(0).setDuration(420).setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
+        }
+    }
+
+    /** tutup atau buka panel game di kanan */
+    private void applySideHidden(boolean animate) {
+        if (shelf == null || sideChev == null) return;
+        float sx = sideHidden ? sidePw : 0f;
+        float cx = sideHidden ? sidePw - dp(10) : 0f;
+        sideChev.setText(sideHidden ? "\u2039" : "\u203A");
+        if (animate) {
+            android.view.animation.Interpolator ip = new android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f);
+            shelf.animate().translationX(sx).setDuration(320).setInterpolator(ip).start();
+            sideChev.animate().translationX(cx).setDuration(320).setInterpolator(ip).start();
+            if (sideClock != null) sideClock.animate().translationX(sideHidden ? sidePw : 0f).setDuration(320).setInterpolator(ip).start();
+        } else {
+            shelf.setTranslationX(sx);
+            sideChev.setTranslationX(cx);
+            if (sideClock != null) sideClock.setTranslationX(sideHidden ? sidePw : 0f);
+        }
     }
 
     private void placeSide(View c, int i, boolean on, boolean animate) {
-        int d = i - sel, ad = Math.abs(d);
-        float step = sideCs * 1.06f;
+        int n = cur.size();
+        int cc = n >= 3 ? Math.max(1, Math.min(n - 2, sel)) : sel;
+        int d = i - cc, ad = Math.abs(d);
+        float step = sideCs * 1.08f;
         float cy = sh() / 2f;
-        float ty = cy - sideCs / 2f + d * step + Math.signum(d) * sideCs * 0.1f;
-        float sc = d == 0 ? 1.12f : 0.9f;
-        float al = ad <= 2 ? (d == 0 ? 1f : 0.85f) : 0f;
+        float ty = cy - sideCs / 2f + d * step + Math.signum(d) * sideCs * 0.12f;
+        float sc = on ? 1.12f : 0.9f;
+        float al = ad <= 2 ? (on ? 1f : 0.85f) : 0f;
         float tx = (sidePw - sideCs) / 2f;
         c.setPivotX(sideCs / 2f);
         c.setPivotY(sideCs / 2f);
@@ -2246,6 +2281,7 @@ final class ConsoleMode extends FrameLayout {
         tab = t;
         sel = 0;
         v3NeedCenter = true;
+        sideNeedStart = true;
         store.puti("con_curtab", t);
         if (stage == ST_LIB) buildLib(); else buildHome();
     }
