@@ -103,6 +103,11 @@ final class I18n {
         if (c != null) return c;
         if (!loaded) load();
         String out = translate(s);
+        if (out.equals(s) && s.length() > 2 && s.equals(s.toUpperCase(Locale.ROOT)) && !s.equals(s.toLowerCase(Locale.ROOT))) {
+            String cap = Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase(Locale.ROOT);
+            String r = translate(cap);
+            if (!r.equals(cap)) out = r.toUpperCase(Locale.ROOT);
+        }
         if (CACHE.size() > 3000) CACHE.clear();
         CACHE.put(s, out);
         return out;
