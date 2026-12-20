@@ -2226,12 +2226,28 @@ final class ConsoleMode extends FrameLayout {
         v2Recent = u.hbox();
         p2.addView(v2Recent);
         colp.addView(p2, u.lpm(-1, -2, 0, 8, 0, 0));
-        f.addView(colp, fp(pw, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.035f, 0.12f));
+        f.addView(colp, fp(pw, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.035f, 0.14f));
     }
 
-    private void updateV2(GameInfo g) {
+    /** posisi tetap tiap kartu: deretan tidak bergeser, hanya kartu terpilih melebar di tempatnya */
+    private float v2SlotX(int i) {
+        float stp = v2Cs + v2Gap;
+        float xs = v2X0 + sel * stp;
+        float off = Math.max(0f, xs + v2WW - sw() * 0.93f);
+        return v2X0 + i * stp + (i > sel ? v2WW - v2Cs : 0f) - off;
+    }
+
+    private void updateV2(GameInfo g, boolean animate) {
         if (v2Wide == null || v2Title == null) return;
         if (g == null) return;
+        float wx = v2SlotX(sel);
+        if (animate) {
+            v2Wide.animate().translationX(wx).setDuration(380).setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
+            v2Title.setAlpha(0f);
+            v2Title.animate().alpha(1f).setDuration(380).setStartDelay(80).start();
+            v2Cover.setAlpha(0f);
+            v2Cover.animate().alpha(1f).setDuration(380).setStartDelay(80).start();
+        } else v2Wide.setTranslationX(wx);
         v2Title.setText(g.label);
         Drawable cv = host.cover(g);
         v2Cover.setImageDrawable(cv);
@@ -2335,11 +2351,10 @@ final class ConsoleMode extends FrameLayout {
             } else if (stage == ST_HOME && v2On) {
                 c.setPivotX(0f);
                 c.setPivotY(0f);
-                int dd = i - sel;
-                float tx2 = dd == 0 ? v2X0 : dd > 0 ? v2X0 + v2WW + v2Gap + (dd - 1) * (v2Cs + v2Gap) : v2X0 - v2Cs - v2Gap;
-                float al2 = dd == 0 ? 0f : dd < 0 ? 0f : 1f;
+                float tx2 = v2SlotX(i);
+                float al2 = i == sel ? 0f : tx2 < -v2Cs * 0.6f || tx2 > sw() ? 0f : tx2 < 0f ? 0.4f : 1f;
                 float ty2 = (v2WH - v2Cs) / 2f;
-                if (animate) c.animate().translationX(tx2).translationY(ty2).alpha(al2).setDuration(dur).start();
+                if (animate) c.animate().translationX(tx2).translationY(ty2).alpha(al2).setDuration(380).setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)).start();
                 else { c.setTranslationX(tx2); c.setTranslationY(ty2); c.setAlpha(al2); }
             } else if (stage == ST_HOME) {
                 c.setPivotX(0f);
@@ -2390,7 +2405,7 @@ final class ConsoleMode extends FrameLayout {
                     : "Belum pernah dimainkan");
         }
         if (g != null && stage == ST_HOME) applyBackdrop(g);
-        if (stage == ST_HOME && v2On && !v3On) updateV2(g);
+        if (stage == ST_HOME && v2On && !v3On) updateV2(g, animate);
         if (stage == ST_HOME && v3On) updateV3(g);
         if (stage == ST_HOME && sideOn) updateSide(g, animate);
         if (false) {
