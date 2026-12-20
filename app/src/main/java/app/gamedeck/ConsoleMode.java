@@ -1063,7 +1063,7 @@ final class ConsoleMode extends FrameLayout {
         } else if (so == 2) {
             Collections.sort(all, (a, b) -> b.label.compareToIgnoreCase(a.label));
         } else if (so == 3) {
-            Collections.sort(all, (a, b) -> Integer.compare(store.launchCount(b.pkg), store.launchCount(a.pkg)));
+            Collections.sort(all, (a, b) -> Long.compare(store.launchCount(b.pkg), store.launchCount(a.pkg)));
         } else {
             Collections.sort(all, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
         }
@@ -1584,7 +1584,7 @@ final class ConsoleMode extends FrameLayout {
         TextView av = u.tv(un.substring(0, 1).toUpperCase(Locale.ROOT), 15, 0xFFFFFFFF, true);
         av.setGravity(Gravity.CENTER);
         av.setBackground(u.rr(u.accent, 40));
-        head.addView(av, u.lpm(34, 34, 0, 0, 10, 0));
+        head.addView(av, u.lpm(dp(34), dp(34), 0, 0, 10, 0));
         TextView nm = u.tv(un, 13, 0xFFFFFFFF, true);
         nm.setMaxLines(1);
         head.addView(nm);
@@ -1694,7 +1694,7 @@ final class ConsoleMode extends FrameLayout {
                 fillLibGrid();
             }
         });
-        bar.addView(et, u.lpm(dp2(150), -2, 0, 0, 8, 0));
+        bar.addView(et, u.lpm(dp(150), -2, 0, 0, 8, 0));
         TextView rnd = libBtn("\u2684 " + I18n.t("Acak"), false);
         rnd.setOnClickListener(v -> {
             host.tick();
