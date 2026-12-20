@@ -1542,112 +1542,50 @@ final class ConsoleMode extends FrameLayout {
         TextView ck = clockView(15);
         f.addView(ck, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.05f, 0));
 
-        // deretan kartu di bagian bawah
-        v3Cs = Math.round(sw() * 0.115f * cardMul());
-        v3Cw = v3Cs;
-        v3Gap = Math.round(v3Cs * 0.12f);
-        v3X0 = (sw() - v3Cs) / 2;
+        // karusel kartu potret di tengah layar
+        v3Cs = Math.round(sh() * 0.5f * cardMul());
+        v3Cw = Math.round(v3Cs * 0.74f);
+        v3Gap = Math.round(v3Cs * 0.1f);
+        v3X0 = (sw() - v3Cw) / 2;
         v3First = 0;
         v3Shift = 0f;
         v3BannerOn = false;
+        v3MediaIdx = -1;
+        v3Cards.clear();
         shelfCs = v3Cs;
         shelfGap = v3Gap;
-        shelf = new Shelf(getContext(), Math.round(v3Cs * 0.6f), d -> {
+        shelf = new Shelf(getContext(), Math.round(v3Cw * 0.5f), d -> {
             int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
             if (ns != sel) { sel = ns; focusSel(true); }
         });
         shelf.setClipChildren(false);
         for (int i = 0; i < cur.size(); i++) {
-            View c = card(cur.get(i), i, v3Cs);
-            c.setCameraDistance(sw() * 3f);
-            cards.add(c);
-            shelf.addView(c, new LayoutParams(v3Cw, v3Cs, Gravity.TOP | Gravity.START));
+            V3Card vc = makeV3Card(cur.get(i), i);
+            vc.root.setCameraDistance(sw() * 3f);
+            v3Cards.add(vc);
+            cards.add(vc.root);
+            shelf.addView(vc.root, new LayoutParams(v3Cw, v3Cs, Gravity.TOP | Gravity.START));
         }
-        // info di atas kartu terpilih: persentase dan tombol main
-        int iw = Math.round(v3Cw * 1.15f), ih = Math.round(v3Cs * 0.55f);
-        v3Info = u.vbox();
-        v3Info.setGravity(Gravity.BOTTOM);
-        v3Info.setPadding(dp(8), dp(4), dp(8), dp(7));
-        GradientDrawable ig = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xDD000000});
-        float rr3 = dp(12);
-        ig.setCornerRadii(new float[]{0, 0, 0, 0, rr3, rr3, rr3, rr3});
-        v3Info.setBackground(ig);
-        v3Pct = u.tv("0%", 15, 0xFFFFFFFF, true);
-        v3Info.addView(v3Pct);
-        v3Info.addView(u.tv("Porsi main", 8, 0xBBFFFFFF, false));
-        TextView pl = u.tv("\u25B6 " + I18n.t("Main"), 9, 0xFFFFFFFF, true);
-        pl.setPadding(dp(8), dp(2), dp(8), dp(2));
-        pl.setBackground(u.rr(0x44FFFFFF, 10));
-        v3Info.addView(pl, u.lpm(-2, -2, 0, 3, 0, 0));
-        v3Info.setOnClickListener(v -> { host.tick(); launchSel(); });
-        shelf.addView(v3Info, new LayoutParams(iw, ih, Gravity.TOP | Gravity.START));
-        v3Info.setTranslationX(sw() / 2f - iw / 2f);
-        v3Info.setTranslationY(v3Cs * 0.25f + v3Cs * 1.075f - ih);
-        v3Info.setTranslationZ(dp(40));
-        v3InfoW = iw;
-        v3Info.setVisibility(cur.isEmpty() ? GONE : VISIBLE);
-        // kartu banner game: muncul di samping kartu terpilih saat pilihan berhenti
-        v3Bw = Math.round(v3Cs * 1.9f);
-        v3Banner = new FrameLayout(getContext());
-        v3Banner.setClipToOutline(true);
-        final int brad = dp(16);
-        v3Banner.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), brad); }
-        });
-        v3Banner.setBackground(u.rr(0xFF10131B, 16));
-        v3BannerImg = new ImageView(getContext());
-        v3BannerImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        v3Banner.addView(v3BannerImg, new FrameLayout.LayoutParams(-1, -1));
-        View bsh = new View(getContext());
-        bsh.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xCC000000}));
-        v3Banner.addView(bsh, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout bt = u.vbox();
-        bt.setPadding(dp(12), 0, dp(12), dp(10));
-        bt.setGravity(Gravity.BOTTOM);
-        v3BannerTitle = u.tv("", 13, 0xFFFFFFFF, true);
-        v3BannerTitle.setMaxLines(1);
-        bt.addView(v3BannerTitle);
-        v3BannerSub = u.tv("", 9, 0xBBFFFFFF, false);
-        bt.addView(v3BannerSub);
-        v3Banner.addView(bt, new FrameLayout.LayoutParams(-1, -1));
-        v3Banner.setOnClickListener(v -> { host.tick(); launchSel(); });
-        shelf.addView(v3Banner, new LayoutParams(v3Bw, v3Cs, Gravity.TOP | Gravity.START));
-        v3Banner.setAlpha(0f);
-        v3Banner.setVisibility(GONE);
-        v3Banner.setTranslationZ(dp(20));
-        v3Banner.setTranslationY(v3Cs * 0.25f);
         if (cur.isEmpty()) {
             TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 12, 0xAAFFFFFF, false);
             LayoutParams el = new LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-            el.leftMargin = v3X0;
+            el.leftMargin = sw() / 2 - dp(100);
             el.topMargin = v3Cs / 2;
             shelf.addView(em, el);
         }
-        LayoutParams sl = new LayoutParams(-1, Math.round(v3Cs * 1.5f), Gravity.TOP);
-        sl.topMargin = Math.round(sh() * 0.77f - v3Cs * 1.25f);
+        LayoutParams sl = new LayoutParams(-1, Math.round(v3Cs * 1.2f), Gravity.TOP);
+        sl.topMargin = Math.round(sh() * 0.11f);
         f.addView(shelf, sl);
 
-        // judul kecil di atas kartu (atau logo PNG)
-        LinearLayout hero = u.vbox();
+        // judul disimpan di kartu; objek ini hanya agar logika umum tetap jalan
         heroLogo = new ImageView(getContext());
-        heroLogo.setAdjustViewBounds(true);
-        heroLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        heroLogo.setMaxHeight(Math.round(sh() * 0.1f));
-        heroLogo.setMaxWidth(Math.round(sw() * 0.3f));
         heroLogo.setVisibility(GONE);
-        hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        v3Hero = hero;
-        hero.addView(heroLogo, new LinearLayout.LayoutParams(-2, -2));
-        heroTitle = u.tv("", 19, 0xFFFFFFFF, true);
-        heroTitle.setGravity(Gravity.CENTER);
-        heroTitle.setMaxLines(1);
-        heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        hero.addView(heroTitle);
+        heroTitle = u.tv("", 12, 0xFFFFFFFF, true);
+        heroTitle.setVisibility(GONE);
         heroSub = null;
         heroTag = null;
-        LayoutParams hl = new LayoutParams(-1, -2, Gravity.TOP | Gravity.START);
-        hl.topMargin = Math.round(sh() * 0.77f - v3Cs * 1.25f) - dp(36);
-        f.addView(hero, hl);
+        v3Hero = null;
+        v3Pct = null;
 
         // dok tombol: ikon digambar sendiri, latar tipis
         LinearLayout dock = u.hbox();
@@ -1699,14 +1637,97 @@ final class ConsoleMode extends FrameLayout {
         focusSel(false);
     }
 
+    private static final class V3Card {
+        FrameLayout root, slot;
+        ImageView art;
+        TextView title, sub, pct, play;
+        View grad;
+    }
+
+    private final List<V3Card> v3Cards = new ArrayList<>();
+    private int v3MediaIdx = -1;
+
+    private V3Card makeV3Card(final GameInfo g, final int idx) {
+        final V3Card vc = new V3Card();
+        FrameLayout r = new FrameLayout(getContext());
+        vc.root = r;
+        r.setClipToOutline(true);
+        final int rad = dp(18);
+        r.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), rad); }
+        });
+        r.setBackground(u.rr(0xFF0E1118, 18));
+        Drawable cv = host.cover(g);
+        ImageView bg = new ImageView(getContext());
+        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bg.setImageDrawable(cv);
+        bg.setScaleX(1.6f);
+        bg.setScaleY(1.6f);
+        r.addView(bg, new FrameLayout.LayoutParams(-1, -1));
+        View dark = new View(getContext());
+        dark.setBackgroundColor(0xB3000000);
+        r.addView(dark, new FrameLayout.LayoutParams(-1, -1));
+        int as = Math.round(v3Cw * 0.84f), am = Math.round(v3Cw * 0.08f);
+        vc.art = new ImageView(getContext());
+        vc.art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        vc.art.setImageDrawable(cv);
+        vc.art.setClipToOutline(true);
+        final int ar = dp(14);
+        vc.art.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), ar); }
+        });
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(as, as, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        alp.topMargin = am;
+        r.addView(vc.art, alp);
+        vc.slot = new FrameLayout(getContext());
+        r.addView(vc.slot, new FrameLayout.LayoutParams(-1, -1));
+        vc.grad = new View(getContext());
+        vc.grad.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0x00000000, 0xDD000000}));
+        vc.grad.setAlpha(0f);
+        r.addView(vc.grad, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout tx = u.vbox();
+        tx.setGravity(Gravity.BOTTOM);
+        tx.setPadding(dp(12), 0, dp(12), dp(12));
+        vc.title = u.tv(g.label, 13, 0xFFFFFFFF, true);
+        vc.title.setMaxLines(1);
+        vc.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tx.addView(vc.title);
+        long lp = store.lastPlayed(g.pkg);
+        vc.sub = u.tv(lp > 0 ? new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp)) : I18n.t("Belum pernah dimainkan"), 9, 0xBBFFFFFF, false);
+        vc.sub.setMaxLines(1);
+        tx.addView(vc.sub);
+        LinearLayout br = u.hbox();
+        br.setGravity(Gravity.CENTER_VERTICAL);
+        vc.pct = u.tv("", 11, 0xFFFFFFFF, true);
+        br.addView(vc.pct, u.lpm(-2, -2, 0, 0, 8, 0));
+        vc.play = u.tv("\u25B6 " + I18n.t("Main"), 10, 0xFFFFFFFF, true);
+        vc.play.setPadding(dp(10), dp(3), dp(10), dp(3));
+        vc.play.setBackground(u.rr(0x55FFFFFF, 12));
+        vc.play.setOnClickListener(v -> { host.tick(); launchSel(); });
+        br.addView(vc.play);
+        br.setVisibility(GONE);
+        br.setTag("bar");
+        tx.addView(br, u.lpm(-2, -2, 0, 5, 0, 0));
+        r.addView(tx, new FrameLayout.LayoutParams(-1, -1));
+        r.setOnClickListener(v -> {
+            host.tick();
+            if (sel == idx) launchSel(); else { sel = idx; focusSel(true); }
+        });
+        r.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
+        return vc;
+    }
+
     private void updateV3(GameInfo g) {
-        if (v3Pct == null || g == null) return;
+        if (g == null) return;
         long tot = 0;
         for (GameInfo x : listFor(0)) tot += store.launchCount(x.pkg);
         long mine = store.launchCount(g.pkg);
-        v3Pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "%");
-        v3Info.animate().translationX(sw() / 2f + v3Shift - v3InfoW / 2f).setDuration(170).start();
-        if (v3Hero != null) v3Hero.animate().translationX(v3Shift).setDuration(170).start();
+        for (int i = 0; i < v3Cards.size(); i++) {
+            V3Card vc = v3Cards.get(i);
+            View bar = vc.pct.getParent() instanceof View ? (View) vc.pct.getParent() : null;
+            if (bar != null) bar.setVisibility(i == sel ? VISIBLE : GONE);
+            if (i == sel) vc.pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "% " + I18n.t("Porsi main"));
+        }
         removeCallbacks(v3Rest);
         postDelayed(v3Rest, 700);
     }
@@ -1714,15 +1735,13 @@ final class ConsoleMode extends FrameLayout {
     /** posisi satu kartu pada karusel: kartu terpilih di tengah, tetangga miring menghadap tengah */
     private void placeV3(View c, int i, boolean on, boolean animate, int dur) {
         int d = i - sel, ad = Math.abs(d);
-        float cx = sw() / 2f + v3Shift;
-        float center = cx - v3Cw / 2f;
+        float center = sw() / 2f - v3Cw / 2f;
         float sg = Math.signum(d);
-        float tx = d == 0 ? center : center + sg * (v3Cs * 0.32f + ad * v3Cs * 0.5f);
-        float al = ad == 0 ? 1f : ad == 1 ? 0.95f : ad == 2 ? 0.7f : ad == 3 ? 0.4f : 0f;
-        if (v3BannerOn && d > 0) al = 0f;
-        float rot = d == 0 ? 0f : sg * 38f;
-        float sc = d == 0 ? 1.15f : ad == 1 ? 0.88f : 0.8f;
-        float ty = v3Cs * 0.25f;
+        float tx = d == 0 ? center : center + sg * (v3Cw * 0.84f + (ad - 1) * v3Cw * 0.46f);
+        float al = ad == 0 ? 1f : ad == 1 ? 0.95f : ad == 2 ? 0.75f : ad == 3 ? 0.45f : 0f;
+        float rot = d == 0 ? 0f : sg * 32f;
+        float sc = d == 0 ? 1.08f : ad == 1 ? 0.9f : 0.82f;
+        float ty = v3Cs * 0.1f;
         c.setPivotX(v3Cw / 2f);
         c.setPivotY(v3Cs / 2f);
         c.setTranslationZ(dp(30) - ad * dp(6));
@@ -1730,53 +1749,49 @@ final class ConsoleMode extends FrameLayout {
         else { c.setTranslationX(tx); c.setTranslationY(ty); c.setScaleX(sc); c.setScaleY(sc); c.setRotationY(rot); c.setAlpha(al); }
     }
 
-    /** pilihan berubah: sembunyikan banner dan kembalikan susunan ke tengah */
+    /** pilihan berubah: tutup banner di kartu sebelumnya */
     private void v3Reset() {
         removeCallbacks(v3Rest);
-        if (v3Banner != null && v3BannerOn) {
-            v3BannerOn = false;
-            v3Banner.animate().alpha(0f).setDuration(120).withEndAction(() -> { if (!v3BannerOn) v3Banner.setVisibility(GONE); }).start();
+        if (v3MediaIdx >= 0 && v3MediaIdx < v3Cards.size()) {
+            V3Card vc = v3Cards.get(v3MediaIdx);
+            vc.slot.removeAllViews();
+            vc.art.setAlpha(1f);
+            vc.grad.setAlpha(0f);
         }
-        v3Shift = 0f;
+        v3MediaIdx = -1;
+        v3BannerOn = false;
     }
 
-    /** pilihan sudah berhenti: tampilkan kartu banner di samping kartu terpilih */
+    /** pilihan sudah berhenti: banner (video bila ada) tampil di dalam kartu terpilih */
     private void v3ShowBanner() {
-        if (stage != ST_HOME || !v3On || v3Banner == null || sel < 0 || sel >= cur.size()) return;
-        final GameInfo g = cur.get(sel);
-        v3BannerTitle.setText(g.label);
-        long lp = store.lastPlayed(g.pkg);
-        v3BannerSub.setText(lp > 0 ? I18n.t("Terakhir dimainkan") + " " + new SimpleDateFormat("d MMM, HH:mm", I18n.locale()).format(new Date(lp)) : I18n.t("Belum pernah dimainkan"));
-        v3ThumbPkg = g.pkg;
-        java.io.File bi = bannerImg(getContext(), g.pkg);
+        if (stage != ST_HOME || !v3On || sel < 0 || sel >= v3Cards.size() || sel >= cur.size()) return;
+        GameInfo g = cur.get(sel);
+        V3Card vc = v3Cards.get(sel);
         java.io.File bv = bannerVid(getContext(), g.pkg);
-        android.graphics.Bitmap bm = bi.exists() ? decode(bi, 900) : null;
-        if (bm != null) v3BannerImg.setImageBitmap(bm);
-        else {
-            v3BannerImg.setImageDrawable(host.cover(g));
-            if (bv.exists()) {
-                final String path = bv.getAbsolutePath();
-                new Thread(() -> {
-                    try {
-                        android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
-                        mr.setDataSource(path);
-                        final android.graphics.Bitmap fr = mr.getFrameAtTime(1000000);
-                        mr.release();
-                        if (fr != null) post(() -> { if (g.pkg.equals(v3ThumbPkg)) v3BannerImg.setImageBitmap(fr); });
-                    } catch (Throwable ignore) { }
-                }).start();
+        java.io.File bi = bannerImg(getContext(), g.pkg);
+        View media = null;
+        if (store.getb("con_video", true) && bv.exists()) {
+            VideoWallView vv = new VideoWallView(getContext(), bv);
+            vv.setVolume(0f);
+            media = vv;
+        } else if (bi.exists()) {
+            android.graphics.Bitmap bm = decode(bi, 900);
+            if (bm != null) {
+                ImageView iv = new ImageView(getContext());
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setImageBitmap(bm);
+                media = iv;
             }
         }
+        if (media == null) return;
+        vc.slot.removeAllViews();
+        media.setAlpha(0f);
+        vc.slot.addView(media, new FrameLayout.LayoutParams(-1, -1));
+        media.animate().alpha(1f).setDuration(350).start();
+        vc.art.animate().alpha(0f).setDuration(350).start();
+        vc.grad.animate().alpha(1f).setDuration(350).start();
+        v3MediaIdx = sel;
         v3BannerOn = true;
-        v3Shift = -(v3Bw + v3Cs * 0.05f) / 2f;
-        float bx = sw() / 2f + v3Shift + v3Cs * 0.62f;
-        v3Banner.setTranslationX(bx - v3Cs * 0.3f);
-        v3Banner.setAlpha(0f);
-        v3Banner.setVisibility(VISIBLE);
-        v3Banner.animate().translationX(bx).alpha(1f).setDuration(260).start();
-        for (int i = 0; i < cards.size(); i++) placeV3(cards.get(i), i, i == sel, true, 260);
-        v3Info.animate().translationX(sw() / 2f + v3Shift - v3InfoW / 2f).setDuration(260).start();
-        if (v3Hero != null) v3Hero.animate().translationX(v3Shift).setDuration(260).start();
     }
 
     // ------------------------------------------------------------ tata letak V2
