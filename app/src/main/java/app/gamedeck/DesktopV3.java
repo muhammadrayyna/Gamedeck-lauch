@@ -536,6 +536,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         addWidget(cols.getChildCount());
         animateDesk = false;
         desk.setOnLongClickListener(v -> {
+            if (style == WIN) { winDeskMenu(u.dp(40) + leftW, u.dp(40) + topH); return true; }
             ctxMenu(u.dp(40) + leftW, u.dp(40) + topH, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…"},
                     new Runnable[]{host::addApps, () -> open(8), () -> open(9), this::reload, () -> open(4), this::styleMenu});
             return true;
@@ -1108,10 +1109,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
         LinearLayout left = u.vbox();
         left.setGravity(Gravity.CENTER_VERTICAL);
-        left.setPadding(u.dp(14), 0, 0, 0);
-        left.addView(u.tv(who(), 12, u.text, true));
+        left.setPadding(u.dp(14), 0, u.dp(10), 0);
+        left.addView(u.tv("\u2600  " + who(), 12, u.text, true));
         left.addView(u.tv(batteryText(), 10, u.muted, false));
-        left.setOnClickListener(v -> { host.tick(); host.quick(); });
+        left.setOnClickListener(v -> { host.tick(); winWidgets(); });
         u.press(left);
         bar.addView(left, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
 
@@ -1137,14 +1138,30 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
         LinearLayout right = u.hbox();
         right.setGravity(Gravity.CENTER_VERTICAL);
+        TextView chev = trayIcon("\u2303", this::winHidden);
+        chev.setTextSize(14);
+        right.addView(chev, new LinearLayout.LayoutParams(u.dp(26), -1));
+        LinearLayout sys = u.hbox();
+        sys.setGravity(Gravity.CENTER_VERTICAL);
+        sys.setPadding(u.dp(6), 0, u.dp(6), 0);
+        sys.setBackground(u.rr(0x0FFFFFFF, 6));
+        sys.addView(u.tv("\u25D4", 12, u.text, false), u.lpm(-2, -2, 0, 0, 7, 0));
+        sys.addView(u.tv("\uD83D\uDD0A", 11, u.text, false), u.lpm(-2, -2, 0, 0, 7, 0));
+        sys.addView(u.tv("\u25AD", 13, u.text, false));
+        sys.setOnClickListener(v -> { host.tick(); winQuick(); });
+        u.press(sys);
+        right.addView(sys, u.lpm(-2, u.dp(34), 0, 0, 2, 0));
         LinearLayout clk = u.vbox();
         clk.setGravity(Gravity.END);
         clk.setPadding(u.dp(8), 0, u.dp(8), 0);
         clk.addView(clock("HH:mm", 12, u.text, true));
-        clk.addView(clock("d/M/yyyy", 9, u.muted, false));
-        clk.setOnClickListener(v -> { host.tick(); host.quick(); });
+        clk.addView(clock("dd-MM-yyyy", 9, u.muted, false));
+        clk.setOnClickListener(v -> { host.tick(); winCalendar(); });
         u.press(clk);
         right.addView(clk);
+        TextView bell = trayIcon("\uD83D\uDD14", this::winCalendar);
+        bell.setTextSize(11);
+        right.addView(bell, new LinearLayout.LayoutParams(u.dp(28), -1));
         View sd = new View(getContext());
         sd.setBackgroundColor(0x33FFFFFF);
         sd.setOnClickListener(v -> { host.tick(); minimizeAll(); });
@@ -1183,6 +1200,242 @@ final class DesktopV3 extends FrameLayout implements Shell {
             u.press(cell);
             tasks.addView(cell, u.lpm(u.dp(40), u.dp(38), 0, 0, 2, 0));
         }
+    }
+
+    // ---- Windows: panel melayang (kalender, pengaturan cepat, widget, ikon tersembunyi)
+    private int calY, calM;
+
+    private GradientDrawable flyBg() {
+        GradientDrawable g = u.rr(0xF21A1D27, 14);
+        g.setStroke(u.dp(1), 0x2EFFFFFF);
+        return g;
+    }
+
+    private void winFly(View panel, int wdp, boolean end, int bottomExtraDp) {
+        openOverlay(0x00000000);
+        int w = Math.min(u.dp(wdp), Math.max(u.dp(200), getWidth() - insL - insR - u.dp(16)));
+        LayoutParams lp = new LayoutParams(w, -2);
+        lp.gravity = Gravity.BOTTOM | (end ? Gravity.END : Gravity.START);
+        lp.bottomMargin = insB + botH + u.dp(10 + bottomExtraDp);
+        if (end) lp.rightMargin = insR + u.dp(10); else lp.leftMargin = insL + u.dp(10);
+        panel.setBackground(flyBg());
+        panel.setElevation(u.dp(14));
+        overlay.addView(panel, lp);
+        panel.setAlpha(0f);
+        panel.setTranslationY(u.dp(18));
+        panel.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(new DecelerateInterpolator()).start();
+    }
+
+    private TextView flyBtn(String g, final Runnable r) {
+        TextView t = u.tv(g, 16, u.text, true);
+        t.setGravity(Gravity.CENTER);
+        t.setOnClickListener(v -> { host.tick(); r.run(); });
+        u.press(t);
+        return t;
+    }
+
+    /** kalender + notifikasi (jam/tanggal dan lonceng di bilah tugas) */
+    private void winCalendar() {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        calY = now.get(java.util.Calendar.YEAR);
+        calM = now.get(java.util.Calendar.MONTH);
+        LinearLayout panel = u.vbox();
+        panel.setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(12));
+        String d = new java.text.SimpleDateFormat("EEEE, d MMMM", new java.util.Locale("id", "ID")).format(now.getTime());
+        panel.addView(u.tv(d, 13, u.text, true));
+        panel.addView(u.tv("Tidak ada notifikasi baru", 10, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 8));
+        View sep = new View(getContext());
+        sep.setBackgroundColor(0x22FFFFFF);
+        panel.addView(sep, new LinearLayout.LayoutParams(-1, 1));
+        LinearLayout body = u.vbox();
+        panel.addView(body, u.lpm(-1, -2, 0, 8, 0, 0));
+        fillCal(body);
+        winFly(panel, 300, true, 0);
+    }
+
+    private void fillCal(final LinearLayout body) {
+        body.removeAllViews();
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int ty = c.get(java.util.Calendar.YEAR), tm = c.get(java.util.Calendar.MONTH), td = c.get(java.util.Calendar.DAY_OF_MONTH);
+        c.clear();
+        c.set(calY, calM, 1);
+        String title = new java.text.SimpleDateFormat("MMMM yyyy", new java.util.Locale("id", "ID")).format(c.getTime());
+        title = title.substring(0, 1).toUpperCase() + title.substring(1);
+        LinearLayout head = u.hbox();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView prev = flyBtn("\u2039", () -> { calM--; if (calM < 0) { calM = 11; calY--; } fillCal(body); });
+        TextView next = flyBtn("\u203A", () -> { calM++; if (calM > 11) { calM = 0; calY++; } fillCal(body); });
+        head.addView(u.tv(title, 12, u.text, true), u.lp(0, -2, 1f));
+        head.addView(prev, new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
+        head.addView(next, new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
+        body.addView(head, u.lpm(-1, -2, 4, 0, 0, 4));
+        String[] wd = {"M", "S", "S", "R", "K", "J", "S"};
+        LinearLayout hr = u.hbox();
+        for (String s : wd) {
+            TextView t = u.tv(s, 10, u.muted, true);
+            t.setGravity(Gravity.CENTER);
+            hr.addView(t, u.lp(0, u.dp(22), 1f));
+        }
+        body.addView(hr);
+        int first = c.get(java.util.Calendar.DAY_OF_WEEK) - 1;
+        int days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
+        int n = 0;
+        for (int r = 0; r < 6; r++) {
+            if (r * 7 - first >= days) break;
+            LinearLayout row = u.hbox();
+            for (int k = 0; k < 7; k++) {
+                int day = r * 7 + k - first + 1;
+                TextView t = u.tv(day >= 1 && day <= days ? String.valueOf(day) : "", 11, u.text, false);
+                t.setGravity(Gravity.CENTER);
+                if (day == td && calM == tm && calY == ty) {
+                    t.setTextColor(0xFF05060A);
+                    t.setBackground(u.rr(u.accent, 15));
+                }
+                row.addView(t, u.lp(0, u.dp(30), 1f));
+            }
+            body.addView(row);
+        }
+    }
+
+    private View qsTile(String glyph, String label, boolean on, final Runnable r) {
+        LinearLayout t = u.vbox();
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, u.dp(8), 0, u.dp(6));
+        t.setBackground(u.rr(on ? u.accent : 0x1FFFFFFF, 8));
+        t.addView(u.tv(glyph, 16, on ? 0xFF05060A : u.text, true));
+        TextView l = u.tv(label, 9, on ? 0xFF05060A : u.text, false);
+        l.setSingleLine(true);
+        l.setGravity(Gravity.CENTER);
+        t.addView(l, u.lpm(-2, -2, 0, 3, 0, 0));
+        t.setOnClickListener(v -> { host.tick(); r.run(); });
+        u.press(t);
+        return t;
+    }
+
+    private void sysPanel(String action) {
+        try {
+            Intent i = new Intent(action);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            toast("Tidak bisa membuka pengaturan itu");
+        }
+    }
+
+    /** pengaturan cepat (ikon Wi-Fi/suara/baterai di bilah tugas) */
+    private void winQuick() {
+        final LinearLayout panel = u.vbox();
+        panel.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(10));
+        final boolean dnd = host.dnd();
+        LinearLayout r1 = u.hbox();
+        LinearLayout r2 = u.hbox();
+        View[] t1 = {
+                qsTile("\u25D4", "Wi-Fi", true, () -> sysPanel(android.provider.Settings.ACTION_WIFI_SETTINGS)),
+                qsTile("\u21C5", "Internet", false, () -> sysPanel(android.provider.Settings.ACTION_WIRELESS_SETTINGS)),
+                qsTile("\u2735", "Bluetooth", false, () -> sysPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))};
+        View[] t2 = {
+                qsTile("\u263E", "Jangan ganggu", dnd, () -> {
+                    if (!host.policyOk()) { toast("Beri izin Jangan Ganggu dulu di Pengaturan"); host.settings(); }
+                    else { host.setDnd(!dnd); winQuick(); }
+                }),
+                qsTile("\u25D0", "Tema", false, () -> { int n = host.themeNames().length; host.setTheme((host.themeIndex() + 1) % Math.max(1, n)); }),
+                qsTile("\u2699", "Aksesibilitas", false, () -> sysPanel(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))};
+        for (View v : t1) r1.addView(v, u.lpm(0, -2, 0, 0, 6, 6) );
+        for (View v : t2) r2.addView(v, u.lpm(0, -2, 0, 0, 6, 0));
+        for (int i = 0; i < 3; i++) {
+            ((LinearLayout.LayoutParams) t1[i].getLayoutParams()).weight = 1f;
+            ((LinearLayout.LayoutParams) t2[i].getLayoutParams()).weight = 1f;
+        }
+        panel.addView(r1);
+        panel.addView(r2);
+        final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        LinearLayout vr = u.hbox();
+        vr.setGravity(Gravity.CENTER_VERTICAL);
+        vr.addView(u.tv("\uD83D\uDD0A", 13, u.text, false), u.lpm(-2, -2, 4, 0, 8, 0));
+        android.widget.SeekBar sb = new android.widget.SeekBar(getContext());
+        int mx = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        sb.setMax(mx);
+        sb.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(u.accent));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
+                if (fromUser) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, p, 0);
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar s) { }
+            public void onStopTrackingTouch(android.widget.SeekBar s) { }
+        });
+        vr.addView(sb, u.lp(0, -2, 1f));
+        panel.addView(vr, u.lpm(-1, -2, 0, 10, 0, 4));
+        LinearLayout fr = u.hbox();
+        fr.setGravity(Gravity.CENTER_VERTICAL);
+        String bt = batteryText();
+        fr.addView(u.tv("\u25AD  " + (bt.isEmpty() ? "Baterai" : bt), 11, u.text, false), u.lp(0, -2, 1f));
+        fr.addView(flyBtn("\u2699", () -> { closeOverlay(); host.settings(); }), new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
+        panel.addView(fr, u.lpm(-1, -2, 4, 4, 0, 0));
+        winFly(panel, 300, true, 0);
+    }
+
+    /** ikon tersembunyi (panah ^ di bilah tugas) */
+    private void winHidden() {
+        LinearLayout panel = u.hbox();
+        panel.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
+        List<GameInfo> gl = new ArrayList<>(host.games());
+        Collections.sort(gl, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+        for (int i = 0; i < Math.min(2, gl.size()); i++) {
+            final GameInfo g = gl.get(i);
+            View ic = dockIcon(g, 24);
+            ic.setOnClickListener(v -> { closeOverlay(); host.tick(); host.launch(g); });
+            panel.addView(ic, u.lpm(u.dp(30), u.dp(30), 0, 0, 6, 0));
+        }
+        panel.addView(flyBtn("\u263E", () -> { closeOverlay(); if (host.policyOk()) host.setDnd(!host.dnd()); else host.settings(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
+        panel.addView(flyBtn("\u25C6", () -> { closeOverlay(); host.miru(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
+        winFly(panel, 160, true, 0);
+        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+        lp.width = -2;
+        lp.rightMargin = insR + u.dp(70);
+        panel.setLayoutParams(lp);
+    }
+
+    /** widget (tile kiri bilah tugas) */
+    private void winWidgets() {
+        LinearLayout panel = u.vbox();
+        panel.setPadding(u.dp(16), u.dp(14), u.dp(16), u.dp(14));
+        panel.addView(u.tv("Hai, " + who(), 15, u.text, true));
+        TextClock tc = clock("HH:mm", 34, u.text, true);
+        panel.addView(tc, u.lpm(-2, -2, 0, 6, 0, 0));
+        TextClock dt = clock("EEEE, d MMMM", 12, u.muted, false);
+        dt.setTextLocale(new java.util.Locale("id", "ID"));
+        panel.addView(dt);
+        String bt = batteryText();
+        if (!bt.isEmpty()) panel.addView(u.tv("\u25AD  Baterai " + bt, 12, u.text, false), u.lpm(-2, -2, 0, 10, 0, 0));
+        List<GameInfo> gl = new ArrayList<>(host.games());
+        Collections.sort(gl, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+        panel.addView(u.tv("Terakhir dimainkan", 11, u.muted, true), u.lpm(-2, -2, 0, 12, 0, 6));
+        LinearLayout row = u.hbox();
+        int shown = 0;
+        for (final GameInfo g : gl) {
+            if (store.lastPlayed(g.pkg) <= 0 || shown >= 4) continue;
+            shown++;
+            View ic = dockIcon(g, 40);
+            ic.setOnClickListener(v -> { closeOverlay(); host.tick(); host.launch(g); });
+            row.addView(ic, u.lpm(u.dp(40), u.dp(40), 0, 0, 10, 0));
+        }
+        if (shown == 0) panel.addView(u.tv("Belum ada riwayat game.", 11, u.muted, false));
+        else panel.addView(row);
+        winFly(panel, 280, false, 0);
+    }
+
+    private TextView trayIcon(String g, Runnable r) {
+        TextView t = u.tv(g, 12, u.text, false);
+        t.setGravity(Gravity.CENTER);
+        t.setOnClickListener(v -> { host.tick(); r.run(); });
+        return t;
+    }
+
+    private void winDeskMenu(int x, int y) {
+        ctxMenu(x, y, new String[]{"Ganti gaya desktop…", "Buka Pustaka", "Segarkan", "Baru: Berkas", "Tambah aplikasi…", "Pengaturan tampilan", "Personalisasi"},
+                new Runnable[]{this::styleMenu, () -> open(1), this::reload, () -> open(9), host::addApps, host::settings, () -> open(4)});
     }
 
     // ---- Klasik: bilah tugas abu-abu bertepi timbul dengan tombol Start
