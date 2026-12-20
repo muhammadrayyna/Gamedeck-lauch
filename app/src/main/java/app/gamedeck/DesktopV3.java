@@ -330,7 +330,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case android.view.KeyEvent.KEYCODE_ENTER:
                 if (selIdx < 0 || selIdx >= deskTotal) { selectIdx(0); return true; }
                 host.tick();
-                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) host.settings(); else if (pg == 7) host.miru(); else if (pg == 10) host.console(); else open(pg); }
+                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) openSettings(); else if (pg == 7) host.miru(); else if (pg == 10) host.console(); else open(pg); }
                 else { List<GameInfo> g = deskGames(); int k = selIdx - SYSORD.length; if (k < g.size()) host.launch(g.get(k)); }
                 return true;
             default: return false;
@@ -732,7 +732,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         t.setShadowLayer(u.dp(2), 0, u.dp(1), 0xCC000000);
         c.addView(t, u.lpm(-1, -2, 0, 3, 0, 0));
         }
-        c.setOnClickListener(v -> { host.tick(); if (page == 6) host.settings(); else if (page == 7) host.miru(); else if (page == 10) host.console(); else open(page); });
+        c.setOnClickListener(v -> { host.tick(); if (page == 6) openSettings(); else if (page == 7) host.miru(); else if (page == 10) host.console(); else open(page); });
         u.press(c);
         return c;
     }
@@ -1422,7 +1422,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         fr.setGravity(Gravity.CENTER_VERTICAL);
         String bt = batteryText();
         fr.addView(u.tv("\u25AD  " + (bt.isEmpty() ? "Baterai" : bt), 11, u.text, false), u.lp(0, -2, 1f));
-        fr.addView(flyBtn("\u2699", () -> { closeOverlay(); host.settings(); }), new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
+        fr.addView(flyBtn("\u2699", () -> { closeOverlay(); openSettings(); }), new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
         panel.addView(fr, u.lpm(-1, -2, 4, 4, 0, 0));
         winFly(panel, 300, true, 0);
     }
@@ -1486,8 +1486,180 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void winDeskMenu(int x, int y) {
         ctxMenu(x, y, new String[]{"Ganti gaya desktop…", "Buka Pustaka", "Segarkan", "Baru: Berkas", "Tambah aplikasi…", "Pengaturan tampilan", "Personalisasi"},
-                new Runnable[]{this::styleMenu, () -> open(1), this::reload, () -> open(9), host::addApps, host::settings, () -> open(4)});
+                new Runnable[]{this::styleMenu, () -> open(1), this::reload, () -> open(9), host::addApps, this::openSettings, () -> open(4)});
     }
+
+    // ---- Jendela Pengaturan gaya Windows
+    private int wsCat = 0;
+    private static final String[] WS_CAT = {"Sistem", "Bluetooth & perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO"};
+    private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB"};
+
+    private View winSettings() {
+        final LinearLayout root = u.hbox();
+        LinearLayout side = u.vbox();
+        side.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
+        LinearLayout prof = u.hbox();
+        prof.setGravity(Gravity.CENTER_VERTICAL);
+        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 14, 0xFF05060A, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(u.rr(u.accent, 18));
+        prof.addView(av, new LinearLayout.LayoutParams(u.dp(36), u.dp(36)));
+        LinearLayout pn = u.vbox();
+        pn.addView(u.tv(who(), 12, u.text, true));
+        pn.addView(u.tv("Akun lokal", 9, u.muted, false));
+        prof.addView(pn, u.lpm(-2, -2, 8, 0, 0, 0));
+        side.addView(prof, u.lpm(-1, -2, 4, 2, 0, 8));
+        final LinearLayout cats = u.vbox();
+        ScrollView ss = new ScrollView(getContext());
+        ss.setVerticalScrollBarEnabled(false);
+        ss.addView(cats);
+        side.addView(ss, u.lp(-1, 0, 1f));
+        root.addView(side, new LinearLayout.LayoutParams(u.dp(150), -1));
+        final LinearLayout pane = u.vbox();
+        ScrollView ps = new ScrollView(getContext());
+        ps.setVerticalScrollBarEnabled(false);
+        ps.setPadding(u.dp(8), 0, u.dp(4), 0);
+        ps.addView(pane);
+        root.addView(ps, u.lp(0, -1, 1f));
+        final Runnable[] refresh = new Runnable[1];
+        refresh[0] = () -> {
+            cats.removeAllViews();
+            for (int i = 0; i < WS_CAT.length; i++) {
+                final int k = i;
+                TextView t = u.tv(WS_GLY[i] + "  " + WS_CAT[i], 11, u.text, k == wsCat);
+                t.setPadding(u.dp(10), u.dp(8), u.dp(8), u.dp(8));
+                if (k == wsCat) t.setBackground(u.rr(0x22FFFFFF, 6));
+                t.setOnClickListener(v -> { host.tick(); wsCat = k; refresh[0].run(); });
+                u.press(t);
+                cats.addView(t, u.lpm(-1, -2, 0, 0, 0, 2));
+            }
+            wsPane(pane, refresh[0]);
+        };
+        refresh[0].run();
+        return root;
+    }
+
+    private View wsRow(String title, String sub, View right, final Runnable click) {
+        LinearLayout r = u.hbox();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(u.dp(12), u.dp(9), u.dp(12), u.dp(9));
+        r.setBackground(u.rr(0x16FFFFFF, 8));
+        LinearLayout tx = u.vbox();
+        tx.addView(u.tv(title, 12, u.text, true));
+        if (sub != null) tx.addView(u.tv(sub, 10, u.muted, false));
+        r.addView(tx, u.lp(0, -2, 1f));
+        if (right != null) r.addView(right);
+        if (click != null) { r.setOnClickListener(v -> { host.tick(); click.run(); }); u.press(r); }
+        LinearLayout w = u.vbox();
+        w.addView(r);
+        w.setPadding(0, 0, 0, u.dp(4));
+        return w;
+    }
+
+    private View wsChips(String[] names, int sel, final java.util.function.IntConsumer on) {
+        LinearLayout h = u.hbox();
+        for (int i = 0; i < names.length; i++) {
+            final int k = i;
+            TextView t = u.tv(names[i], 10, i == sel ? 0xFF05060A : u.text, true);
+            t.setPadding(u.dp(9), u.dp(5), u.dp(9), u.dp(5));
+            t.setBackground(u.rr(i == sel ? u.accent : 0x22FFFFFF, 8));
+            t.setOnClickListener(v -> { host.tick(); on.accept(k); });
+            h.addView(t, u.lpm(-2, -2, 0, 0, 4, 0));
+        }
+        return h;
+    }
+
+    private TextView wsBtn(String s) {
+        TextView t = u.tv(s, 10, 0xFF05060A, true);
+        t.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(5));
+        t.setBackground(u.rr(u.accent, 8));
+        return t;
+    }
+
+    private void wsPane(LinearLayout pane, final Runnable refresh) {
+        pane.removeAllViews();
+        pane.addView(u.tv(WS_CAT[wsCat], 18, u.text, true), u.lpm(-2, -2, 4, 2, 0, 10));
+        Context c = getContext();
+        switch (wsCat) {
+            case 0: {
+                final android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+                android.widget.SeekBar sb = new android.widget.SeekBar(c);
+                sb.setMax(am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+                sb.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
+                sb.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
+                sb.setThumbTintList(android.content.res.ColorStateList.valueOf(u.accent));
+                sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                    public void onProgressChanged(android.widget.SeekBar s, int p, boolean f) { if (f) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, p, 0); }
+                    public void onStartTrackingTouch(android.widget.SeekBar s) { }
+                    public void onStopTrackingTouch(android.widget.SeekBar s) { }
+                });
+                pane.addView(wsRow("Suara", "Volume media", null, null));
+                pane.addView(sb, u.lpm(-1, -2, 8, 0, 8, 6));
+                pane.addView(wsRow("Tampilan", "Resolusi, kecerahan, orientasi (pengaturan sistem)", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DISPLAY_SETTINGS)));
+                String bt = batteryText();
+                pane.addView(wsRow("Baterai", bt.isEmpty() ? "Tidak diketahui" : bt, null, () -> sysPanel(Intent.ACTION_POWER_USAGE_SUMMARY)));
+                try {
+                    android.os.StatFs sf = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+                    long tot = sf.getTotalBytes(), fr = sf.getAvailableBytes();
+                    pane.addView(wsRow("Penyimpanan", String.format(java.util.Locale.US, "%.1f GB bebas dari %.1f GB", fr / 1e9, tot / 1e9), null, () -> sysPanel(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)));
+                } catch (Exception ignored) { }
+                pane.addView(wsRow("Tentang", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + " \u00B7 Android " + android.os.Build.VERSION.RELEASE, null, null));
+                break;
+            }
+            case 1:
+                pane.addView(wsRow("Bluetooth", "Sambungkan perangkat", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)));
+                pane.addView(wsRow("Wi-Fi", "Jaringan nirkabel", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_WIFI_SETTINGS)));
+                pane.addView(wsRow("Pencetak & pemindai", "Pencetakan sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_PRINT_SETTINGS)));
+                pane.addView(wsRow("Gamepad & kontroler", "Dipakai di mode Konsol", null, null));
+                break;
+            case 2: {
+                pane.addView(wsRow("Tema", host.themeNames()[host.themeIndex()], null, null));
+                pane.addView(wsChips(host.themeNames(), host.themeIndex(), i -> { host.setTheme(i); }), u.lpm(-2, -2, 6, 0, 0, 8));
+                int[] ac = host.accents();
+                LinearLayout dots = u.hbox();
+                for (final int col : ac) {
+                    View d = new View(c);
+                    d.setBackground(u.rr(col, 14));
+                    d.setOnClickListener(v -> { host.tick(); host.setAccent(col); });
+                    dots.addView(d, u.lpm(u.dp(28), u.dp(28), 0, 0, 8, 0));
+                }
+                pane.addView(wsRow("Warna aksen", null, null, null));
+                pane.addView(dots, u.lpm(-2, -2, 6, 0, 0, 8));
+                pane.addView(wsRow("Latar belakang", "Pilih atau buat di Studio", wsBtn("Studio"), () -> open(4)));
+                pane.addView(wsRow("Ukuran ikon desktop", null, wsChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskIconSize", 1), i -> { store.puti("deskIconSize", i); reload(); refresh.run(); }), null));
+                pane.addView(wsRow("Label ikon", "Tampilkan nama di bawah ikon", wsChips(new String[]{"Mati", "Hidup"}, store.getb("deskLabels", true) ? 1 : 0, i -> { store.putb("deskLabels", i == 1); reload(); refresh.run(); }), null));
+                pane.addView(wsRow("Posisi ikon", null, wsChips(new String[]{"Kiri", "Kanan"}, iconsRight() ? 1 : 0, i -> { store.puti("deskIconSide", i); reload(); refresh.run(); }), null));
+                pane.addView(wsRow("Gaya desktop", "Windows, Mac, Ubuntu, Chromebook, Klasik", wsBtn("Ganti"), this::styleMenu));
+                break;
+            }
+            case 3:
+                pane.addView(wsRow("Tambah aplikasi", "Pilih aplikasi untuk ditampilkan di desktop", wsBtn("Tambah"), host::addApps));
+                pane.addView(wsRow("Folder game", "Atur folder yang dipindai", wsBtn("Pilih"), host::pickFolder));
+                pane.addView(wsRow("Aplikasi terpasang", "Kelola aplikasi di sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_APPLICATION_SETTINGS)));
+                break;
+            case 4:
+                pane.addView(wsRow(who(), "Akun lokal \u00B7 Administrator", null, null));
+                pane.addView(wsRow("Info Anda", "Nama dan foto profil", wsBtn("Ubah"), host::settings));
+                break;
+            case 5:
+                pane.addView(wsRow("Tanggal & waktu", new java.text.SimpleDateFormat("EEEE, d MMMM yyyy \u00B7 HH:mm", new java.util.Locale("id", "ID")).format(new java.util.Date()), wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DATE_SETTINGS)));
+                pane.addView(wsRow("Zona waktu", java.util.TimeZone.getDefault().getID(), null, null));
+                pane.addView(wsRow("Bahasa & wilayah", "Bahasa tampilan sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_LOCALE_SETTINGS)));
+                pane.addView(wsRow("Bahasa AQXO", "Indonesia / English di pengaturan lengkap", wsBtn("Buka"), host::settings));
+                break;
+            default: {
+                String ver = "?";
+                try { ver = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { }
+                pane.addView(wsRow("AQXO versi " + ver, "oleh Ryn0", null, null));
+                pane.addView(wsRow("Pengaturan lengkap", "Tema, LED, font, jam, intro", wsBtn("Buka"), host::settings));
+                pane.addView(wsRow("Unduh versi terbaru", "Buka halaman rilis di browser", wsBtn("Buka"), () -> {
+                    try { Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/muhammadrayyna/Gamedeck-lauch/releases")); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); } catch (Exception e) { toast("Tidak bisa membuka browser"); }
+                }));
+            }
+        }
+    }
+
+    private void openSettings() { if (style == WIN) open(6); else host.settings(); }
 
     // ---- Klasik: bilah tugas abu-abu bertepi timbul dengan tombol Start
     private Drawable bevel(boolean raised) {
@@ -1809,7 +1981,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         topBarV.addView(u.tv(batteryText(), 11, 0xFFFFFFFF, false), u.lpm(-2, -2, 0, 0, 10, 0));
         TextView pw = u.tv("⏻", 14, 0xFFFFFFFF, true);
         pw.setOnClickListener(v -> menuAt(v, new String[]{"Pengaturan…", "Ganti gaya desktop…", "Mulai ulang"},
-                new Runnable[]{host::settings, this::styleMenu, this::boot}));
+                new Runnable[]{this::openSettings, this::styleMenu, this::boot}));
         u.press(pw);
         topBarV.addView(pw);
     }
@@ -2235,7 +2407,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             overlay.getLocationInWindow(base);
             ctxMenu(Math.max(0, loc[0] - base[0] - u.dp(100)), Math.max(0, loc[1] - base[1] - u.dp(150)),
                     new String[]{"Pengaturan…", "Ganti gaya desktop…", "Mulai ulang"},
-                    new Runnable[]{host::settings, this::styleMenu, this::boot});
+                    new Runnable[]{this::openSettings, this::styleMenu, this::boot});
         });
         u.press(pwr);
         foot.addView(pwr);
@@ -2359,7 +2531,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void open(final int page) {
         if (page == 10) { host.console(); return; }
-        if (!((page >= 1 && page <= 5) || page == 8 || page == 9)) return;
+        if (page == 6 && style != WIN) { host.settings(); return; }
+        if (!((page >= 1 && page <= 6) || page == 8 || page == 9)) return;
         Win ex = find(page);
         if (ex != null) {
             if (ex.min) restore(ex);
@@ -2604,6 +2777,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case 3: v = host.page(2); break;
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
             case 8: v = new BrowserView(getContext(), u, store); break;
+            case 6: v = winSettings(); break;
             case 9: v = new FilesView(getContext(), u, store, host::pickFolder); break;
             default:
                 v = new AlbumPage(getContext(), u, new AlbumPage.Host() {
