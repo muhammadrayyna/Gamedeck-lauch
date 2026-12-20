@@ -1216,6 +1216,8 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void buildHome() {
+        v3On = store.geti("con_layout", 0) == 2;
+        if (v3On) { buildHomeV3(); return; }
         tabViews.clear();
         cards.clear();
         cur = listFor(tab);
@@ -1405,6 +1407,149 @@ final class ConsoleMode extends FrameLayout {
 
         swap(f);
         focusSel(false);
+    }
+
+    // ------------------------------------------------------------ tata letak V3 (simpel: deretan kartu + dok)
+    private boolean v3On;
+    private int v3Cs, v3Gap, v3X0;
+    private LinearLayout v3Info;
+    private TextView v3Pct;
+
+    private View dockBtn(String glyph, Runnable r) {
+        TextView t = u.tv(glyph, 16, 0xFFFFFFFF, false);
+        t.setGravity(Gravity.CENTER);
+        t.setOnClickListener(v -> { host.tick(); r.run(); });
+        return t;
+    }
+
+    private void buildHomeV3() {
+        tabViews.clear();
+        cards.clear();
+        cur = listFor(tab);
+        if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
+        v2On = true;
+        bokeh.setVisibility(store.getb("con_bokeh", false) ? VISIBLE : GONE);
+        FrameLayout f = new FrameLayout(getContext());
+
+        // jam kecil di kanan atas
+        TextView ck = clockView(15);
+        f.addView(ck, fp(-2, -2, Gravity.TOP | Gravity.END, 0, 0.05f, 0.05f, 0));
+
+        // deretan kartu di bagian bawah
+        v3Cs = Math.round(sw() * 0.095f * cardMul());
+        v3Gap = Math.max(dp(6), Math.round(sw() * 0.012f));
+        v3X0 = Math.round(sw() * 0.1f);
+        shelfCs = v3Cs;
+        shelfGap = v3Gap;
+        shelf = new Shelf(getContext(), v3Cs + v3Gap, d -> {
+            int ns = Math.max(0, Math.min(cur.size() - 1, sel + d));
+            if (ns != sel) { sel = ns; focusSel(true); }
+        });
+        shelf.setClipChildren(false);
+        for (int i = 0; i < cur.size(); i++) {
+            View c = card(cur.get(i), i, v3Cs);
+            cards.add(c);
+            shelf.addView(c, new LayoutParams(v3Cs, v3Cs, Gravity.TOP | Gravity.START));
+        }
+        // info di atas kartu terpilih: persentase dan tombol main
+        int iw = Math.round(v3Cs * 1.3f), ih = Math.round(v3Cs * 0.6f);
+        v3Info = u.vbox();
+        v3Info.setGravity(Gravity.BOTTOM);
+        v3Info.setPadding(dp(8), dp(4), dp(8), dp(7));
+        GradientDrawable ig = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x00000000, 0xDD000000});
+        float rr3 = dp(12);
+        ig.setCornerRadii(new float[]{0, 0, 0, 0, rr3, rr3, rr3, rr3});
+        v3Info.setBackground(ig);
+        v3Pct = u.tv("0%", 15, 0xFFFFFFFF, true);
+        v3Info.addView(v3Pct);
+        v3Info.addView(u.tv("Porsi main", 8, 0xBBFFFFFF, false));
+        TextView pl = u.tv("\u25B6 " + I18n.t("Main"), 9, 0xFFFFFFFF, true);
+        pl.setPadding(dp(8), dp(2), dp(8), dp(2));
+        pl.setBackground(u.rr(0x44FFFFFF, 10));
+        v3Info.addView(pl, u.lpm(-2, -2, 0, 3, 0, 0));
+        v3Info.setOnClickListener(v -> { host.tick(); launchSel(); });
+        shelf.addView(v3Info, new LayoutParams(iw, ih, Gravity.TOP | Gravity.START));
+        v3Info.setTranslationX(v3X0);
+        v3Info.setTranslationY(v3Cs * 1.4f - ih);
+        v3Info.setVisibility(cur.isEmpty() ? GONE : VISIBLE);
+        if (cur.isEmpty()) {
+            TextView em = u.tv(tab == 1 ? "Belum ada game favorit." : tab == 2 ? "Belum ada riwayat main." : "Belum ada game di AQXO. Tambahkan lewat Desktop.", 12, 0xAAFFFFFF, false);
+            LayoutParams el = new LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+            el.leftMargin = v3X0;
+            el.topMargin = v3Cs / 2;
+            shelf.addView(em, el);
+        }
+        LayoutParams sl = new LayoutParams(-1, Math.round(v3Cs * 1.4f), Gravity.TOP);
+        sl.topMargin = Math.round(sh() * 0.5f);
+        f.addView(shelf, sl);
+
+        // judul kecil di atas kartu (atau logo PNG)
+        LinearLayout hero = u.vbox();
+        heroLogo = new ImageView(getContext());
+        heroLogo.setAdjustViewBounds(true);
+        heroLogo.setScaleType(ImageView.ScaleType.FIT_START);
+        heroLogo.setMaxHeight(Math.round(sh() * 0.1f));
+        heroLogo.setMaxWidth(Math.round(sw() * 0.3f));
+        heroLogo.setVisibility(GONE);
+        hero.addView(heroLogo, new LinearLayout.LayoutParams(-2, -2));
+        heroTitle = u.tv("", 17, 0xFFFFFFFF, true);
+        heroTitle.setMaxLines(1);
+        heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        hero.addView(heroTitle);
+        heroSub = null;
+        heroTag = null;
+        LayoutParams hl = new LayoutParams(Math.round(sw() * 0.5f), -2, Gravity.TOP | Gravity.START);
+        hl.leftMargin = v3X0;
+        hl.topMargin = Math.round(sh() * 0.36f);
+        f.addView(hero, hl);
+
+        // dok tombol di tengah bawah
+        LinearLayout dock = u.hbox();
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setBackground(u.rr(tintA(0x70, 0x66111319), 22));
+        dock.setPadding(dp(10), dp(4), dp(10), dp(4));
+        int bs = dp(36);
+        View trophy = dockBtn("\u2605", this::openAch);
+        ((TextView) trophy).setTextColor(0xFFFFD76A);
+        dock.addView(trophy, new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockBtn("\u25A6", this::openLib), new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockBtn("\u2709", () -> host.miru()), new LinearLayout.LayoutParams(bs, bs));
+        View home = dockBtn("\u2302", () -> { sel = 0; focusSel(true); });
+        dock.addView(home, new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockBtn("\u21C5", () -> setTab(tab + 1)), new LinearLayout.LayoutParams(bs, bs));
+        FrameLayout avw = new FrameLayout(getContext());
+        File ph = logoFile(getContext(), "__user__");
+        android.graphics.Bitmap pb2 = ph.exists() ? decode(ph, 120) : null;
+        ImageView aiv = new ImageView(getContext());
+        aiv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (pb2 != null) aiv.setImageBitmap(pb2);
+        else aiv.setBackground(u.rr(u.accent, 40));
+        aiv.setClipToOutline(true);
+        aiv.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
+        avw.addView(aiv, new LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        View dot = new View(getContext());
+        GradientDrawable dg = new GradientDrawable();
+        dg.setShape(GradientDrawable.OVAL);
+        dg.setColor(0xFF3DDC84);
+        dot.setBackground(dg);
+        avw.addView(dot, new LayoutParams(dp(7), dp(7), Gravity.BOTTOM | Gravity.END));
+        avw.setOnClickListener(v -> { host.tick(); Achievements.flag(store, "userscr"); showUser(); checkAch(); });
+        dock.addView(avw, new LinearLayout.LayoutParams(bs, bs));
+        dock.addView(dockBtn("\u23FB", this::powerMenu), new LinearLayout.LayoutParams(bs, bs));
+        f.addView(dock, fp(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0.06f));
+
+        swap(f);
+        focusSel(false);
+    }
+
+    private void updateV3(GameInfo g) {
+        if (v3Pct == null || g == null) return;
+        long tot = 0;
+        for (GameInfo x : listFor(0)) tot += store.launchCount(x.pkg);
+        long mine = store.launchCount(g.pkg);
+        v3Pct.setText((tot > 0 ? Math.round(100f * mine / tot) : 0) + "%");
     }
 
     // ------------------------------------------------------------ tata letak V2
@@ -1657,10 +1802,19 @@ final class ConsoleMode extends FrameLayout {
         for (int i = 0; i < cards.size(); i++) {
             View c = cards.get(i);
             boolean on = i == sel;
-            float sc = on ? (stage == ST_LIB || v2On ? 1.0f : homeScale()) : 1f;
+            float sc = on ? (stage == ST_LIB || v2On ? (v3On && stage == ST_HOME ? 1.3f : 1.0f) : homeScale()) : 1f;
             int dur = store.getb("con_anim", true) ? 170 : 0;
             int csp = c.getLayoutParams() == null ? 0 : c.getLayoutParams().height;
-            if (stage == ST_HOME && v2On) {
+            if (stage == ST_HOME && v3On) {
+                c.setPivotX(0f);
+                c.setPivotY(v3Cs);
+                int d3 = i - sel;
+                float tx3 = d3 == 0 ? v3X0 : d3 > 0 ? v3X0 + Math.round(v3Cs * 1.3f) + v3Gap + (d3 - 1) * (v3Cs + v3Gap) : v3X0 - v3Cs - v3Gap;
+                float al3 = d3 < 0 ? 0f : 1f;
+                float ty3 = v3Cs * 0.4f;
+                if (animate) c.animate().translationX(tx3).translationY(ty3).scaleX(sc).scaleY(sc).alpha(al3).setDuration(dur).start();
+                else { c.setTranslationX(tx3); c.setTranslationY(ty3); c.setScaleX(sc); c.setScaleY(sc); c.setAlpha(al3); }
+            } else if (stage == ST_HOME && v2On) {
                 c.setPivotX(0f);
                 c.setPivotY(0f);
                 int dd = i - sel;
@@ -1718,7 +1872,8 @@ final class ConsoleMode extends FrameLayout {
                     : "Belum pernah dimainkan");
         }
         if (g != null && stage == ST_HOME) applyBackdrop(g);
-        if (stage == ST_HOME && v2On) updateV2(g);
+        if (stage == ST_HOME && v2On && !v3On) updateV2(g);
+        if (stage == ST_HOME && v3On) updateV3(g);
         if (false) {
         } else if (stage == ST_LIB && libScroll != null && sel < cards.size()) {
             final View c = cards.get(sel);
@@ -2183,7 +2338,7 @@ final class ConsoleMode extends FrameLayout {
         col.addView(u.tv("Terpisah dari pengaturan Desktop. Saat Konsol aktif, Desktop dimatikan total.", 11, 0x99FFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 6));
 
         col.addView(u.sec("Tata letak"));
-        col.addView(sChips(new String[]{"Klasik", "V2 (kartu lebar)"}, store.geti("con_layout", 0), i -> { store.puti("con_layout", i); rebuildStage(); }));
+        col.addView(sChips(new String[]{"Klasik", "V2 (kartu lebar)", "V3 (simpel)"}, store.geti("con_layout", 0), i -> { store.puti("con_layout", i); rebuildStage(); }));
         col.addView(u.sec("Rak game"));
         col.addView(u.tv("Ukuran kartu", 12, 0xCCFFFFFF, false), u.lpm(-2, -2, 2, 2, 0, 2));
         col.addView(sChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("con_card", 1), i -> { store.puti("con_card", i); rebuildStage(); }));
