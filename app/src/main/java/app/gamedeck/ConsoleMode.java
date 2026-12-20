@@ -1057,8 +1057,13 @@ final class ConsoleMode extends FrameLayout {
 
     private List<GameInfo> listFor(int t) {
         List<GameInfo> all = new ArrayList<>(host.games());
-        if (store.geti("con_sort", 0) == 1) {
+        int so = store.geti("con_sort", 0);
+        if (so == 1) {
             Collections.sort(all, (a, b) -> a.label.compareToIgnoreCase(b.label));
+        } else if (so == 2) {
+            Collections.sort(all, (a, b) -> b.label.compareToIgnoreCase(a.label));
+        } else if (so == 3) {
+            Collections.sort(all, (a, b) -> Integer.compare(store.launchCount(b.pkg), store.launchCount(a.pkg)));
         } else {
             Collections.sort(all, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
         }
@@ -1476,10 +1481,86 @@ final class ConsoleMode extends FrameLayout {
     }
 
 
+    private String libQuery = "";
+    private LinearLayout libGridCol;
+    private int libGp, libCs;
+    private final List<LinearLayout> navRows = new ArrayList<>();
+
+    private static final String[] SORT_N = {"Urut: Terbaru", "Urut: A-Z", "Urut: Z-A", "Urut: Terbanyak dimainkan"};
+    private static final String[] FILT_N = {"Filter: Semua", "Filter: Sudah dimainkan", "Filter: Belum dimainkan"};
+
+    private List<GameInfo> libList() {
+        List<GameInfo> src = listFor(tab);
+        int fl = store.geti("con_libfilter", 0);
+        String q = libQuery.trim().toLowerCase(Locale.ROOT);
+        List<GameInfo> out = new ArrayList<>();
+        for (GameInfo g : src) {
+            boolean played = store.lastPlayed(g.pkg) > 0;
+            if (fl == 1 && !played) continue;
+            if (fl == 2 && played) continue;
+            if (!q.isEmpty() && !g.label.toLowerCase(Locale.ROOT).contains(q)) continue;
+            out.add(g);
+        }
+        return out;
+    }
+
+    /** isi ulang grid saja (dipakai saat mengetik pencarian agar fokus keyboard tidak hilang) */
+    private void fillLibGrid() {
+        cards.clear();
+        libGridCol.removeAllViews();
+        cur = libList();
+        if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
+        LinearLayout row = null;
+        for (int i = 0; i < cur.size(); i++) {
+            if (i % libCols == 0) {
+                row = u.hbox();
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+                rp.bottomMargin = libGp;
+                libGridCol.addView(row, rp);
+            }
+            View c = card(cur.get(i), i, libCs);
+            cards.add(c);
+            LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(libCs, libCs);
+            cp2.rightMargin = libGp;
+            row.addView(c, cp2);
+        }
+        if (cur.isEmpty()) libGridCol.addView(u.tv("Tidak ada game di sini.", 13, 0xAAFFFFFF, false));
+        if (heroTitle != null) heroTitle.setText("");
+        focusSel(false);
+    }
+
+    private TextView libBtn(String text, boolean accentBorder) {
+        TextView b = u.tv(text, 12, 0xFFFFFFFF, false);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(14), dp(7), dp(14), dp(7));
+        GradientDrawable g = u.rr(0x26FFFFFF, 6);
+        if (accentBorder) g.setStroke(dp(2), u.accent);
+        b.setBackground(g);
+        return b;
+    }
+
+    private static final class RingView extends View {
+        float frac;
+        int col;
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RingView(Context c, float f, int color) { super(c); frac = f; col = color; }
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), st = w * 0.14f;
+            android.graphics.RectF r = new android.graphics.RectF(st, st, w - st, getHeight() - st);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(st);
+            p.setColor(0x33FFFFFF);
+            cv.drawArc(r, 0, 360, false, p);
+            p.setColor(col);
+            cv.drawArc(r, -90, 360f * frac, false, p);
+        }
+    }
+
     private void buildLib() {
         cards.clear();
         tabViews.clear();
-        cur = listFor(tab);
+        navRows.clear();
+        cur = libList();
         if (sel >= cur.size()) sel = Math.max(0, cur.size() - 1);
         heroSub = null;
         heroTag = null;
@@ -1490,76 +1571,167 @@ final class ConsoleMode extends FrameLayout {
         bokeh.setVisibility(GONE);
 
         FrameLayout f = new FrameLayout(getContext());
+        int sbw = Math.round(sw() * 0.2f);
 
-        // ubin pustaka di kiri atas, judul, dan tab
-        TextView tile = u.tv("\u25A6", 15, 0xFFFFFFFF, true);
-        tile.setGravity(Gravity.CENTER);
-        tile.setBackground(u.rr(tintA(0x55, 0x33FFFFFF), 8));
-        tile.setOnClickListener(v -> { host.tick(); closeLib(); });
-        int ts = Math.round(sw() * 0.036f);
-        f.addView(tile, fp(ts, ts, Gravity.TOP | Gravity.START, 0.03f, 0.05f, 0, 0));
-        f.addView(u.tv("Pustaka Game", 13, 0xFFFFFFFF, false), fp(-2, -2, Gravity.TOP | Gravity.START, 0.094f, 0.05f, 0, 0));
-        LinearLayout tabs = u.hbox();
+        // ---- sidebar kiri
+        LinearLayout side = u.vbox();
+        side.setBackgroundColor(0xFF0D0F14);
+        side.setPadding(0, dp(14), 0, dp(12));
+        LinearLayout head = u.hbox();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(14), 0, dp(10), dp(12));
+        String un = userName();
+        TextView av = u.tv(un.substring(0, 1).toUpperCase(Locale.ROOT), 15, 0xFFFFFFFF, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(u.rr(u.accent, 40));
+        head.addView(av, u.lpm(34, 34, 0, 0, 10, 0));
+        TextView nm = u.tv(un, 13, 0xFFFFFFFF, true);
+        nm.setMaxLines(1);
+        head.addView(nm);
+        side.addView(head);
+
+        ScrollView navSv = new ScrollView(getContext());
+        navSv.setVerticalScrollBarEnabled(false);
+        LinearLayout nav = u.vbox();
         for (int i = 0; i < tabCount(); i++) {
             final int ti = i;
-            TextView t = u.tv(tabName(i, true), 13, 0xFFFFFFFF, false);
-            t.setPadding(0, dp(4), dp(22), dp(4));
-            t.setOnClickListener(v -> { host.tick(); setTab(ti); });
-            tabViews.add(t);
-            tabs.addView(t);
+            boolean on = i == tab;
+            LinearLayout r = u.hbox();
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            View bar = new View(getContext());
+            bar.setBackgroundColor(on ? u.accent : 0);
+            r.addView(bar, new LinearLayout.LayoutParams(dp(3), dp(22)));
+            TextView t = u.tv(tabName(i, true), 13, on ? 0xFFFFFFFF : 0xAAFFFFFF, on);
+            t.setMaxLines(1);
+            t.setPadding(dp(12), 0, 0, 0);
+            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView cn = u.tv(String.valueOf(listFor(i).size()), 12, 0x88FFFFFF, false);
+            cn.setPadding(0, 0, dp(12), 0);
+            r.addView(cn);
+            r.setPadding(0, dp(9), 0, dp(9));
+            r.setBackgroundColor(on ? 0x14FFFFFF : 0);
+            r.setOnClickListener(v -> { host.tick(); setTab(ti); });
+            navRows.add(r);
+            nav.addView(r);
         }
-        paintTabs();
-        HorizontalScrollView libTabsSv = new HorizontalScrollView(getContext());
-        libTabsSv.setHorizontalScrollBarEnabled(false);
-        libTabsSv.addView(tabs);
-        f.addView(libTabsSv, fp(Math.round(sw() * 0.7f), -2, Gravity.TOP | Gravity.START, 0.094f, 0.125f, 0, 0));
+        View sep = new View(getContext());
+        sep.setBackgroundColor(0x22FFFFFF);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(1));
+        sp.setMargins(dp(14), dp(8), dp(14), dp(8));
+        nav.addView(sep, sp);
+        String[][] extra = {{"Pencapaian", Achievements.unlockedCount(store) + "/" + Achievements.ALL.length}, {"Pengaturan", ""}};
+        for (int i = 0; i < extra.length; i++) {
+            final int ei = i;
+            LinearLayout r = u.hbox();
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(dp(15), dp(9), 0, dp(9));
+            TextView t = u.tv(extra[i][0], 13, 0xAAFFFFFF, false);
+            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (!extra[i][1].isEmpty()) {
+                TextView cn = u.tv(extra[i][1], 12, 0x88FFFFFF, false);
+                cn.setPadding(0, 0, dp(12), 0);
+                r.addView(cn);
+            }
+            r.setOnClickListener(v -> { host.tick(); if (ei == 0) openAch(); else toggleSettings(); });
+            nav.addView(r);
+        }
+        navSv.addView(nav);
+        side.addView(navSv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // tombol urutan di kiri
-        TextView sort = u.tv(store.geti("con_sort", 0) == 1 ? "A\u2193" : "\u21E3", 13, 0xFFFFFFFF, true);
-        sort.setGravity(Gravity.CENTER);
-        sort.setBackground(u.rr(tintA(0x55, 0x33FFFFFF), 40));
-        sort.setOnClickListener(v -> { host.tick(); store.puti("con_sort", store.geti("con_sort", 0) == 1 ? 0 : 1); sel = 0; buildLib(); });
-        int ss = Math.round(sw() * 0.034f);
-        f.addView(sort, fp(ss, ss, Gravity.TOP | Gravity.START, 0.032f, 0.34f, 0, 0));
+        // penyimpanan
+        float free = 0, usedFrac = 0;
+        try {
+            android.os.StatFs sf = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+            double tot = (double) sf.getBlockCountLong() * sf.getBlockSizeLong();
+            double fr = (double) sf.getAvailableBlocksLong() * sf.getBlockSizeLong();
+            free = (float) (fr / 1073741824.0);
+            usedFrac = tot > 0 ? (float) (1 - fr / tot) : 0;
+        } catch (Throwable ignore) { }
+        LinearLayout st = u.hbox();
+        st.setGravity(Gravity.CENTER_VERTICAL);
+        st.setPadding(dp(14), dp(8), dp(8), 0);
+        st.addView(new RingView(getContext(), usedFrac, u.accent), new LinearLayout.LayoutParams(dp(38), dp(38)));
+        LinearLayout stt = u.vbox();
+        stt.setPadding(dp(10), 0, 0, 0);
+        stt.addView(u.tv("Penyimpanan", 12, 0xFFFFFFFF, true));
+        stt.addView(u.tv(String.format(Locale.US, "%.1f GB ", free) + I18n.t("kosong"), 11, 0x99FFFFFF, false));
+        st.addView(stt);
+        side.addView(st);
+        f.addView(side, new FrameLayout.LayoutParams(sbw, -1, Gravity.START));
 
-        // grid: 5 kolom, mulai dari 9,4% kiri sampai 94,5% kanan
+        // ---- kanan: judul + toolbar
+        float lx = 0.2f + 0.025f;
+        TextView title = u.tv(tabName(tab, true), 22, 0xFFFFFFFF, true);
+        f.addView(title, fp(-2, -2, Gravity.TOP | Gravity.START, lx, 0.045f, 0, 0));
+
+        LinearLayout bar = u.hbox();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        int so = Math.max(0, Math.min(3, store.geti("con_sort", 0)));
+        TextView sort = libBtn(SORT_N[so] + " \u25BE", false);
+        sort.setOnClickListener(v -> { host.tick(); store.puti("con_sort", (store.geti("con_sort", 0) + 1) % 4); sel = 0; buildLib(); });
+        bar.addView(sort, u.lpm(-2, -2, 0, 0, 8, 0));
+        int fl = store.geti("con_libfilter", 0);
+        TextView fb = libBtn(FILT_N[Math.max(0, Math.min(2, fl))], fl != 0);
+        fb.setOnClickListener(v -> { host.tick(); store.puti("con_libfilter", (store.geti("con_libfilter", 0) + 1) % 3); sel = 0; buildLib(); });
+        bar.addView(fb, u.lpm(-2, -2, 0, 0, 8, 0));
+        final android.widget.EditText et = new I18nEditText(getContext());
+        et.setHint(I18n.t("Cari game\u2026"));
+        et.setHintTextColor(0x77FFFFFF);
+        et.setTextColor(0xFFFFFFFF);
+        et.setTextSize(12);
+        et.setSingleLine(true);
+        et.setText(libQuery);
+        et.setPadding(dp(12), dp(7), dp(12), dp(7));
+        et.setBackground(u.rr(0x26FFFFFF, 6));
+        et.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence a, int b, int c, int d) { }
+            public void onTextChanged(CharSequence a, int b, int c, int d) { }
+            public void afterTextChanged(android.text.Editable e) {
+                String q = e.toString();
+                if (q.equals(libQuery)) return;
+                libQuery = q;
+                sel = 0;
+                fillLibGrid();
+            }
+        });
+        bar.addView(et, u.lpm(dp2(150), -2, 0, 0, 8, 0));
+        TextView rnd = libBtn("\u2684 " + I18n.t("Acak"), false);
+        rnd.setOnClickListener(v -> {
+            host.tick();
+            if (cur.isEmpty()) return;
+            sel = new java.util.Random().nextInt(cur.size());
+            focusSel(true);
+        });
+        bar.addView(rnd);
+        HorizontalScrollView barSv = new HorizontalScrollView(getContext());
+        barSv.setHorizontalScrollBarEnabled(false);
+        barSv.addView(bar);
+        f.addView(barSv, fp(Math.round(sw() * 0.76f), -2, Gravity.TOP | Gravity.START, lx, 0.16f, 0, 0));
+
+        // ---- grid
         libCols = cardMul() < 0.9f ? 6 : cardMul() > 1.1f ? 4 : 5;
-        int gp = Math.round(sw() * 0.01f);
-        int cs = Math.round((sw() * 0.851f - (libCols - 1) * gp) / libCols);
+        libGp = Math.round(sw() * 0.01f);
+        libCs = Math.round((sw() * 0.735f - (libCols - 1) * libGp) / libCols);
         libScroll = new ScrollView(getContext());
         libScroll.setVerticalScrollBarEnabled(false);
         libScroll.setClipChildren(false);
-        LinearLayout col = u.vbox();
-        col.setPadding(4, 4, 4, sh());
-        LinearLayout row = null;
-        for (int i = 0; i < cur.size(); i++) {
-            if (i % libCols == 0) {
-                row = u.hbox();
-                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
-                rp.bottomMargin = gp;
-                col.addView(row, rp);
-            }
-            View c = card(cur.get(i), i, cs);
-            cards.add(c);
-            LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(cs, cs);
-            cp2.rightMargin = gp;
-            row.addView(c, cp2);
-        }
-        if (cur.isEmpty()) col.addView(u.tv("Tidak ada game di sini.", 13, 0xAAFFFFFF, false));
-        libScroll.addView(col);
-        f.addView(libScroll, fp(-1, -1, Gravity.TOP | Gravity.START, 0.094f - 4f / sw(), 0.27f, 0, 0));
+        libGridCol = u.vbox();
+        libGridCol.setPadding(4, 4, 4, sh());
+        libScroll.addView(libGridCol);
+        f.addView(libScroll, fp(-1, -1, Gravity.TOP | Gravity.START, lx - 4f / sw(), 0.29f, 0, 0));
 
-        // nama game terpilih di kiri bawah
         heroTitle = u.tv("", 13, 0xFFFFFFFF, true);
         heroTitle.setMaxLines(1);
-        f.addView(heroTitle, fp(-2, -2, Gravity.BOTTOM | Gravity.START, 0.094f, 0, 0, 0.04f));
+        f.addView(heroTitle, fp(-2, -2, Gravity.BOTTOM | Gravity.START, lx, 0, 0, 0.04f));
 
         View hb = hintBar(new String[][]{{"B", "Kembali"}, {"X", "Detail"}, {"A", "Main"}},
                 this::closeLib, this::detailSel, this::launchSel);
         f.addView(hb, fp(-2, -2, Gravity.BOTTOM | Gravity.END, 0, 0, 0.055f, 0.035f));
         swap(f);
-        focusSel(false);
+        fillLibGrid();
     }
+
+    private int dp2(int v) { return dp(v); }
 
     private void closeLib() {
         stage = ST_HOME;
