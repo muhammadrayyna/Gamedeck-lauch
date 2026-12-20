@@ -142,7 +142,7 @@ final class MiruPopup extends FrameLayout {
         idx = i;
         MiruCue.Line l = lines.get(i);
         av.pose(l.e);
-        full = l.t;
+        full = I18n.tr(l.t);
         shown = 0;
         typing = true;
         setTyped(0);

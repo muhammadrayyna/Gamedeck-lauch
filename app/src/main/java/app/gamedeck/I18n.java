@@ -50,6 +50,7 @@ final class I18n {
         }
         boolean wasEn = en;
         en = "en".equals(lang);
+        Locale.setDefault(en ? Locale.ENGLISH : new Locale("id", "ID"));
         if (wasEn != en) CACHE.clear();
         if (en) load();
     }
