@@ -276,7 +276,7 @@ final class StudioPage extends LinearLayout {
             col.addView(u.tv("Pakai gambar PNG berlatar transparan agar tampil rapi.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 0));
         }
         col.addView(u.sec("Nama"));
-        EditText et = new EditText(getContext());
+        EditText et = new I18nEditText(getContext());
         et.setText(store.gets("charName", "Miru"));
         et.setTextColor(u.text);
         et.setTextSize(13);

@@ -26,7 +26,7 @@ final class NameGate extends FrameLayout {
     static String get(Store store) { return store.gets("userName", "").trim(); }
 
     static EditText field(Context c, Ui u, String init) {
-        EditText et = new EditText(c);
+        EditText et = new I18nEditText(c);
         et.setSingleLine(true);
         et.setTextSize(20);
         et.setTextColor(u.text);

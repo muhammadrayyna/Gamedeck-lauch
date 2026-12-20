@@ -88,7 +88,7 @@ final class MiruRoom extends FrameLayout {
         // bawah: kolom ketik
         LinearLayout row = ui.hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
-        input = new EditText(c);
+        input = new I18nEditText(c);
         input.setHint("Ketik perintah…");
         input.setHintTextColor(ui.muted);
         input.setTextColor(ui.text);
@@ -203,6 +203,7 @@ final class MiruRoom extends FrameLayout {
 
     private void bubble(String s, boolean me) {
         TextView t = u.tv(s, 13, me ? 0xFF05060A : u.text, false);
+        if (me && t instanceof I18nTextView) ((I18nTextView) t).setRaw(s);
         t.setLineSpacing(0f, 1.18f);
         t.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
         t.setMaxWidth(sideMax > 0 ? sideMax : u.dp(200));

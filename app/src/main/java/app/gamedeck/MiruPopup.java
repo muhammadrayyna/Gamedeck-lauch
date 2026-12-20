@@ -73,7 +73,7 @@ final class MiruPopup extends FrameLayout {
 
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView nm = new TextView(c);
+        TextView nm = new I18nTextView(c);
         SpannableString ns = new SpannableString("● " + store.gets("charName", "Miru"));
         ns.setSpan(new ForegroundColorSpan(accent), 0, 1, 0);
         nm.setText(ns);
@@ -81,7 +81,7 @@ final class MiruPopup extends FrameLayout {
         nm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         nm.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         head.addView(nm, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView x = new TextView(c);
+        TextView x = new I18nTextView(c);
         x.setText("✕");
         x.setTextColor(0xFF888899);
         x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -90,7 +90,7 @@ final class MiruPopup extends FrameLayout {
         head.addView(x);
         box.addView(head);
 
-        txt = new TextView(c);
+        txt = new I18nTextView(c);
         txt.setTextColor(0xFF1C1C28);
         txt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         txt.setLineSpacing(0, 1.12f);

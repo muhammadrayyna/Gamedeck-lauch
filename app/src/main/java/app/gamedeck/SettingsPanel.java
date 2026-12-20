@@ -119,6 +119,15 @@ final class SettingsPanel extends FrameLayout {
 
     // ---------------------------------------------------------------- Akun dan Miru
     private void account() {
+        sect("Language / Bahasa");
+        hint("Bahasa tampilan dan Miru. Teks yang belum diterjemahkan tetap berbahasa Indonesia.");
+        String lp = I18n.pref();
+        pane.addView(u.chips(new String[]{"Auto", "Indonesia", "English"}, lp.equals("id") ? 1 : lp.equals("en") ? 2 : 0, i -> {
+            store.puts("lang", i == 1 ? "id" : i == 2 ? "en" : "");
+            I18n.setPref(store.gets("lang", ""));
+            render();
+            host.rebuild();
+        }), u.lpm(-1, -2, 0, 0, 0, 8));
         sect("Username");
         String n = NameGate.get(store);
         add(u.tv(n.isEmpty() ? "(belum diisi)" : n, 18, u.text, true));

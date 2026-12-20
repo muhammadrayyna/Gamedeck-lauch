@@ -39,7 +39,7 @@ final class BrowserView extends LinearLayout {
         bar.addView(rel, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
         TextView home = chip(u, "\u2302", () -> { if (wv != null) wv.loadUrl(HOME); });
         bar.addView(home, u.lpm(u.dp(30), u.dp(28), 0, 0, 6, 0));
-        url = new EditText(c);
+        url = new I18nEditText(c);
         url.setSingleLine(true);
         url.setTextSize(12);
         url.setTextColor(u.text);
@@ -81,7 +81,7 @@ final class BrowserView extends LinearLayout {
                     String h = rq.getUrl().getHost();
                     if (h != null && (h.equals("accounts.google.com") || h.endsWith(".accounts.google.com"))) {
                         openExternal(rq.getUrl().toString());
-                        android.widget.Toast.makeText(getContext(), "Google memblokir login di browser tersemat, jadi dibuka di Chrome.", android.widget.Toast.LENGTH_LONG).show();
+                        I18n.makeText(getContext(), "Google memblokir login di browser tersemat, jadi dibuka di Chrome.", android.widget.Toast.LENGTH_LONG).show();
                         return true;
                     }
                     return false;
@@ -109,16 +109,16 @@ final class BrowserView extends LinearLayout {
             });
             wv.setWebChromeClient(new WebChromeClient() {
                 @Override public boolean onJsPrompt(WebView v, String u2, String msg, String def, android.webkit.JsPromptResult res) {
-                    final EditText et = new EditText(getContext());
+                    final EditText et = new I18nEditText(getContext());
                     new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog).setTitle(msg).setView(et)
-                            .setPositiveButton("OK", (d, w) -> res.confirm(et.getText().toString()))
-                            .setNegativeButton("Batal", (d, w) -> res.cancel()).setOnCancelListener(d -> res.cancel()).show();
+                            .setPositiveButton(I18n.t("OK"), (d, w) -> res.confirm(et.getText().toString()))
+                            .setNegativeButton(I18n.t("Batal"), (d, w) -> res.cancel()).setOnCancelListener(d -> res.cancel()).show();
                     return true;
                 }
                 @Override public boolean onJsConfirm(WebView v, String u2, String msg, android.webkit.JsResult res) {
                     new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog).setMessage(msg)
-                            .setPositiveButton("OK", (d, w) -> res.confirm())
-                            .setNegativeButton("Batal", (d, w) -> res.cancel()).setOnCancelListener(d -> res.cancel()).show();
+                            .setPositiveButton(I18n.t("OK"), (d, w) -> res.confirm())
+                            .setNegativeButton(I18n.t("Batal"), (d, w) -> res.cancel()).setOnCancelListener(d -> res.cancel()).show();
                     return true;
                 }
                 @Override public void onProgressChanged(WebView v, int p) {

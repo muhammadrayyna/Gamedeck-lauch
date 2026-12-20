@@ -704,7 +704,7 @@ public class MainActivity extends Activity {
     }
 
     private TextView tv(String s, int sp, int color, boolean bold) {
-        TextView t = new TextView(this);
+        TextView t = new I18nTextView(this);
         t.setText(s);
         t.setTextSize(sp * scale());
         t.setTextColor(color);
@@ -1028,7 +1028,7 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+        I18n.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
     private View segmented(String[] labels, int sel, IntConsumer cb) {
@@ -1320,7 +1320,7 @@ public class MainActivity extends Activity {
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout row = hbox();
         for (final int c : LED_SWATCHES) {
-            TextView sw = new TextView(this);
+            TextView sw = new I18nTextView(this);
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);
             if (c == 0) {
@@ -1368,12 +1368,12 @@ public class MainActivity extends Activity {
             GradientDrawable g = rr(on ? (accent & 0x00FFFFFF) | 0x33000000 : panel, 14);
             g.setStroke(dp(on ? 2 : 1), on ? accent : 0x22FFFFFF);
             tile.setBackground(g);
-            TextView aa = new TextView(this);
+            TextView aa = new I18nTextView(this);
             aa.setText("Aa");
             aa.setTextSize(26);
             aa.setTextColor(on ? accent : text);
             aa.setTypeface(faceFor(k, 3));
-            TextView nm = new TextView(this);
+            TextView nm = new I18nTextView(this);
             nm.setText(FONT_NAMES[k]);
             nm.setTextSize(10);
             nm.setTextColor(muted);
@@ -1466,7 +1466,7 @@ public class MainActivity extends Activity {
         head.addView(add);
         col.addView(head, lp(MP, WC));
 
-        searchBox = new EditText(this);
+        searchBox = new I18nEditText(this);
         searchBox.setHint("Cari game");
         searchBox.setHintTextColor(muted);
         searchBox.setTextColor(text);
@@ -1614,14 +1614,14 @@ public class MainActivity extends Activity {
         if (!key.startsWith("cat:")) return;
         final String name = key.substring(4);
         new AlertDialog.Builder(this, R.style.GameDialog)
-                .setTitle("Hapus kategori \"" + name + "\"?")
-                .setMessage("Game di dalamnya tidak ikut terhapus.")
-                .setPositiveButton("Hapus", (d, w) -> {
+                .setTitle(I18n.t("Hapus kategori \"") + name + "\"?")
+                .setMessage(I18n.t("Game di dalamnya tidak ikut terhapus."))
+                .setPositiveButton(I18n.t("Hapus"), (d, w) -> {
                     store.deleteCategory(name);
                     if (filter.equals(key)) filter = "all";
                     refreshShelf();
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 
@@ -3054,7 +3054,7 @@ public class MainActivity extends Activity {
     }
 
     private EditText input(String hint, String value) {
-        EditText e = new EditText(this);
+        EditText e = new I18nEditText(this);
         e.setHint(hint);
         e.setText(value);
         e.setSingleLine(true);
@@ -3065,30 +3065,30 @@ public class MainActivity extends Activity {
     private void renameDialog(final GameInfo g) {
         final EditText e = input(g.defaultLabel, g.label.equals(g.defaultLabel) ? "" : g.label);
         new AlertDialog.Builder(this, R.style.GameDialog)
-                .setTitle("Ganti nama")
-                .setMessage("Kosongkan untuk memakai nama asli.")
+                .setTitle(I18n.t("Ganti nama"))
+                .setMessage(I18n.t("Kosongkan untuk memakai nama asli."))
                 .setView(e)
-                .setPositiveButton("Simpan", (d, w) -> {
+                .setPositiveButton(I18n.t("Simpan"), (d, w) -> {
                     store.setName(g.pkg, e.getText().toString());
                     loadData();
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 
     private void newCategoryDialog() {
         final EditText e = input("Misalnya Balapan", "");
         new AlertDialog.Builder(this, R.style.GameDialog)
-                .setTitle("Kategori baru")
+                .setTitle(I18n.t("Kategori baru"))
                 .setView(e)
-                .setPositiveButton("Buat", (d, w) -> {
+                .setPositiveButton(I18n.t("Buat"), (d, w) -> {
                     String n = e.getText().toString().trim();
                     if (n.isEmpty()) return;
                     store.addCategory(n);
                     filter = "cat:" + n;
                     refreshShelf();
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 
@@ -3101,13 +3101,13 @@ public class MainActivity extends Activity {
         final boolean[] on = new boolean[cats.size()];
         for (int i = 0; i < on.length; i++) on[i] = store.inCategory(cats.get(i), g.pkg);
         new AlertDialog.Builder(this, R.style.GameDialog)
-                .setTitle("Kategori untuk " + g.label)
+                .setTitle(I18n.t("Kategori untuk ") + g.label)
                 .setMultiChoiceItems(cats.toArray(new String[0]), on, (d, w, checked) -> on[w] = checked)
-                .setPositiveButton("Simpan", (d, w) -> {
+                .setPositiveButton(I18n.t("Simpan"), (d, w) -> {
                     for (int i = 0; i < on.length; i++) store.setInCategory(cats.get(i), g.pkg, on[i]);
                     refreshShelf();
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 
@@ -3121,9 +3121,9 @@ public class MainActivity extends Activity {
         for (int i = 0; i < names.length; i++) names[i] = others.get(i).label;
         final boolean[] on = new boolean[names.length];
         new AlertDialog.Builder(this, R.style.GameDialog)
-                .setTitle("Tambah ke rak game")
+                .setTitle(I18n.t("Tambah ke rak game"))
                 .setMultiChoiceItems(names, on, (d, w, checked) -> on[w] = checked)
-                .setPositiveButton("Tambah", (d, w) -> {
+                .setPositiveButton(I18n.t("Tambah"), (d, w) -> {
                     Set<String> inc = store.getSet("include");
                     Set<String> exc = store.getSet("exclude");
                     for (int i = 0; i < on.length; i++) {
@@ -3136,7 +3136,7 @@ public class MainActivity extends Activity {
                     store.putSet("exclude", exc);
                     loadData();
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 
@@ -3529,11 +3529,11 @@ public class MainActivity extends Activity {
 
     private void askPolicy() {
         new AlertDialog.Builder(this, R.style.GameDialog)
-                .setTitle("Izin Jangan Ganggu dibutuhkan")
-                .setMessage("Android meminta kamu memberi izin ini secara manual. Cari AQXO di daftar lalu aktifkan.")
-                .setPositiveButton("Buka pengaturan", (d, w) ->
+                .setTitle(I18n.t("Izin Jangan Ganggu dibutuhkan"))
+                .setMessage(I18n.t("Android meminta kamu memberi izin ini secara manual. Cari AQXO di daftar lalu aktifkan."))
+                .setPositiveButton(I18n.t("Buka pengaturan"), (d, w) ->
                         startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)))
-                .setNegativeButton("Nanti", null)
+                .setNegativeButton(I18n.t("Nanti"), null)
                 .show();
     }
 

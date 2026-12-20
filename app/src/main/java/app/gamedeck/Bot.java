@@ -184,6 +184,67 @@ final class Bot {
 
     private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser hanya Google";
 
+
+    // ===== perintah berbahasa Inggris dipetakan ke kata kunci Indonesia =====
+    private static final String[][] EN_ALIAS = {
+            {"remind me (?:in )?(\\d+) ?(minutes|minute|mins|min|hours|hour|hrs|hr)(?: to| about| that)? ?(.*)", "#REMIND"},
+            {"what'?s new", "yang baru"}, {"whats new", "yang baru"}, {"new features", "fitur baru"}, {"recap", "rekap"},
+            {"my stats", "rekap"}, {"explain", "jelaskan"}, {"what is", "apa itu"}, {"what does", "apa itu"},
+            {"restart tour", "ulang tur"}, {"end tour", "selesai tur"}, {"console tour", "tur konsol"}, {"desktop tour", "tur desktop"},
+            {"tour", "tur"}, {"guide", "panduan"}, {"how to use", "cara pakai"}, {"beginner", "pemula"}, {"new user", "pengguna baru"},
+            {"next", "lanjut"}, {"continue", "lanjut"}, {"previous", "kembali"}, {"back", "kembali"}, {"finish", "selesai"}, {"stop", "stop"},
+            {"yes", "ya"}, {"okay", "oke"}, {"ok", "oke"},
+            {"guess the number", "tebak angka"}, {"joke", "lelucon"}, {"funny", "lucu"}, {"tips", "tips"}, {"tip", "tips"},
+            {"help", "bantuan"}, {"what can you do", "bisa apa"}, {"commands", "perintah"},
+            {"random game", "acak game"}, {"pick a game", "acak game"}, {"surprise me", "acak game"}, {"random color", "warna acak"}, {"random", "acak"},
+            {"last game", "game terakhir"}, {"recent", "terakhir"}, {"favorites", "favorit"}, {"favourites", "favorit"}, {"favorite", "favorit"},
+            {"achievements", "pencapaian"}, {"achievement", "pencapaian"}, {"trophies", "pencapaian"},
+            {"library", "pustaka"}, {"all games", "semua game"}, {"all", "semua"},
+            {"choose user", "pilih pengguna"}, {"user screen", "layar pengguna"}, {"profile", "profil"},
+            {"skip user", "lewati pengguna"},
+            {"close aqxo", "tutup aqxo"}, {"exit aqxo", "keluar aqxo"},
+            {"switch to desktop", "pindah ke desktop"}, {"switch to console", "pindah ke konsol"}, {"switch to", "pindah ke"},
+            {"console", "konsol"}, {"shelf", "rak"},
+            {"banner sound", "suara banner"}, {"banner video", "video banner"}, {"swipe animation", "animasi geser"},
+            {"button hints", "petunjuk tombol"}, {"24 hour clock", "jam 24"}, {"24-hour clock", "jam 24"}, {"clock and battery", "jam dan baterai"},
+            {"sound effects", "efek suara"}, {"particles", "partikel"}, {"glass effect", "efek kaca"}, {"wallpaper motion", "gerak latar"},
+            {"battery", "baterai"}, {"clock", "jam"}, {"what time", "jam berapa"}, {"date", "tanggal"}, {"today", "hari ini"},
+            {"how many games", "berapa game"}, {"do not disturb", "jangan ganggu"},
+            {"change theme", "ganti tema"}, {"theme list", "daftar tema"}, {"theme", "tema"},
+            {"change color", "ganti warna"}, {"accent color", "warna aksen"}, {"color", "warna"}, {"colour", "warna"},
+            {"wallpaper", "latar"}, {"background", "latar"}, {"dim", "redup"}, {"plain", "polos"}, {"gradient", "gradasi"}, {"motion", "gerak"},
+            {"character", "karakter"}, {"companion", "pendamping"}, {"left", "kiri"}, {"right", "kanan"},
+            {"card", "kartu"}, {"poster", "poster"}, {"square", "kotak"}, {"wide", "lebar"}, {"small", "kecil"}, {"medium", "sedang"}, {"large", "besar"}, {"big", "besar"},
+            {"sort", "urut"}, {"name", "nama"}, {"icon", "ikon"}, {"round", "bulat"}, {"rounded", "membulat"},
+            {"add apps", "tambah aplikasi"}, {"add app", "tambah aplikasi"}, {"add games", "tambah game"},
+            {"browser", "browser"}, {"files", "berkas"}, {"file manager", "berkas"}, {"quick menu", "menu cepat"},
+            {"settings", "pengaturan"}, {"setting", "pengaturan"}, {"category", "kategori"}, {"logo", "logo"}, {"title", "judul"},
+            {"style", "gaya"}, {"classic", "klasik"}, {"statistics", "statistik"}, {"stats", "statistik"}, {"focus", "fokus"},
+            {"appear now", "muncul sekarang"}, {"appear often", "muncul sering"}, {"appear rarely", "muncul jarang"}, {"often", "sering"}, {"rarely", "jarang"},
+            {"turn on", "nyalakan"}, {"turn off", "matikan"}, {"switch on", "nyalakan"}, {"switch off", "matikan"}, {"on", "nyala"},
+            {"daily skin", "skin acak harian"}, {"skin", "skin"},
+            {"call me", "panggil aku"}, {"my name is", "namaku"}, {"your name is", "nama kamu"}, {"who am i", "siapa aku"}, {"who are you", "kamu siapa"},
+            {"how are you", "apa kabar"}, {"bored", "bosan"}, {"tired", "capek"}, {"sleepy", "ngantuk"},
+            {"about", "tentang"}, {"version", "versi"},
+            {"good morning", "selamat pagi"}, {"good afternoon", "selamat siang"}, {"good evening", "selamat sore"}, {"good night", "selamat malam"},
+            {"hello", "halo"}, {"hey", "halo"}, {"hi", "halo"}, {"thank you", "terima kasih"}, {"thanks", "terima kasih"},
+            {"open", "buka"}, {"launch", "buka"}, {"play", "main"}, {"start", "mulai"},
+            {"change", "ganti"}, {"test", "tes"}, {"now", "sekarang"}, {"usage", "statistik"},
+            {"add", "tambah"}, {"gamepad", "gamepad"}, {"widget", "widget"}, {"studio", "studio"}, {"album", "album"}, {"search", "cari"}};
+
+    private static String normEn(String q) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(EN_ALIAS[0][0]).matcher(q);
+        if (m.find()) {
+            String unit = m.group(2).startsWith("h") ? "jam" : "menit";
+            return "ingatkan aku " + m.group(1) + " " + unit + " untuk " + m.group(3).trim();
+        }
+        String out = q;
+        for (int i = 1; i < EN_ALIAS.length; i++) {
+            out = out.replaceAll("\\b" + java.util.regex.Pattern.quote(EN_ALIAS[i][0]) + "\\b", EN_ALIAS[i][1]);
+        }
+        return out;
+    }
+
     // ===== tur panduan untuk pengguna baru =====
     private static final String[] TOUR_CON = {
             "Selamat datang di mode Konsol! \uD83C\uDFAE\n\nTur ini ${n} langkah singkat. Ketuk Lanjut kapan saja.\n\nPertama, RAK GAME di tengah:\n\u2022 Geser untuk memilih game\n\u2022 Ketuk dua kali atau tekan Main untuk membuka",
@@ -359,7 +420,9 @@ final class Bot {
 
     /** null bila perintah tidak dikenal */
     String reply(String raw) {
-        final String q = raw.toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
+        String q0 = raw.toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
+        if (I18n.isEn()) q0 = normEn(q0).replaceAll("\\s+", " ").trim();
+        final String q = q0;
         String nm = store.gets("charName", "Miru");
 
         Achievements.chat(store);
@@ -463,7 +526,7 @@ final class Bot {
             return "Baterai " + (lv * 100 / Math.max(1, sc)) + "%" + (chg ? ", sedang mengisi daya" : "") + ", suhu " + temp + "°C.";
         }
         if (has(q, "jam berapa", "jam ", "waktu", "tanggal", "hari ini")) {
-            return new SimpleDateFormat("EEEE, d MMMM yyyy 'pukul' HH.mm", new Locale("id", "ID")).format(new Date()) + ".";
+            return new SimpleDateFormat(I18n.isEn() ? "EEEE, d MMMM yyyy 'at' HH:mm" : "EEEE, d MMMM yyyy 'pukul' HH.mm", I18n.locale()).format(new Date()) + ".";
         }
         if (has(q, "terakhir")) {
             List<GameInfo> g = new ArrayList<>(host.games());

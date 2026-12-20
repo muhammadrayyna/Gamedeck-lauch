@@ -136,7 +136,7 @@ final class FilesView extends FrameLayout {
                 row.setOnClickListener(v -> openRoot(r));
                 row.setOnLongClickListener(v -> {
                     new AlertDialog.Builder(c, R.style.GameDialog).setTitle(rootName(r))
-                            .setItems(new String[]{"Lepas folder dari daftar"}, (d, w) -> {
+                            .setItems(new String[]{I18n.t("Lepas folder dari daftar")}, (d, w) -> {
                                 List<String> n = roots();
                                 n.remove(r);
                                 store.puts("filesRoots", TextUtils.join("\n", n));
@@ -240,7 +240,7 @@ final class FilesView extends FrameLayout {
 
     private Uri docUri(String id) { return DocumentsContract.buildDocumentUriUsingTree(tree, id); }
 
-    private void toast(String s) { Toast.makeText(c, s, Toast.LENGTH_SHORT).show(); }
+    private void toast(String s) { I18n.makeText(c, s, Toast.LENGTH_SHORT).show(); }
 
     private void open(Ent e) {
         final Uri d = docUri(e.id);
@@ -333,23 +333,23 @@ final class FilesView extends FrameLayout {
                 try { DocumentsContract.renameDocument(c.getContentResolver(), d, n); } catch (Exception ex) { toast("Gagal mengganti nama."); }
                 refresh();
             });
-            else new AlertDialog.Builder(c, R.style.GameDialog).setTitle("Hapus " + e.name + "?")
-                    .setPositiveButton("Hapus", (d2, w2) -> {
+            else new AlertDialog.Builder(c, R.style.GameDialog).setTitle(I18n.t("Hapus ") + e.name + "?")
+                    .setPositiveButton(I18n.t("Hapus"), (d2, w2) -> {
                         try { DocumentsContract.deleteDocument(c.getContentResolver(), d); } catch (Exception ex) { toast("Gagal menghapus."); }
                         refresh();
-                    }).setNegativeButton("Batal", null).show();
+                    }).setNegativeButton(I18n.t("Batal"), null).show();
         }).show();
     }
 
     private interface Str { void run(String s); }
 
     private void ask(String title, String init, final Str ok) {
-        final EditText et = new EditText(c);
+        final EditText et = new I18nEditText(c);
         et.setText(init);
         et.setSingleLine(true);
         new AlertDialog.Builder(c, R.style.GameDialog).setTitle(title).setView(et)
-                .setPositiveButton("OK", (d, w) -> { String s = et.getText().toString().trim(); if (!s.isEmpty()) ok.run(s); })
-                .setNegativeButton("Batal", null).show();
+                .setPositiveButton(I18n.t("OK"), (d, w) -> { String s = et.getText().toString().trim(); if (!s.isEmpty()) ok.run(s); })
+                .setNegativeButton(I18n.t("Batal"), null).show();
     }
 
     private void newFolder() {

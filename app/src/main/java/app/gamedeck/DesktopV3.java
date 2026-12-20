@@ -456,7 +456,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     public void focusRandom(GameInfo g) {
         selPkg = g.pkg;
         buildDesktop();
-        android.widget.Toast.makeText(getContext(), g.label, android.widget.Toast.LENGTH_SHORT).show();
+        I18n.makeText(getContext(), g.label, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -1329,7 +1329,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         appName.setIncludeFontPadding(false);
         appName.setGravity(Gravity.CENTER);
         topBarV.addView(appName, u.lpm(-2, -1, 0, 0, 12, 0));
-        String[] names = {"Berkas", "Sunting", "Tampilan", "Jendela", "Bantuan"};
+        String[] names = {"Berkas", "Sunting", "Tampilan\u200B", "Jendela", "Bantuan"};
         final Runnable[][] acts = {
                 {() -> open(1), () -> open(5), this::reload},
                 {host::random, host::settings},
@@ -1429,7 +1429,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         g.setStroke(u.dp(1), 0x44FFFFFF);
         box.setBackground(g);
         box.setElevation(u.dp(14));
-        final EditText et = new EditText(getContext());
+        final EditText et = new I18nEditText(getContext());
         et.setHint("⌕  Pencarian");
         et.setHintTextColor(u.muted);
         et.setTextColor(u.text);
@@ -1596,7 +1596,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void toast(String s) {
-        android.widget.Toast.makeText(getContext(), s, android.widget.Toast.LENGTH_SHORT).show();
+        I18n.makeText(getContext(), s, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     // ---------------------------------------------------------------- peluncur aplikasi per gaya
@@ -1622,7 +1622,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private EditText searchBox(String hint, int bgColor, int textColor, int radius) {
-        EditText et = new EditText(getContext());
+        EditText et = new I18nEditText(getContext());
         et.setHint(hint);
         et.setHintTextColor(u.muted);
         et.setTextColor(textColor);

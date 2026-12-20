@@ -35,7 +35,7 @@ final class Ui {
     }
 
     TextView tv(String s, float sp, int color, boolean bold) {
-        TextView t = new TextView(c);
+        TextView t = new I18nTextView(c);
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);

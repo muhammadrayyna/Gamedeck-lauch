@@ -733,13 +733,13 @@ final class ConsoleMode extends FrameLayout {
     }
 
     private void askCategory(final Runnable after) {
-        final android.widget.EditText et = new android.widget.EditText(getContext());
+        final android.widget.EditText et = new I18nEditText(getContext());
         et.setSingleLine(true);
         et.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(14)});
         new android.app.AlertDialog.Builder(getContext())
-                .setTitle("Kategori baru")
+                .setTitle(I18n.t("Kategori baru"))
                 .setView(et)
-                .setPositiveButton("Simpan", (d, w) -> {
+                .setPositiveButton(I18n.t("Simpan"), (d, w) -> {
                     String n = et.getText().toString().replace("\u0001", "").replace(";", "").trim();
                     List<String> l = cats();
                     if (!n.isEmpty() && l.size() < MAX_CATS && !l.contains(n)) {
@@ -748,15 +748,15 @@ final class ConsoleMode extends FrameLayout {
                     }
                     after.run();
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 
     private void deleteCategory(final int idx) {
         new android.app.AlertDialog.Builder(getContext())
-                .setTitle("Hapus kategori?")
-                .setMessage("Game tidak ikut terhapus, hanya kategorinya.")
-                .setPositiveButton("Hapus", (d, w) -> {
+                .setTitle(I18n.t("Hapus kategori?"))
+                .setMessage(I18n.t("Game tidak ikut terhapus, hanya kategorinya."))
+                .setPositiveButton(I18n.t("Hapus"), (d, w) -> {
                     List<String> l = cats();
                     if (idx >= l.size()) return;
                     List<Set<String>> ms = new ArrayList<>();
@@ -772,7 +772,7 @@ final class ConsoleMode extends FrameLayout {
                     if (settingsSheet != null) { closeSettings(); toggleSettings(); }
                     rebuildStage();
                 })
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 

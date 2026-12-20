@@ -68,7 +68,7 @@ final class SetupWizard extends FrameLayout {
             if (step == 1) {
                 String n = NameGate.clean(nameEt == null ? "" : nameEt.getText().toString());
                 if (n == null) {
-                    android.widget.Toast.makeText(getContext(), "Isi username 2 sampai 16 karakter (huruf, angka, spasi).", android.widget.Toast.LENGTH_SHORT).show();
+                    I18n.makeText(getContext(), "Isi username 2 sampai 16 karakter (huruf, angka, spasi).", android.widget.Toast.LENGTH_SHORT).show();
                     return;
                 }
                 store.puts("userName", n);
@@ -213,6 +213,11 @@ final class SetupWizard extends FrameLayout {
 
         switch (step) {
             case 0:
+                body.addView(u.chips(new String[]{"Indonesia", "English"}, I18n.isEn() ? 1 : 0, i -> {
+                    store.puts("lang", i == 1 ? "en" : "id");
+                    I18n.setPref(store.gets("lang", ""));
+                    render();
+                }), u.lpm(-1, -2, 0, 0, 0, 10));
                 head("◈", "Selamat datang di AQXO", "Peluncur game pribadimu. Atur tampilan, rak game, dan menu sesuai gayamu. Panduan singkat ini hanya sekali.");
                 body.addView(u.tv("• Tanpa root dan tanpa aplikasi tambahan\n• Semua pengaturan tersimpan di perangkat ini\n• Bisa diubah kapan saja di Pengaturan", 13, u.text, false));
                 break;

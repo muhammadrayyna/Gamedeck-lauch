@@ -21,7 +21,7 @@ public class ClockView extends View {
     /** rata kiri (untuk widget); bawaan rata kanan */
     public void setLeft(boolean l) { left = l; invalidate(); }
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final SimpleDateFormat dateFmt = new SimpleDateFormat("EEE, d MMM", new Locale("id"));
+    private final SimpleDateFormat dateFmt = new SimpleDateFormat("EEE, d MMM", I18n.locale());
 
     public ClockView(Context c) {
         super(c);
