@@ -15,8 +15,10 @@ import android.widget.TextView;
 /** browser mini di dalam AQXO: WebView dengan tampilan desktop (bisa dialihkan ke seluler) */
 final class BrowserView extends LinearLayout {
     private static final String UA_DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-    private static final String HOME = "file:///android_asset/browser/home.html";
-    private static String LAST = HOME;
+    private static final String HOME_BASE = "file:///android_asset/browser/home.html";
+    private static String LAST = null;
+
+    private static String home() { return HOME_BASE + (I18n.isEn() ? "?l=en" : ""); }
     private static int CSSW = 1366; // lebar halaman (px CSS) di mode desktop; makin besar makin kecil tampilannya
     private WebView wv;
     private final EditText url;
@@ -43,7 +45,7 @@ final class BrowserView extends LinearLayout {
         bar.addView(back, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
         bar.addView(fwd, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
         bar.addView(rel, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
-        TextView home = chip(u, "\u2302", () -> { if (wv != null) wv.loadUrl(HOME); });
+        TextView home = chip(u, "\u2302", () -> { if (wv != null) wv.loadUrl(home()); });
         bar.addView(home, u.lpm(u.dp(30), u.dp(28), 0, 0, 6, 0));
         url = new I18nEditText(c);
         url.setSingleLine(true);
@@ -97,7 +99,7 @@ final class BrowserView extends LinearLayout {
                 @Override public void onPageFinished(WebView v, String u2) {
                     fitWidth();
                     boolean h = u2 != null && u2.startsWith("file:///android_asset");
-                    if (u2 != null && !u2.startsWith("data:")) LAST = h ? HOME : u2;
+                    if (u2 != null && !u2.startsWith("data:")) LAST = h ? home() : u2;
                     url.setText(h ? "" : u2);
                     pb.setVisibility(GONE);
                 }
@@ -105,12 +107,12 @@ final class BrowserView extends LinearLayout {
                     if (!rq.isForMainFrame()) return;
                     String f = rq.getUrl().toString();
                     String html = "<html><body style='font-family:sans-serif;background:#0b0e17;color:#e8eaf2;padding:24px'>"
-                            + "<h2>Halaman tidak bisa dimuat</h2><p>" + android.text.TextUtils.htmlEncode(f) + "</p>"
+                            + "<h2>" + I18n.t("Halaman tidak bisa dimuat") + "</h2><p>" + android.text.TextUtils.htmlEncode(f) + "</p>"
                             + "<p style='color:#9aa3b8'>" + android.text.TextUtils.htmlEncode(String.valueOf(er.getDescription())) + "</p>"
-                            + "<p>Periksa koneksi internet, atau situs ini mungkin diblokir oleh jaringanmu.</p>"
-                            + "<p><a style='color:#38bdf8' href=\"" + f + "\">Coba lagi</a> &nbsp; "
-                            + "<a style='color:#38bdf8' href=\"https://www.google.com/\">Buka Google</a> &nbsp; "
-                            + "<a style='color:#38bdf8' href=\"file:///android_asset/browser/home.html\">Beranda</a></p></body></html>";
+                            + "<p>" + I18n.t("Periksa koneksi internet, atau situs ini mungkin diblokir oleh jaringanmu.") + "</p>"
+                            + "<p><a style='color:#38bdf8' href=\"" + f + "\">" + I18n.t("Coba lagi") + "</a> &nbsp; "
+                            + "<a style='color:#38bdf8' href=\"https://www.google.com/\">" + I18n.t("Buka Google") + "</a> &nbsp; "
+                            + "<a style='color:#38bdf8' href=\"" + home() + "\">" + I18n.t("Beranda") + "</a></p></body></html>";
                     v.loadDataWithBaseURL(f, html, "text/html", "utf-8", f);
                 }
             });
@@ -148,7 +150,7 @@ final class BrowserView extends LinearLayout {
             });
             applyMode();
             addView(wv, new LayoutParams(-1, 0, 1f));
-            wv.loadUrl(LAST);
+            wv.loadUrl(LAST == null || LAST.startsWith(HOME_BASE) ? home() : LAST);
         } catch (Exception e) {
             addView(u.tv("WebView tidak tersedia di perangkat ini.", 13, u.muted, false));
         }
