@@ -1418,10 +1418,17 @@ final class ConsoleMode extends FrameLayout {
             }
             c.setTranslationZ(on ? dp(6) : 0);
             if (c instanceof ImageView) {
-                GradientDrawable g = u.rr(0xFF0B0C12, stage == ST_LIB ? 3 : 9);
                 int fm = store.geti("con_focus", 0);
-                if (on && fm != 2) g.setStroke(dp(stage == ST_LIB ? 2 : 1), fm == 1 ? u.accent : 0xEEFFFFFF);
-                c.setBackground(g);
+                if (stage == ST_LIB) {
+                    GradientDrawable fg = u.rr(0, 9);
+                    if (on && fm != 2) fg.setStroke(dp(2), fm == 1 ? u.accent : 0xEEFFFFFF);
+                    c.setForeground(on && fm != 2 ? fg : null);
+                    c.setBackground(u.rr(0xFF0B0C12, 9));
+                } else {
+                    GradientDrawable g = u.rr(0xFF0B0C12, 9);
+                    if (on && fm != 2) g.setStroke(dp(1), fm == 1 ? u.accent : 0xEEFFFFFF);
+                    c.setBackground(g);
+                }
             }
         }
         GameInfo g = sel < cur.size() ? cur.get(sel) : null;
@@ -1451,8 +1458,9 @@ final class ConsoleMode extends FrameLayout {
             final View c = cards.get(sel);
             libScroll.post(() -> {
                 View rowv = (View) c.getParent();
-                int top = rowv.getTop() - dp(40);
-                libScroll.smoothScrollTo(0, Math.max(0, top));
+                int sy = libScroll.getScrollY(), vh = libScroll.getHeight();
+                if (rowv.getTop() - dp(8) < sy) libScroll.smoothScrollTo(0, Math.max(0, rowv.getTop() - dp(8)));
+                else if (rowv.getBottom() + dp(12) > sy + vh) libScroll.smoothScrollTo(0, rowv.getBottom() + dp(12) - vh);
             });
         }
     }
@@ -1658,7 +1666,8 @@ final class ConsoleMode extends FrameLayout {
             LinearLayout r = u.hbox();
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(dp(15), dp(9), 0, dp(9));
-            TextView t = u.tv((i == 0 ? "\u2605  " : "\u2699  ") + I18n.t(extra[i][0]), 13, 0xAAFFFFFF, false);
+            TextView t = u.tv((i == 0 ? "\u2605  " : "\u2699  ") + I18n.t(extra[i][0]), 12, 0xAAFFFFFF, false);
+            t.setMaxLines(1);
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
             if (!extra[i][1].isEmpty()) {
                 TextView cn = u.tv(extra[i][1], 12, 0x88FFFFFF, false);
@@ -1751,7 +1760,7 @@ final class ConsoleMode extends FrameLayout {
         libScroll.setVerticalScrollBarEnabled(false);
         libScroll.setClipChildren(false);
         libGridCol = u.vbox();
-        libGridCol.setPadding(4, 4, 4, sh());
+        libGridCol.setPadding(dp(4), dp(4), dp(4), dp(70));
         libScroll.addView(libGridCol);
         f.addView(libScroll, fp(-1, -1, Gravity.TOP | Gravity.START, lx - 4f / sw(), 0.32f, 0, 0));
 
@@ -2110,9 +2119,13 @@ final class ConsoleMode extends FrameLayout {
         achQ.addAll(Achievements.takePending(store)); // dilihat langsung di daftar, tidak perlu toast
         achQ.clear();
         final FrameLayout ov = new FrameLayout(getContext());
-        ov.setBackgroundColor(0xF2090A10);
+        ov.setBackgroundColor(0xB3000000);
         ov.setClickable(true);
+        ov.setOnClickListener(v -> closeAch());
         LinearLayout root = u.vbox();
+        root.setBackground(u.rr(0xFF12141C, 14));
+        root.setPadding(dp(16), dp(14), dp(16), dp(12));
+        root.setClickable(true);
         int tot = Achievements.ALL.length, got = Achievements.unlockedCount(store);
 
         LinearLayout head = u.hbox();
@@ -2154,7 +2167,7 @@ final class ConsoleMode extends FrameLayout {
         achSv.addView(list);
         root.addView(achSv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        ov.addView(root, fp(-1, -1, Gravity.TOP, 0.06f, 0.06f, 0.06f, 0.05f));
+        ov.addView(root, new FrameLayout.LayoutParams(Math.round(sw() * 0.62f), Math.round(sh() * 0.74f), Gravity.CENTER));
         addView(ov, new LayoutParams(-1, -1));
         achView = ov;
         ov.setAlpha(0f);
