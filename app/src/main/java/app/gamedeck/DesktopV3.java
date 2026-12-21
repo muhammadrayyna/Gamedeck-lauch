@@ -1135,8 +1135,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
         LinearLayout mid = u.hbox();
         mid.setGravity(Gravity.CENTER);
-        TextView start = u.tv("\u25C6", 20, u.accent, true);
-        start.setGravity(Gravity.CENTER);
+        ImageView start = new ImageView(getContext());
+        start.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        start.setPadding(u.dp(5), u.dp(4), u.dp(5), u.dp(4));
+        try (java.io.InputStream is = getContext().getAssets().open("aqxo_start.png")) {
+            start.setImageBitmap(android.graphics.BitmapFactory.decodeStream(is));
+        } catch (Exception e) { start.setImageDrawable(null); }
         start.setOnClickListener(v -> { host.tick(); if (startOpen) closeOverlay(); else winPower(v); });
         u.press(start);
         mid.addView(start, u.lpm(u.dp(38), u.dp(32), 0, 0, 4, 0));
@@ -1318,20 +1322,18 @@ final class DesktopV3 extends FrameLayout implements Shell {
     /** tombol Start: pintasan aplikasi dan menu daya */
     private void winPower(View anchor) {
         final LinearLayout panel = u.vbox();
-        panel.setPadding(u.dp(8), u.dp(8), u.dp(8), u.dp(6));
+        panel.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(4));
         LinearLayout head = u.hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 11, 0xFF05060A, true);
+        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 10, 0xFF05060A, true);
         av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 14));
-        head.addView(av, new LinearLayout.LayoutParams(u.dp(26), u.dp(26)));
+        av.setBackground(u.rr(u.accent, 12));
+        head.addView(av, new LinearLayout.LayoutParams(u.dp(22), u.dp(22)));
         head.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
-        panel.addView(head, u.lpm(-1, -2, 4, 2, 0, 6));
+        panel.addView(head, u.lpm(-1, -2, 4, 0, 0, 3));
         Object[][] it = {
-                {"\u25A6", "Pustaka", 1}, {"\u25A4", "Berkas", 9}, {"\u25CD", "Browser", 8},
-                {"\u25B2", "Statistik", 2}, {"\u25C8", "Konsol", 10}, {"\u2699", "Pengaturan", 6}};
+                {"\u25A6", "Pustaka", 1}, {"\u25A4", "Berkas", 9}, {"\u25CD", "Browser", 8}, {"\u2699", "Pengaturan", 6}};
         for (final Object[] r : it) panel.addView(powerRow((String) r[0], (String) r[1], () -> { closeOverlay(); activate((Integer) r[2]); }));
-        panel.addView(powerRow("\u2630", "Semua aplikasi", () -> { closeOverlay(); winStart(); }));
         View sep = new View(getContext());
         sep.setBackgroundColor(0x22FFFFFF);
         panel.addView(sep, u.lpm(-1, 1, 4, 4, 4, 4));
@@ -1339,14 +1341,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
         power.setVisibility(GONE);
         power.addView(powerRow("\u21BB", "Mulai ulang desktop", () -> { closeOverlay(); boot(); }));
         power.addView(powerRow("\u25D0", "Ganti gaya desktop", () -> { closeOverlay(); styleMenu(); }));
-        power.addView(powerRow("\u23FB", "Matikan AQXO", () -> {
+        power.addView(powerRow("\u25C9", "Matikan AQXO", () -> {
             closeOverlay();
             if (getContext() instanceof android.app.Activity) ((android.app.Activity) getContext()).finishAffinity();
         }));
         panel.addView(power);
-        LinearLayout pr = (LinearLayout) powerRow("\u23FB", "Daya", () -> power.setVisibility(power.getVisibility() == VISIBLE ? GONE : VISIBLE));
+        LinearLayout pr = (LinearLayout) powerRow("\u25C9", "Daya", () -> power.setVisibility(power.getVisibility() == VISIBLE ? GONE : VISIBLE));
         panel.addView(pr);
-        winFly(panel, 190, false, 0);
+        winFly(panel, 160, false, 0);
         int[] loc = new int[2];
         anchor.getLocationInWindow(loc);
         LayoutParams lp = (LayoutParams) panel.getLayoutParams();
@@ -1358,9 +1360,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private View powerRow(String g, String label, final Runnable r) {
         LinearLayout h = u.hbox();
         h.setGravity(Gravity.CENTER_VERTICAL);
-        h.setPadding(u.dp(8), u.dp(7), u.dp(8), u.dp(7));
-        h.addView(u.tv(g, 13, u.accent, true), u.lpm(u.dp(22), -2, 0, 0, 8, 0));
-        h.addView(u.tv(label, 12, u.text, false));
+        h.setPadding(u.dp(8), u.dp(5), u.dp(8), u.dp(5));
+        h.addView(u.tv(g, 12, u.accent, true), u.lpm(u.dp(20), -2, 0, 0, 8, 0));
+        h.addView(u.tv(label, 11.5f, u.text, false));
         if (r != null) h.setOnClickListener(v -> { host.tick(); r.run(); });
         u.press(h);
         return h;
@@ -3014,10 +3016,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int ah = winLayer.getHeight();
         if (aw <= 0 || ah <= 0) { winLayer.post(() -> open(page)); return; }
         boolean setWin = page == 6 && style == WIN;
-        boolean compact = ah < u.dp(330) && !setWin;
+        boolean lock = style == WIN;
+        boolean compact = ah < u.dp(330) && !lock;
         w.w = compact ? aw : setWin ? Math.min(aw, u.dp(400)) : Math.min(aw, u.dp(560));
-        w.h = compact ? ah : setWin ? Math.min(ah - u.dp(8), u.dp(262)) : Math.min(ah, u.dp(300));
-        int off = u.dp(14) * wins.size();
+        w.h = compact ? ah : setWin ? Math.min(ah - u.dp(8), u.dp(262)) : lock ? Math.min(ah - u.dp(8), u.dp(300)) : Math.min(ah, u.dp(300));
+        int off = lock ? u.dp(14) : u.dp(14) * wins.size();
         w.x = compact ? 0 : Math.max(0, Math.min(aw - w.w, (aw - w.w) / 2 + off - u.dp(14)));
         w.y = compact ? 0 : Math.max(0, Math.min(ah - w.h, (ah - w.h) / 2 + off - u.dp(14)));
         w.max = compact;
@@ -3059,7 +3062,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.grip = u.tv("\u25E2", 14, u.muted, true);
         w.grip.setGravity(Gravity.END | Gravity.BOTTOM);
         w.grip.setPadding(0, 0, u.dp(2), 0);
-        w.grip.setVisibility(w.max ? GONE : VISIBLE);
+        w.grip.setVisibility(w.max || style == WIN ? GONE : VISIBLE);
         f.addView(w.grip, new LayoutParams(u.dp(28), u.dp(28), Gravity.BOTTOM | Gravity.END));
         resizeGrip(w);
         w.frame = f;
@@ -3194,7 +3197,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     last[0] = now;
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    if (w.max) return true;
+                    if (w.max || style == WIN) return true;
                     int aw = winLayer.getWidth(), ah = winLayer.getHeight();
                     w.x = (int) Math.max(0, Math.min(aw - w.w, st[2] + e.getRawX() - st[0]));
                     w.y = (int) Math.max(0, Math.min(ah - u.dp(30), st[3] + e.getRawY() - st[1]));
@@ -3299,7 +3302,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void toggleMax(Win w) {
         w.max = !w.max;
-        if (w.grip != null) w.grip.setVisibility(w.max ? GONE : VISIBLE);
+        if (w.grip != null) w.grip.setVisibility(w.max || style == WIN ? GONE : VISIBLE);
         w.frame.setLayoutParams(frameParams(w));
         fill(w);
     }
