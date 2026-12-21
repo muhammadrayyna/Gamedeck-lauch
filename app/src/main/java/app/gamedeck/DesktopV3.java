@@ -485,6 +485,187 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     // ---------------------------------------------------------------- desktop
 
+    // ---- Windows: ikon desktop dan bilah bisa diatur sendiri (hapus, tambah, geser dengan jari)
+    private static final String DEF_DESK = "p1,p9,p8,p6,p10";
+    private static final String DEF_BAR = "p9,p6,p1,p8";
+    private LinearLayout deskCols;
+
+    private Object resolveTok(String t) {
+        try {
+            if (t.startsWith("p")) return Integer.parseInt(t.substring(1));
+            if (t.startsWith("g:")) {
+                String pk = t.substring(2);
+                for (GameInfo g : host.games()) if (g.pkg.equals(pk)) return g;
+                for (GameInfo g : host.others()) if (g.pkg.equals(pk)) return g;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private String tokOf(Object o) { return o instanceof Integer ? "p" + o : "g:" + ((GameInfo) o).pkg; }
+
+    private List<String> tokList(String key, String def) {
+        String s = store.gets(key, def);
+        List<String> l = new ArrayList<>();
+        if (!s.isEmpty()) for (String t : s.split(",")) if (!t.isEmpty() && !l.contains(t)) l.add(t);
+        return l;
+    }
+
+    private void saveToks(String key, List<String> l) {
+        store.puts(key, TextUtils.join(",", l));
+    }
+
+    private void relistWin(boolean desktop) {
+        if (desktop) buildDesktop(); else winTasks();
+    }
+
+    private String labelOf(Object o) {
+        if (o instanceof Integer) { int p = (Integer) o; return p == 6 ? "Pengaturan" : p == 7 ? "Miru" : p == 10 ? "Konsol" : TITLES[p]; }
+        return ((GameInfo) o).label;
+    }
+
+    /** daftar semua yang bisa ditaruh di desktop atau bilah; centang untuk menampilkan */
+    private void winPicker(final boolean desktop) {
+        final String key = desktop ? "winDeskList" : "winTaskList";
+        final List<String> cur = tokList(key, desktop ? DEF_DESK : DEF_BAR);
+        final List<String> toks = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        for (int p : new int[]{1, 2, 3, 5, 9, 8, 6, 7, 10}) { toks.add("p" + p); names.add(labelOf(p)); }
+        for (GameInfo g : host.games()) { toks.add("g:" + g.pkg); names.add(g.label); }
+        for (GameInfo g : host.others()) { String t = "g:" + g.pkg; if (!toks.contains(t)) { toks.add(t); names.add(g.label); } }
+        final boolean[] chk = new boolean[toks.size()];
+        for (int i = 0; i < chk.length; i++) chk[i] = cur.contains(toks.get(i));
+        String[] nm = new String[names.size()];
+        for (int i = 0; i < nm.length; i++) nm[i] = I18n.t(names.get(i));
+        new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog)
+                .setTitle(I18n.t(desktop ? "Ikon di desktop" : "Ikon di bilah tugas"))
+                .setMultiChoiceItems(nm, chk, (d, i, c) -> chk[i] = c)
+                .setPositiveButton(I18n.t("Simpan"), (d, w) -> {
+                    List<String> out = new ArrayList<>();
+                    for (String t : cur) { int i = toks.indexOf(t); if (i < 0 || chk[i]) out.add(t); }
+                    for (int i = 0; i < chk.length; i++) if (chk[i] && !out.contains(toks.get(i))) out.add(toks.get(i));
+                    saveToks(key, out);
+                    relistWin(desktop);
+                })
+                .setNeutralButton(I18n.t("Atur ulang"), (d, w) -> { saveToks(key, tokList("", desktop ? DEF_DESK : DEF_BAR)); store.puts(key, desktop ? DEF_DESK : DEF_BAR); relistWin(desktop); })
+                .setNegativeButton(I18n.t("Batal"), null).show();
+    }
+
+    private void winMenuAt(float rawX, float rawY, String[] labels, Runnable[] acts, boolean above) {
+        int[] loc = new int[2];
+        getLocationOnScreen(loc);
+        int mw = u.dp(200), mh = labels.length * u.dp(38) + u.dp(12);
+        int x = (int) Math.max(u.dp(4), Math.min(getWidth() - mw - u.dp(4), rawX - loc[0]));
+        int y = (int) (rawY - loc[1]) - (above ? mh + u.dp(6) : 0);
+        y = Math.max(u.dp(4), Math.min(getHeight() - mh - botH - u.dp(4), y));
+        ctxMenu(x, y, labels, acts);
+    }
+
+    /** satu pegangan sentuh: ketuk = buka, tahan = menu, tahan lalu geser = pindahkan */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void winTouch(final View cell, final Object it, final boolean bar, final Runnable click) {
+        final float[] st = new float[2];
+        final boolean[] armed = {false}, drag = {false};
+        final Runnable arm = () -> {
+            armed[0] = true;
+            cell.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            cell.animate().scaleX(1.12f).scaleY(1.12f).setDuration(120).start();
+        };
+        cell.setOnClickListener(null);
+        cell.setOnLongClickListener(null);
+        cell.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    st[0] = e.getRawX(); st[1] = e.getRawY();
+                    armed[0] = false; drag[0] = false;
+                    v.setAlpha(0.8f);
+                    v.postDelayed(arm, 380);
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = e.getRawX() - st[0], dy = e.getRawY() - st[1];
+                    float d = (float) Math.hypot(dx, dy);
+                    if (!armed[0] && d > u.dp(8)) { v.removeCallbacks(arm); v.setAlpha(1f); return true; }
+                    if (armed[0] && (drag[0] || d > u.dp(8))) {
+                        if (!drag[0]) {
+                            drag[0] = true;
+                            for (android.view.ViewParent p = v.getParent(); p instanceof ViewGroup; p = p.getParent()) {
+                                ((ViewGroup) p).setClipChildren(false);
+                                ((ViewGroup) p).setClipToPadding(false);
+                                p.requestDisallowInterceptTouchEvent(true);
+                            }
+                            v.setElevation(u.dp(12));
+                        }
+                        v.setTranslationX(bar ? dx : dx);
+                        v.setTranslationY(bar ? 0 : dy);
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                    v.removeCallbacks(arm);
+                    v.setAlpha(1f);
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                    if (drag[0]) { winDrop(it, bar, e.getRawX(), e.getRawY()); v.setTranslationX(0); v.setTranslationY(0); v.setElevation(0); return true; }
+                    if (armed[0]) { winItemMenu(it, bar, e.getRawX(), e.getRawY()); return true; }
+                    if (Math.hypot(e.getRawX() - st[0], e.getRawY() - st[1]) < u.dp(10)) click.run();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    v.removeCallbacks(arm);
+                    v.setAlpha(1f);
+                    v.setTranslationX(0); v.setTranslationY(0);
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                    return true;
+                default: return true;
+            }
+        });
+    }
+
+    private void winItemMenu(final Object it, final boolean bar, float rx, float ry) {
+        final String key = bar ? "winTaskList" : "winDeskList";
+        final String def = bar ? DEF_BAR : DEF_DESK;
+        List<String> labels = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        labels.add(bar ? "Lepas dari bilah" : "Hapus dari desktop");
+        acts.add(() -> { List<String> l = tokList(key, def); l.remove(tokOf(it)); saveToks(key, l); relistWin(!bar); });
+        if (it instanceof GameInfo) { labels.add("Menu game"); acts.add(() -> host.gameMenu((GameInfo) it)); }
+        labels.add(bar ? "Tambah ke bilah…" : "Tambah ikon…");
+        acts.add(() -> winPicker(!bar));
+        winMenuAt(rx, ry, labels.toArray(new String[0]), acts.toArray(new Runnable[0]), bar);
+    }
+
+    private void winDrop(Object it, boolean bar, float rx, float ry) {
+        final String key = bar ? "winTaskList" : "winDeskList";
+        List<String> l = tokList(key, bar ? DEF_BAR : DEF_DESK);
+        String t = tokOf(it);
+        int from = l.indexOf(t);
+        if (from < 0) return;
+        int to = from;
+        if (bar) {
+            int best = Integer.MAX_VALUE, n = Math.min(l.size(), tasks.getChildCount());
+            int[] loc = new int[2];
+            for (int i = 0; i < n; i++) {
+                View c = tasks.getChildAt(i);
+                c.getLocationOnScreen(loc);
+                int cx = loc[0] + c.getWidth() / 2;
+                int dd = (int) Math.abs(rx - cx);
+                if (dd < best) { best = dd; to = i; }
+            }
+        } else if (deskCols != null && deskCols.getChildCount() > 0) {
+            int[] loc = new int[2];
+            deskCols.getLocationOnScreen(loc);
+            int colW = u.dp(colWdp()), cellH = u.dp(cellHdp());
+            int cc = deskCols.getChildCount();
+            int col = Math.max(0, Math.min(cc - 1, (int) ((rx - loc[0]) / colW)));
+            if (iconsRight()) col = cc - 1 - col;
+            int row = Math.max(0, Math.min(deskRows - 1, (int) ((ry - loc[1]) / cellH)));
+            to = Math.max(0, Math.min(l.size() - 1, col * deskRows + row));
+        }
+        if (to == from) { relistWin(!bar); return; }
+        l.remove(from);
+        l.add(Math.min(to, l.size()), t);
+        saveToks(key, l);
+        relistWin(!bar);
+    }
+
     /** Windows: desktop rapi, hanya favorit atau game terbaru sebanyak satu kolom */
     private List<GameInfo> winDeskGames(int rows) {
         List<GameInfo> all = new ArrayList<>(host.games());
@@ -523,8 +704,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout colL = null;
         int n = 0;
         int[] sys = sysOrd();
-        List<GameInfo> games = style == WIN ? winDeskGames(rows) : deskGames();
-        int total = sys.length + Math.min(60, games.size());
+        final List<Object> witems = new ArrayList<>();
+        if (style == WIN) for (String tk : tokList("winDeskList", DEF_DESK)) { Object ro = resolveTok(tk); if (ro != null) witems.add(ro); }
+        List<GameInfo> games = style == WIN ? new ArrayList<GameInfo>() : deskGames();
+        int total = style == WIN ? witems.size() : sys.length + Math.min(60, games.size());
         deskTotal = total;
         for (int i = 0; i < total; i++) {
             if (n % rows == 0) {
@@ -533,7 +716,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 if (iconsRight()) cols.addView(colL, 0, new LinearLayout.LayoutParams(u.dp(colWdp()), -1));
                 else cols.addView(colL, new LinearLayout.LayoutParams(u.dp(colWdp()), -1));
             }
-            View cell = i < sys.length ? sysIcon(sys[i]) : gameIcon(games.get(i - sys.length));
+            View cell;
+            if (style == WIN) {
+                final Object wo = witems.get(i);
+                cell = wo instanceof Integer ? sysIcon((Integer) wo) : gameIcon((GameInfo) wo);
+                winTouch(cell, wo, false, () -> { host.tick(); if (wo instanceof Integer && (Integer) wo == 7) host.miru(); else activate(wo); });
+            } else {
+                cell = i < sys.length ? sysIcon(sys[i]) : gameIcon(games.get(i - sys.length));
+            }
             colL.addView(cell, new LinearLayout.LayoutParams(-1, cellH));
             cell.setAlpha(0f);
             cell.setScaleX(0.85f);
@@ -548,6 +738,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             }
             n++;
         }
+        deskCols = cols;
         LayoutParams lp = new LayoutParams(-2, -1);
         if (iconsRight()) lp.gravity = Gravity.END;
         desk.addView(cols, lp);
@@ -1191,6 +1382,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         sd.setOnClickListener(v -> { host.tick(); minimizeAll(); });
         right.addView(sd, new LinearLayout.LayoutParams(u.dp(6), -1));
         bar.addView(right, new FrameLayout.LayoutParams(-2, -1, Gravity.END | Gravity.CENTER_VERTICAL));
+        bar.setOnLongClickListener(v -> {
+            int[] bl = new int[2]; v.getLocationOnScreen(bl);
+            winMenuAt(bl[0] + u.dp(180), bl[1], new String[]{"Tambah ke bilah…", "Atur ulang bilah"}, new Runnable[]{() -> winPicker(false), () -> { store.puts("winTaskList", DEF_BAR); winTasks(); }}, true);
+            return true;
+        });
         addChrome(bar, gp(-1, u.dp(36), Gravity.BOTTOM));
     }
 
@@ -1198,9 +1394,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (tasks == null) return;
         tasks.removeAllViews();
         List<Object> items = new ArrayList<>();
-        for (int p : new int[]{9, 6, 1, 8}) items.add(p);
-        int gm = pins(0);
-        if (gm > 0) { List<GameInfo> gg = new ArrayList<>(host.games()); Collections.sort(gg, (a2, b2) -> Long.compare(store.lastPlayed(b2.pkg), store.lastPlayed(a2.pkg))); for (int i = 0; i < Math.min(gm, gg.size()); i++) items.add(gg.get(i)); }
+        for (String tk : tokList("winTaskList", DEF_BAR)) { Object ro = resolveTok(tk); if (ro != null) items.add(ro); }
+        final int pinned = items.size();
         for (Win w : wins) {
             boolean has = false;
             for (Object o : items) if (o instanceof Integer && (Integer) o == w.page) has = true;
@@ -1223,8 +1418,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 pl.bottomMargin = u.dp(2);
                 cell.addView(pill, pl);
             }
-            cell.setOnClickListener(v -> activate(it));
-            u.press(cell);
+            if (items.indexOf(it) < pinned) winTouch(cell, it, true, () -> activate(it));
+            else { cell.setOnClickListener(v -> activate(it)); u.press(cell); }
             tasks.addView(cell, u.lpm(u.dp(36), u.dp(32), 0, 0, 2, 0));
         }
     }
@@ -1331,14 +1526,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         head.addView(av, new LinearLayout.LayoutParams(u.dp(22), u.dp(22)));
         head.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
         panel.addView(head, u.lpm(-1, -2, 4, 0, 0, 3));
-        Object[][] it = {
-                {"\u25A6", "Pustaka", 1}, {"\u25A4", "Berkas", 9}, {"\u25CD", "Browser", 8}, {"\u2699", "Pengaturan", 6}};
-        for (final Object[] r : it) panel.addView(powerRow((String) r[0], (String) r[1], () -> { closeOverlay(); activate((Integer) r[2]); }));
-        View sep = new View(getContext());
-        sep.setBackgroundColor(0x22FFFFFF);
-        panel.addView(sep, u.lpm(-1, 1, 4, 4, 4, 4));
+        View sep0 = new View(getContext());
+        sep0.setBackgroundColor(0x22FFFFFF);
+        panel.addView(sep0, u.lpm(-1, 1, 4, 2, 4, 4));
         final LinearLayout power = u.vbox();
-        power.setVisibility(GONE);
         power.addView(powerRow("\u21BB", "Mulai ulang desktop", () -> { closeOverlay(); boot(); }));
         power.addView(powerRow("\u25D0", "Ganti gaya desktop", () -> { closeOverlay(); styleMenu(); }));
         power.addView(powerRow("\u25C9", "Matikan AQXO", () -> {
@@ -1346,8 +1537,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
             if (getContext() instanceof android.app.Activity) ((android.app.Activity) getContext()).finishAffinity();
         }));
         panel.addView(power);
-        LinearLayout pr = (LinearLayout) powerRow("\u25C9", "Daya", () -> power.setVisibility(power.getVisibility() == VISIBLE ? GONE : VISIBLE));
-        panel.addView(pr);
         winFly(panel, 160, false, 0);
         int[] loc = new int[2];
         anchor.getLocationInWindow(loc);
@@ -1886,8 +2075,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void winDeskMenu(int x, int y) {
-        ctxMenu(x, y, new String[]{"Ganti gaya desktop…", "Buka Pustaka", "Segarkan", "Baru: Berkas", "Tambah aplikasi…", "Pengaturan tampilan", "Personalisasi"},
-                new Runnable[]{this::styleMenu, () -> open(1), this::reload, () -> open(9), host::addApps, this::openSettings, this::openPersonal});
+        ctxMenu(x, y, new String[]{"Tambah ikon…", "Atur ulang ikon", "Segarkan", "Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi"},
+                new Runnable[]{() -> winPicker(true), () -> { store.puts("winDeskList", DEF_DESK); buildDesktop(); }, this::reload, this::styleMenu, this::openSettings, this::openPersonal});
     }
 
     // ---- Jendela Pengaturan gaya Windows
@@ -2026,8 +2215,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 pane.addView(u.slider("", 60, 100, store.geti("winAlpha", 96), "%", v -> store.puti("winAlpha", v)), u.lpm(-1, -2, 8, 0, 8, 4));
                 pane.addView(wsRow("Transparansi bilah tugas", null, null, null));
                 pane.addView(u.slider("", 30, 100, store.geti("barAlpha", 100), "%", v -> { store.puti("barAlpha", v); applyBarAlpha(); }), u.lpm(-1, -2, 8, 0, 8, 4));
-                int pv0 = store.geti("deskPins", -1);
-                pane.addView(wsRow("Game di bilah tugas", null, wsChips(new String[]{"Tanpa", "2", "4"}, pv0 <= 0 ? 0 : pv0 == 2 ? 1 : 2, i -> { store.puti("deskPins", i == 0 ? 0 : i == 1 ? 2 : 4); winTasks(); refresh.run(); }), null));
+                pane.addView(wsRow("Ikon di desktop", "Tambah, hapus. Geser dengan jari untuk mengatur", wsBtn("Atur"), () -> winPicker(true)));
+                pane.addView(wsRow("Ikon di bilah tugas", "Tahan ikon lalu geser untuk memindah", wsBtn("Atur"), () -> winPicker(false)));
                 pane.addView(wsRow("Gaya desktop", "Windows, Mac, Ubuntu, Chromebook, Klasik", wsBtn("Ganti"), this::styleMenu));
                 break;
             }
