@@ -475,6 +475,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     @Override
     protected void onDetachedFromWindow() {
+        tempLoop = false;
         hd.removeCallbacksAndMessages(null);
         KEEP.clear();
         for (Win w : wins) KEEP.add(w.page);
@@ -1119,6 +1120,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     // ---- Windows (gaya terbaru): bilah tugas penuh, ikon di tengah, menu Start melayang di tengah
     private void winBar() {
+        ensureTempLoop();
         FrameLayout bar = new FrameLayout(getContext());
         bar.setBackgroundColor(0xF0131620);
         View line = new View(getContext());
@@ -1578,26 +1580,119 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return col;
     }
 
-    private View tempCard() {
+    private boolean tempLoop;
+    private final Runnable tempTick = new Runnable() {
+        @Override public void run() {
+            addTempSample();
+            hd.postDelayed(this, 30000);
+        }
+    };
+
+    private float battTemp() {
         Intent bi = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        float t = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) / 10f;
+        return bi == null ? -1f : bi.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) / 10f;
+    }
+
+    private void addTempSample() {
+        float t = battTemp();
+        if (t < 0) return;
+        String cur = store.gets("tempHist", "");
+        String[] parts = cur.isEmpty() ? new String[0] : cur.split(";");
+        int from = Math.max(0, parts.length - 239);
+        StringBuilder sb = new StringBuilder();
+        for (int i = from; i < parts.length; i++) sb.append(parts[i]).append(';');
+        sb.append(System.currentTimeMillis()).append(':').append(String.format(java.util.Locale.US, "%.1f", t));
+        store.puts("tempHist", sb.toString());
+    }
+
+    private void ensureTempLoop() {
+        if (tempLoop) return;
+        tempLoop = true;
+        hd.post(tempTick);
+    }
+
+    /** grafik garis suhu baterai dari riwayat yang dicatat tiap 30 detik */
+    private final class TempGraph extends View {
+        final List<float[]> pts = new ArrayList<>();
+        final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        TempGraph(Context c) {
+            super(c);
+            String cur = store.gets("tempHist", "");
+            if (!cur.isEmpty()) for (String p : cur.split(";")) {
+                try { String[] kv = p.split(":"); pts.add(new float[]{Long.parseLong(kv[0]) % 1000000000L, Float.parseFloat(kv[1])}); } catch (Exception ignored) { }
+            }
+        }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float w = getWidth(), h = getHeight();
+            float padL = u.dp(2), padR = u.dp(26), padT = u.dp(6), padB = u.dp(4);
+            if (pts.size() < 2) {
+                pt.setColor(u.muted);
+                pt.setTextSize(u.dp(10));
+                cv.drawText(I18n.t("Mengumpulkan data\u2026"), padL, h / 2f, pt);
+                return;
+            }
+            float mn = 999, mx = -999;
+            for (float[] q : pts) { mn = Math.min(mn, q[1]); mx = Math.max(mx, q[1]); }
+            if (mx - mn < 3f) { float m = (mx + mn) / 2f; mn = m - 1.5f; mx = m + 1.5f; }
+            float t0 = pts.get(0)[0], t1 = pts.get(pts.size() - 1)[0];
+            float span = Math.max(1f, t1 - t0);
+            float gw = w - padL - padR, gh = h - padT - padB;
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeWidth(1);
+            pt.setColor(0x22FFFFFF);
+            for (int i = 0; i < 3; i++) { float y = padT + gh * i / 2f; cv.drawLine(padL, y, w - padR, y, pt); }
+            android.graphics.Path line = new android.graphics.Path();
+            android.graphics.Path fill = new android.graphics.Path();
+            float lx = 0, ly = 0;
+            for (int i = 0; i < pts.size(); i++) {
+                float x = padL + gw * (pts.get(i)[0] - t0) / span;
+                float y = padT + gh * (1f - (pts.get(i)[1] - mn) / (mx - mn));
+                if (i == 0) { line.moveTo(x, y); fill.moveTo(x, padT + gh); fill.lineTo(x, y); }
+                else { line.lineTo(x, y); fill.lineTo(x, y); }
+                lx = x; ly = y;
+            }
+            fill.lineTo(lx, padT + gh);
+            fill.close();
+            pt.setStyle(android.graphics.Paint.Style.FILL);
+            pt.setShader(new android.graphics.LinearGradient(0, padT, 0, padT + gh, (u.accent & 0xFFFFFF) | 0x66000000, (u.accent & 0xFFFFFF), android.graphics.Shader.TileMode.CLAMP));
+            cv.drawPath(fill, pt);
+            pt.setShader(null);
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeWidth(u.dp(2));
+            pt.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            pt.setColor(u.accent);
+            cv.drawPath(line, pt);
+            pt.setStyle(android.graphics.Paint.Style.FILL);
+            pt.setColor(0xFFFFFFFF);
+            cv.drawCircle(lx, ly, u.dp(3), pt);
+            pt.setColor(u.muted);
+            pt.setTextSize(u.dp(9));
+            cv.drawText(String.format(java.util.Locale.US, "%.0f\u00B0", mx), w - padR + u.dp(4), padT + u.dp(8), pt);
+            cv.drawText(String.format(java.util.Locale.US, "%.0f\u00B0", mn), w - padR + u.dp(4), padT + gh, pt);
+        }
+    }
+
+    private View tempCard() {
+        addTempSample();
+        float t = battTemp();
+        Intent bi = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         int lv = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int st = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         boolean chg = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
         LinearLayout c = u.vbox();
-        c.setGravity(Gravity.CENTER_VERTICAL);
-        c.setPadding(u.dp(12), u.dp(10), u.dp(12), u.dp(10));
+        c.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
         c.setBackground(u.rr(0x1FFFFFFF, 12));
-        c.setMinimumHeight(u.dp(150));
-        c.addView(u.tv("Suhu HP", 10, u.muted, true));
+        LinearLayout top = u.hbox();
+        top.setGravity(Gravity.CENTER_VERTICAL);
         int col = t >= 42 ? 0xFFEF4444 : t >= 37 ? 0xFFFFB02E : u.text;
-        c.addView(u.tv(t < 0 ? "--" : String.format(java.util.Locale.US, "%.1f\u00B0C", t), 28, col, true), u.lpm(-2, -2, 0, 2, 0, 0));
-        c.addView(u.tv(t >= 42 ? "Panas, istirahatkan HP" : t >= 37 ? "Hangat" : "Normal", 11, u.muted, false));
-        View sep = new View(getContext());
-        sep.setBackgroundColor(0x22FFFFFF);
-        c.addView(sep, u.lpm(-1, 1, 0, 10, 0, 10));
-        c.addView(u.tv("Baterai", 10, u.muted, true));
-        c.addView(u.tv((lv < 0 ? "--" : lv + "%") + (chg ? "  \u26A1" : ""), 18, u.text, true));
+        top.addView(u.tv(t < 0 ? "--" : String.format(java.util.Locale.US, "%.1f\u00B0C", t), 22, col, true));
+        LinearLayout lab = u.vbox();
+        lab.addView(u.tv("Suhu HP", 9, u.muted, true));
+        lab.addView(u.tv(t >= 42 ? "Panas" : t >= 37 ? "Hangat" : "Normal", 10, u.muted, false));
+        top.addView(lab, u.lpm(-2, -2, 8, 0, 0, 0));
+        c.addView(top);
+        c.addView(new TempGraph(getContext()), u.lp(-1, 0, 1f));
+        c.addView(u.tv("Baterai " + (lv < 0 ? "--" : lv + "%") + (chg ? "  \u26A1" : ""), 11, u.text, true), u.lpm(-2, -2, 0, 2, 0, 0));
         return c;
     }
 
@@ -1652,6 +1747,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     /** pengaturan cepat (ikon Wi-Fi/suara/baterai di bilah tugas) */
     private void winQuick() {
         flyQuiet = qsOpen;
+        ensureTempLoop();
         final LinearLayout panel = u.vbox();
         panel.setPadding(u.dp(10), u.dp(10), u.dp(10), u.dp(8));
         final boolean dnd = host.dnd();
@@ -1689,12 +1785,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
             ((LinearLayout.LayoutParams) r2.getChildAt(i).getLayoutParams()).weight = 1f;
         }
         LinearLayout row = u.hbox();
-        row.addView(tempCard(), u.lpm(0, -1, 0, 0, 8, 0));
-        ((LinearLayout.LayoutParams) row.getChildAt(0).getLayoutParams()).weight = 1f;
-        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(44), -1));
-        row.addView(brightV(), new LinearLayout.LayoutParams(u.dp(44), -1));
-        panel.addView(row);
-        winFly(panel, 250, true, 0);
+        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(38), -1));
+        row.addView(brightV(), new LinearLayout.LayoutParams(u.dp(38), -1));
+        row.addView(tempCard(), u.lpm(0, -1, 6, 0, 0, 0));
+        ((LinearLayout.LayoutParams) row.getChildAt(2).getLayoutParams()).weight = 1f;
+        panel.addView(row, new LinearLayout.LayoutParams(-1, u.dp(150)));
+        winFly(panel, 300, true, 0);
         flyQuiet = false;
         qsOpen = true;
         startQsRx();
