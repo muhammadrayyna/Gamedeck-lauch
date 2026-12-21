@@ -100,6 +100,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     /** bingkai jendela: menaikkan jendela ke depan saat disentuh di mana saja */
     private final class WinFrame extends FrameLayout {
         Win win;
+        float rad;
         WinFrame(Context c) { super(c); }
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
@@ -243,6 +244,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         addView(shade, new LayoutParams(-1, -1));
 
         area = new FrameLayout(c);
+        area.setClipToPadding(false);
         area.setClipChildren(false);
         addView(area, new LayoutParams(-1, -1));
         desk = new FrameLayout(c);
@@ -933,7 +935,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final float rad = u.dp(radDp);
         v.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View vw, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), rad);
+                o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), ((WinFrame) vw).rad);
             }
         });
         v.setClipToOutline(true);
@@ -3508,25 +3510,25 @@ final class DesktopV3 extends FrameLayout implements Shell {
         boolean setWin = page == 6 && style == WIN;
         boolean lock = style == WIN;
         boolean compact = ah < u.dp(330) && !lock;
-        w.w = compact ? aw : setWin ? Math.min(aw, u.dp(400)) : Math.min(aw, u.dp(560));
-        w.h = compact ? ah : setWin ? Math.min(ah - u.dp(8), u.dp(262)) : lock ? Math.min(ah - u.dp(8), u.dp(300)) : Math.min(ah, u.dp(300));
+        w.w = compact ? aw : Math.min(aw, u.dp(560));
+        w.h = compact ? ah : lock ? Math.min(ah - u.dp(8), u.dp(300)) : Math.min(ah, u.dp(300));
         int off = lock ? u.dp(14) : u.dp(14) * wins.size();
         w.x = compact ? 0 : Math.max(0, Math.min(aw - w.w, (aw - w.w) / 2 + off - u.dp(14)));
         w.y = compact ? 0 : Math.max(0, Math.min(ah - w.h, (ah - w.h) / 2 + off - u.dp(14)));
         w.max = compact;
-        if (setWin) { w.w = aw; w.h = ah; w.x = 0; w.y = 0; w.max = true; }
+        if (lock) w.max = true;
 
         final WinFrame f = new WinFrame(getContext());
         f.win = w;
         if (style == CLS) {
             f.setBackground(bevel(true));
         } else {
-            GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : 0xF40E1016), setWin ? 0 : winRadius());
+            GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : 0xF40E1016), (lock && w.max) ? 0 : winRadius());
             if (style != WIN) bg.setStroke(u.dp(1), 0x44FFFFFF);
             f.setBackground(bg);
         }
         f.setElevation(u.dp(12));
-        final float rad = u.dp(setWin ? 0 : winRadius());
+        f.rad = u.dp((lock && w.max) ? 0 : winRadius());
         f.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View vw, android.graphics.Outline o) {
                 o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), rad);
@@ -3560,6 +3562,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.frame = f;
         wins.add(w);
         winLayer.addView(f, frameParams(w));
+        winMaxLook(w);
         focus(w);
         f.postDelayed(() -> { if (w.frame != null && w.body.getChildCount() == 0) fill(w); }, 110);
         f.setPivotX(w.w / 2f);
@@ -3665,7 +3668,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private LayoutParams frameParams(Win w) {
         LayoutParams lp;
-        if (w.max) {
+        if (w.max && style == WIN && winLayer.getHeight() > 0) {
+            int[] a = new int[2], b = new int[2];
+            getLocationInWindow(a);
+            winLayer.getLocationInWindow(b);
+            lp = new LayoutParams(getWidth(), winLayer.getHeight() + (b[1] - a[1]));
+            lp.leftMargin = a[0] - b[0];
+            lp.topMargin = a[1] - b[1];
+        } else if (w.max) {
             lp = new LayoutParams(-1, -1);
         } else {
             lp = new LayoutParams(w.w, w.h);
@@ -3797,7 +3807,19 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.max = !w.max;
         if (w.grip != null) w.grip.setVisibility(w.max || style == WIN ? GONE : VISIBLE);
         w.frame.setLayoutParams(frameParams(w));
+        winMaxLook(w);
         fill(w);
+    }
+
+    /** Windows: jendela penuh menutupi seluruh layar di atas bilah tugas; ukuran kecil bersudut bulat */
+    private void winMaxLook(Win w) {
+        if (style != WIN || w.frame == null) return;
+        WinFrame f = (WinFrame) w.frame;
+        f.setPadding(w.max ? insL : 0, w.max ? insT : 0, w.max ? insR : 0, 0);
+        f.rad = w.max ? 0 : u.dp(winRadius());
+        Drawable bg = f.getBackground();
+        if (bg instanceof GradientDrawable) ((GradientDrawable) bg).setCornerRadius(f.rad);
+        f.invalidateOutline();
     }
 
     private void close(final Win w) {
