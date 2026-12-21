@@ -83,6 +83,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final java.util.Random rnd = new java.util.Random();
     private int deskRows = 1, deskTotal = 0, selIdx = -1;
     private static final int[] SYSORD = {1, 2, 3, 5, 4, 8, 9, 6, 7, 10};
+    private static final int[] WINORD = {1, 9, 8, 6, 10};
+    private int[] sysOrd() { return style == WIN ? WINORD : SYSORD; }
     private static android.graphics.Bitmap FACE;
 
     private final class Win {
@@ -171,7 +173,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case UBU: topH = ui.dp(22); leftW = ui.dp(42); break;
             case CHR: botH = ui.dp(42); break;
             case CLS: botH = ui.dp(30); break;
-            default: botH = ui.dp(46); break;
+            default: botH = ui.dp(36); break;
         }
 
         overlay = new FrameLayout(c);
@@ -330,8 +332,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case android.view.KeyEvent.KEYCODE_ENTER:
                 if (selIdx < 0 || selIdx >= deskTotal) { selectIdx(0); return true; }
                 host.tick();
-                if (selIdx < SYSORD.length) { int pg = SYSORD[selIdx]; if (pg == 6) openSettings(); else if (pg == 7) host.miru(); else if (pg == 10) host.console(); else open(pg); }
-                else { List<GameInfo> g = deskGames(); int k = selIdx - SYSORD.length; if (k < g.size()) host.launch(g.get(k)); }
+                if (selIdx < sysOrd().length) { int pg = sysOrd()[selIdx]; if (pg == 6) openSettings(); else if (pg == 7) host.miru(); else if (pg == 10) host.console(); else open(pg); }
+                else { List<GameInfo> g = deskGames(); int k = selIdx - sysOrd().length; if (k < g.size()) host.launch(g.get(k)); }
                 return true;
             default: return false;
         }
@@ -347,10 +349,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void selectIdx(int i) {
         selIdx = i;
-        if (i < SYSORD.length) selPkg = "sys" + SYSORD[i];
+        if (i < sysOrd().length) selPkg = "sys" + sysOrd()[i];
         else {
             List<GameInfo> g = deskGames();
-            int k = i - SYSORD.length;
+            int k = i - sysOrd().length;
             selPkg = k < g.size() ? g.get(k).pkg : "";
         }
         host.tick();
@@ -488,8 +490,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         for (GameInfo g : all) if (fv != null && fv.contains(g.pkg)) out.add(g);
         Collections.sort(all, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
         for (GameInfo g : all) if (!out.contains(g)) out.add(g);
-        int cap = Math.max(1, Math.min(rows, 8));
-        return new ArrayList<>(out.subList(0, Math.min(cap, out.size())));
+        final List<GameInfo> fav = new ArrayList<>();
+        for (GameInfo g : out) if (fv != null && fv.contains(g.pkg) && fav.size() < 4) fav.add(g);
+        return fav;
     }
 
     private List<GameInfo> deskGames() {
@@ -516,7 +519,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout cols = u.hbox();
         LinearLayout colL = null;
         int n = 0;
-        int[] sys = SYSORD;
+        int[] sys = sysOrd();
         List<GameInfo> games = style == WIN ? winDeskGames(rows) : deskGames();
         int total = sys.length + Math.min(60, games.size());
         deskTotal = total;
@@ -807,7 +810,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         m.setScaleY(0.94f);
         m.setPivotX(0);
         m.setPivotY(0);
-        m.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(EASE).start();
+        m.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(EASE).withLayer().start();
     }
 
     private void menuAt(View anchor, String[] labels, Runnable[] acts) {
@@ -1115,36 +1118,36 @@ final class DesktopV3 extends FrameLayout implements Shell {
     // ---- Windows (gaya terbaru): bilah tugas penuh, ikon di tengah, menu Start melayang di tengah
     private void winBar() {
         FrameLayout bar = new FrameLayout(getContext());
-        bar.setBackgroundColor(0xF2151821);
-        bar.setElevation(u.dp(8));
+        bar.setBackgroundColor(0xF0131620);
         View line = new View(getContext());
-        line.setBackgroundColor(0x2EFFFFFF);
+        line.setBackgroundColor(0x24FFFFFF);
         bar.addView(line, new FrameLayout.LayoutParams(-1, 1, Gravity.TOP));
 
-        LinearLayout left = u.vbox();
-        left.setGravity(Gravity.CENTER_VERTICAL);
-        left.setPadding(u.dp(14), 0, u.dp(10), 0);
-        left.addView(u.tv("\u2600  " + who(), 12, u.text, true));
-        left.addView(u.tv(batteryText(), 10, u.muted, false));
+        TextView left = u.tv("\u25A6", 18, u.accent, true);
+        left.setGravity(Gravity.CENTER);
         left.setOnClickListener(v -> { host.tick(); winWidgets(); });
         u.press(left);
-        bar.addView(left, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
+        bar.addView(left, new FrameLayout.LayoutParams(u.dp(40), -1, Gravity.START | Gravity.CENTER_VERTICAL));
 
         LinearLayout mid = u.hbox();
         mid.setGravity(Gravity.CENTER);
         TextView start = u.tv("\u25C6", 20, u.accent, true);
         start.setGravity(Gravity.CENTER);
-        start.setBackground(u.rr(0x14FFFFFF, 8));
         start.setOnClickListener(v -> { host.tick(); toggleStart(); });
         u.press(start);
-        mid.addView(start, u.lpm(u.dp(40), u.dp(38), 0, 0, 2, 0));
-        TextView search = u.tv("\u2315  Cari", 12, u.muted, false);
-        search.setGravity(Gravity.CENTER_VERTICAL);
-        search.setPadding(u.dp(14), 0, u.dp(22), 0);
-        search.setBackground(u.rr(0x1FFFFFFF, 19));
+        mid.addView(start, u.lpm(u.dp(38), u.dp(32), 0, 0, 4, 0));
+        FrameLayout search = new FrameLayout(getContext());
+        search.setBackground(u.rr(0x22FFFFFF, 16));
+        TextView st = u.tv("\u2315   Cari", 12, u.muted, false);
+        st.setGravity(Gravity.CENTER_VERTICAL);
+        search.addView(st, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
+        TextView sun = u.tv("\u2600", 13, 0xFFFFB02E, true);
+        sun.setGravity(Gravity.CENTER);
+        search.addView(sun, new FrameLayout.LayoutParams(-2, -1, Gravity.END | Gravity.CENTER_VERTICAL));
+        search.setPadding(u.dp(12), 0, u.dp(10), 0);
         search.setOnClickListener(v -> { host.tick(); toggleStart(); });
         u.press(search);
-        mid.addView(search, u.lpm(-2, u.dp(34), 0, 0, 8, 0));
+        mid.addView(search, u.lpm(u.dp(132), u.dp(28), 0, 0, 6, 0));
         tasks = u.hbox();
         tasks.setGravity(Gravity.CENTER_VERTICAL);
         mid.addView(tasks);
@@ -1154,40 +1157,42 @@ final class DesktopV3 extends FrameLayout implements Shell {
         right.setGravity(Gravity.CENTER_VERTICAL);
         TextView chev = trayIcon("\u2303", this::winHidden);
         chev.setTextSize(14);
-        right.addView(chev, new LinearLayout.LayoutParams(u.dp(26), -1));
+        right.addView(chev, new LinearLayout.LayoutParams(u.dp(24), -1));
         LinearLayout sys = u.hbox();
         sys.setGravity(Gravity.CENTER_VERTICAL);
         sys.setPadding(u.dp(6), 0, u.dp(6), 0);
-        sys.setBackground(u.rr(0x0FFFFFFF, 6));
-        sys.addView(u.tv("\u25D4", 12, u.text, false), u.lpm(-2, -2, 0, 0, 7, 0));
-        sys.addView(u.tv("\uD83D\uDD0A", 11, u.text, false), u.lpm(-2, -2, 0, 0, 7, 0));
+        sys.addView(u.tv("\u25D4", 12, u.text, false), u.lpm(-2, -2, 0, 0, 8, 0));
+        sys.addView(u.tv("\uD83D\uDD0A", 11, u.text, false), u.lpm(-2, -2, 0, 0, 8, 0));
         sys.addView(u.tv("\u25AD", 13, u.text, false));
         sys.setOnClickListener(v -> { host.tick(); winQuick(); });
         u.press(sys);
-        right.addView(sys, u.lpm(-2, u.dp(34), 0, 0, 2, 0));
+        right.addView(sys, u.lpm(-2, -1, 0, 0, 2, 0));
         LinearLayout clk = u.vbox();
         clk.setGravity(Gravity.END);
-        clk.setPadding(u.dp(8), 0, u.dp(8), 0);
-        clk.addView(clock("HH:mm", 12, u.text, true));
-        clk.addView(clock("dd-MM-yyyy", 9, u.muted, false));
+        clk.setPadding(u.dp(8), 0, u.dp(6), 0);
+        clk.addView(clock("HH:mm", 11, u.text, false));
+        clk.addView(clock("dd-MM-yyyy", 10, u.text, false));
         clk.setOnClickListener(v -> { host.tick(); winCalendar(); });
         u.press(clk);
-        right.addView(clk);
+        right.addView(clk, new LinearLayout.LayoutParams(-2, -1));
         TextView bell = trayIcon("\uD83D\uDD14", this::winCalendar);
         bell.setTextSize(11);
         right.addView(bell, new LinearLayout.LayoutParams(u.dp(28), -1));
         View sd = new View(getContext());
-        sd.setBackgroundColor(0x33FFFFFF);
+        sd.setBackgroundColor(0x22FFFFFF);
         sd.setOnClickListener(v -> { host.tick(); minimizeAll(); });
-        right.addView(sd, new LinearLayout.LayoutParams(u.dp(8), -1));
+        right.addView(sd, new LinearLayout.LayoutParams(u.dp(6), -1));
         bar.addView(right, new FrameLayout.LayoutParams(-2, -1, Gravity.END | Gravity.CENTER_VERTICAL));
-        addChrome(bar, gp(-1, u.dp(46), Gravity.BOTTOM));
+        addChrome(bar, gp(-1, u.dp(36), Gravity.BOTTOM));
     }
 
     private void winTasks() {
         if (tasks == null) return;
         tasks.removeAllViews();
-        List<Object> items = pinned(pins(2));
+        List<Object> items = new ArrayList<>();
+        for (int p : new int[]{9, 6, 1, 8}) items.add(p);
+        int gm = pins(0);
+        if (gm > 0) { List<GameInfo> gg = new ArrayList<>(host.games()); Collections.sort(gg, (a2, b2) -> Long.compare(store.lastPlayed(b2.pkg), store.lastPlayed(a2.pkg))); for (int i = 0; i < Math.min(gm, gg.size()); i++) items.add(gg.get(i)); }
         for (Win w : wins) {
             boolean has = false;
             for (Object o : items) if (o instanceof Integer && (Integer) o == w.page) has = true;
@@ -1200,9 +1205,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
             FrameLayout cell = new FrameLayout(getContext());
             if (on) cell.setBackground(u.rr(0x26FFFFFF, 8));
             else if (run) cell.setBackground(u.rr(0x12FFFFFF, 8));
-            FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(u.dp(26), u.dp(26), Gravity.CENTER);
-            ip.bottomMargin = u.dp(3);
-            cell.addView(dockIcon(it, 26), ip);
+            FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(u.dp(24), u.dp(24), Gravity.CENTER);
+            ip.bottomMargin = u.dp(2);
+            cell.addView(dockIcon(it, 24), ip);
             if (run) {
                 View pill = new View(getContext());
                 pill.setBackground(u.rr(on ? u.accent : 0x88FFFFFF, 2));
@@ -1212,7 +1217,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             }
             cell.setOnClickListener(v -> activate(it));
             u.press(cell);
-            tasks.addView(cell, u.lpm(u.dp(40), u.dp(38), 0, 0, 2, 0));
+            tasks.addView(cell, u.lpm(u.dp(36), u.dp(32), 0, 0, 2, 0));
         }
     }
 
@@ -1251,15 +1256,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
         panel.setElevation(u.dp(14));
         overlay.addView(panel, lp);
         if (flyQuiet) return;
-        panel.setLayerType(LAYER_TYPE_HARDWARE, null);
         panel.setPivotX(end ? w : 0);
         panel.setPivotY(u.dp(400));
         panel.setAlpha(0f);
         panel.setScaleX(0.96f);
         panel.setScaleY(0.96f);
         panel.setTranslationY(u.dp(26));
-        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(280).setInterpolator(EASE)
-                .withEndAction(() -> panel.setLayerType(LAYER_TYPE_NONE, null)).start();
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(280).setInterpolator(EASE).withLayer().start();
     }
 
     private TextView flyBtn(String g, final Runnable r) {
@@ -2524,7 +2527,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
         final EditText et = searchBox("Ketik di sini untuk mencari", 0x22FFFFFF, u.text, 18);
         panel.addView(et, u.lpm(-1, -2, 0, 8, 0, 0));
-        winHome(content);
         final Runnable redraw = () -> {
             String q = et.getText().toString();
             if (!q.trim().isEmpty()) fillResults(content, q);
@@ -2539,6 +2541,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             redraw.run();
         });
         onType(et, redraw);
+        content.post(() -> winHome(content));
 
         int h = Math.min(availH, u.dp(470));
         LayoutParams lp = new LayoutParams(pw, h);
@@ -2551,9 +2554,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         panel.setScaleX(0.94f);
         panel.setScaleY(0.94f);
         panel.setTranslationY(u.dp(30));
-        panel.setLayerType(LAYER_TYPE_HARDWARE, null);
         panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(300)
-                .setInterpolator(EASE).withEndAction(() -> panel.setLayerType(LAYER_TYPE_NONE, null)).start();
+                .setInterpolator(EASE).withLayer().start();
     }
 
     private void winHome(LinearLayout content) {
@@ -2624,8 +2626,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     // ---- kustomisasi desktop (Studio > Desktop)
-    private int iconSz() { int s = store.geti("deskIconSize", 1); return s == 0 ? 26 : s == 2 ? 40 : 32; }
-    private int cellHdp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 52 : s == 2 ? 68 : 58; }
+    private int iconSz() { int s = store.geti("deskIconSize", 1); if (style == WIN) return s == 0 ? 30 : s == 2 ? 42 : 36; return s == 0 ? 26 : s == 2 ? 40 : 32; }
+    private int cellHdp() { int s = store.geti("deskIconSize", 1); if (style == WIN) return s == 0 ? 64 : s == 2 ? 80 : 72; return s == 0 ? 52 : s == 2 ? 68 : 58; }
     private int colWdp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 56 : s == 2 ? 74 : 62; }
     private float lblSp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 8f : s == 2 ? 10f : 9f; }
     private boolean labels() { return store.getb("deskLabels", true); }
@@ -2724,15 +2726,15 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.frame = f;
         wins.add(w);
         winLayer.addView(f, frameParams(w));
-        fill(w);
         focus(w);
+        f.postDelayed(() -> { if (w.frame != null && w.body.getChildCount() == 0) fill(w); }, 110);
         f.setPivotX(w.w / 2f);
         f.setPivotY(style == MAC || style == UBU ? w.h / 2f : w.h);
         f.setAlpha(0f);
         f.setScaleX(0.92f);
         f.setScaleY(0.92f);
         f.setTranslationY(u.dp(18));
-        f.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(300).setInterpolator(EASE).start();
+        f.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(300).setInterpolator(EASE).withLayer().start();
     }
 
     private View dot(int color, final Runnable r) {
@@ -2945,7 +2947,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.frame.setScaleY(0.88f);
         w.frame.setTranslationY(u.dp(50));
         w.frame.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(280)
-                .setInterpolator(EASE).start();
+                .setInterpolator(EASE).withLayer().start();
         focused = w;
         w.frame.bringToFront();
         chromeFront();
