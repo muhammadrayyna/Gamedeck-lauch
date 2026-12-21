@@ -1329,7 +1329,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         panel.addView(head, u.lpm(-1, -2, 4, 2, 0, 6));
         Object[][] it = {
                 {"\u25A6", "Pustaka", 1}, {"\u25A4", "Berkas", 9}, {"\u25CD", "Browser", 8},
-                {"\u2726", "Studio", 4}, {"\u25C8", "Konsol", 10}, {"\u2699", "Pengaturan", 6}};
+                {"\u25B2", "Statistik", 2}, {"\u25C8", "Konsol", 10}, {"\u2699", "Pengaturan", 6}};
         for (final Object[] r : it) panel.addView(powerRow((String) r[0], (String) r[1], () -> { closeOverlay(); activate((Integer) r[2]); }));
         panel.addView(powerRow("\u2630", "Semua aplikasi", () -> { closeOverlay(); winStart(); }));
         View sep = new View(getContext());
@@ -1885,13 +1885,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void winDeskMenu(int x, int y) {
         ctxMenu(x, y, new String[]{"Ganti gaya desktop…", "Buka Pustaka", "Segarkan", "Baru: Berkas", "Tambah aplikasi…", "Pengaturan tampilan", "Personalisasi"},
-                new Runnable[]{this::styleMenu, () -> open(1), this::reload, () -> open(9), host::addApps, this::openSettings, () -> open(4)});
+                new Runnable[]{this::styleMenu, () -> open(1), this::reload, () -> open(9), host::addApps, this::openSettings, this::openPersonal});
     }
 
     // ---- Jendela Pengaturan gaya Windows
     private boolean winAllApps;
     private int wsCat = 0;
-    private static final String[] WS_CAT = {"Sistem", "Bluetooth & perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO"};
+    private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO"};
     private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB"};
 
     private View winSettings() {
@@ -1914,7 +1914,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         ss.setVerticalScrollBarEnabled(false);
         ss.addView(cats);
         side.addView(ss, u.lp(-1, 0, 1f));
-        root.addView(side, new LinearLayout.LayoutParams(u.dp(150), -1));
+        root.addView(side, new LinearLayout.LayoutParams(u.dp(112), -1));
         final LinearLayout pane = u.vbox();
         ScrollView ps = new ScrollView(getContext());
         ps.setVerticalScrollBarEnabled(false);
@@ -1978,7 +1978,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void wsPane(LinearLayout pane, final Runnable refresh) {
         pane.removeAllViews();
-        pane.addView(u.tv(WS_CAT[wsCat], 18, u.text, true), u.lpm(-2, -2, 4, 2, 0, 10));
+        pane.addView(u.tv(WS_CAT[wsCat], 16, u.text, true), u.lpm(-2, -2, 4, 2, 0, 8));
         Context c = getContext();
         switch (wsCat) {
             case 0: {
@@ -2015,10 +2015,17 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 }
                 pane.addView(wsRow("Warna aksen", null, null, null));
                 pane.addView(dots, u.lpm(-2, -2, 6, 0, 0, 8));
-                pane.addView(wsRow("Latar belakang", "Pilih atau buat di Studio", wsBtn("Studio"), () -> open(4)));
+                wsWall(pane, refresh);
                 pane.addView(wsRow("Ukuran ikon desktop", null, wsChips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskIconSize", 1), i -> { store.puti("deskIconSize", i); reload(); refresh.run(); }), null));
                 pane.addView(wsRow("Label ikon", "Tampilkan nama di bawah ikon", wsChips(new String[]{"Mati", "Hidup"}, store.getb("deskLabels", true) ? 1 : 0, i -> { store.putb("deskLabels", i == 1); reload(); refresh.run(); }), null));
                 pane.addView(wsRow("Posisi ikon", null, wsChips(new String[]{"Kiri", "Kanan"}, iconsRight() ? 1 : 0, i -> { store.puti("deskIconSide", i); reload(); refresh.run(); }), null));
+                pane.addView(wsRow("Sudut jendela", "Berlaku untuk jendela berikutnya", wsChips(new String[]{"Auto", "Tajam", "Sedang", "Bulat"}, store.geti("winRound", -1) + 1, i -> { store.puti("winRound", i - 1); refresh.run(); }), null));
+                pane.addView(wsRow("Transparansi jendela", null, null, null));
+                pane.addView(u.slider("", 60, 100, store.geti("winAlpha", 96), "%", v -> store.puti("winAlpha", v)), u.lpm(-1, -2, 8, 0, 8, 4));
+                pane.addView(wsRow("Transparansi bilah tugas", null, null, null));
+                pane.addView(u.slider("", 30, 100, store.geti("barAlpha", 100), "%", v -> { store.puti("barAlpha", v); applyBarAlpha(); }), u.lpm(-1, -2, 8, 0, 8, 4));
+                int pv0 = store.geti("deskPins", -1);
+                pane.addView(wsRow("Game di bilah tugas", null, wsChips(new String[]{"Tanpa", "2", "4"}, pv0 <= 0 ? 0 : pv0 == 2 ? 1 : 2, i -> { store.puti("deskPins", i == 0 ? 0 : i == 1 ? 2 : 4); winTasks(); refresh.run(); }), null));
                 pane.addView(wsRow("Gaya desktop", "Windows, Mac, Ubuntu, Chromebook, Klasik", wsBtn("Ganti"), this::styleMenu));
                 break;
             }
@@ -2048,6 +2055,41 @@ final class DesktopV3 extends FrameLayout implements Shell {
             }
         }
     }
+
+    private void wsWall(LinearLayout pane, final Runnable refresh) {
+        pane.addView(wsRow("Latar belakang", null, null, null));
+        pane.addView(u.chips(new String[]{"Polos", "Warna", "Aurora", "Foto", "Video"}, store.geti("v2wall", 0), i -> {
+            store.puti("v2wall", i);
+            applyWall();
+            if (i == 3 && !studioHost().hasImage(0)) host.pick(0);
+            if (i == 4 && !studioHost().hasImage(3)) host.pick(3);
+            refresh.run();
+        }), u.lpm(-1, -2, 6, 0, 0, 6));
+        int m = store.geti("v2wall", 0);
+        if (m == 1) {
+            pane.addView(u.chips(StudioPage.WALL_NAMES, store.geti("wallPreset", 0), i -> { store.puti("wallPreset", i); applyWall(); }), u.lpm(-1, -2, 6, 0, 0, 8));
+        } else if (m == 3 || m == 4) {
+            final int k = m == 3 ? 0 : 3;
+            LinearLayout r = u.hbox();
+            TextView b = wsBtn(studioHost().hasImage(k) ? (m == 3 ? "Ganti foto" : "Ganti video") : (m == 3 ? "Pilih foto" : "Pilih video"));
+            b.setOnClickListener(v -> host.pick(k));
+            r.addView(b, u.lpm(-2, -2, 0, 0, 8, 0));
+            if (studioHost().hasImage(k)) {
+                TextView d = u.tv("Hapus", 10, u.text, true);
+                d.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(5));
+                d.setBackground(u.rr(0x22FFFFFF, 8));
+                d.setOnClickListener(v -> { host.removeImage(k); applyWall(); refresh.run(); });
+                r.addView(d);
+            }
+            pane.addView(r, u.lpm(-2, -2, 6, 0, 0, 6));
+            int d0 = store.dim();
+            pane.addView(wsChips(new String[]{"Terang", "Sedang", "Gelap"}, d0 < 20 ? 0 : d0 < 45 ? 1 : 2, i -> { store.setDim(new int[]{10, 30, 55}[i]); applyWall(); refresh.run(); }), u.lpm(-2, -2, 6, 0, 0, 8));
+        } else if (m == 2) {
+            pane.addView(u.tv("Cahaya bergerak pelan, mengikuti warna aksen.", 10, u.muted, false), u.lpm(-2, -2, 8, 0, 0, 8));
+        }
+    }
+
+    private void openPersonal() { wsCat = 2; openSettings(); }
 
     private void openSettings() { if (style == WIN) open(6); else host.settings(); }
 
@@ -2794,7 +2836,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             LinearLayout rc = u.vbox();
             rc.setPadding(u.dp(12), 0, 0, 0);
             rc.addView(u.tv("Pencarian cepat", 12, u.text, true), u.lpm(-2, -2, 2, 0, 0, 6));
-            Object[][] qs = {{"Pustaka", 1}, {"Pengaturan", 6}, {"Studio", 4}, {"Browser", 8}, {"Berkas", 9}};
+            Object[][] qs = {{"Pustaka", 1}, {"Pengaturan", 6}, {"Statistik", 2}, {"Browser", 8}, {"Berkas", 9}};
             for (final Object[] q : qs) {
                 LinearLayout r = u.hbox();
                 r.setGravity(Gravity.CENTER_VERTICAL);
@@ -2963,7 +3005,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (ex != null) {
             if (ex.min) restore(ex);
             else focus(ex);
-            if (page == 4) fill(ex);
+            if (page == 4 || page == 6) fill(ex);
             return;
         }
         final Win w = new Win();
@@ -2971,9 +3013,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int aw = winLayer.getWidth();
         int ah = winLayer.getHeight();
         if (aw <= 0 || ah <= 0) { winLayer.post(() -> open(page)); return; }
-        boolean compact = ah < u.dp(330);
-        w.w = compact ? aw : Math.min(aw, u.dp(560));
-        w.h = compact ? ah : Math.min(ah, u.dp(300));
+        boolean setWin = page == 6 && style == WIN;
+        boolean compact = ah < u.dp(330) && !setWin;
+        w.w = compact ? aw : setWin ? Math.min(aw, u.dp(400)) : Math.min(aw, u.dp(560));
+        w.h = compact ? ah : setWin ? Math.min(ah - u.dp(8), u.dp(262)) : Math.min(ah, u.dp(300));
         int off = u.dp(14) * wins.size();
         w.x = compact ? 0 : Math.max(0, Math.min(aw - w.w, (aw - w.w) / 2 + off - u.dp(14)));
         w.y = compact ? 0 : Math.max(0, Math.min(ah - w.h, (ah - w.h) / 2 + off - u.dp(14)));
