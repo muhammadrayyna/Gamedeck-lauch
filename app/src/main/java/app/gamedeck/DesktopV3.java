@@ -1225,6 +1225,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     // ---- Windows: panel melayang (kalender, pengaturan cepat, widget, ikon tersembunyi)
     private int calY, calM;
+    private int[] calSel = new int[]{0, 0, 0};
     private static final android.view.animation.Interpolator EASE = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
     private boolean flyQuiet;
     private final Runnable qsRefresh = () -> { if (this.qsOpen) winQuick(); };
@@ -1282,15 +1283,19 @@ final class DesktopV3 extends FrameLayout implements Shell {
         calY = now.get(java.util.Calendar.YEAR);
         calM = now.get(java.util.Calendar.MONTH);
         LinearLayout panel = u.vbox();
-        panel.setPadding(u.dp(12), u.dp(9), u.dp(12), u.dp(8));
+        panel.setPadding(u.dp(10), u.dp(7), u.dp(10), u.dp(6));
+        calSel = new int[]{calY, calM, now.get(java.util.Calendar.DAY_OF_MONTH)};
         String d = new java.text.SimpleDateFormat("EEEE, d MMMM", new java.util.Locale("id", "ID")).format(now.getTime());
-        panel.addView(u.tv(d, 12, u.text, true));
-        panel.addView(u.tv("Tidak ada notifikasi baru", 9, u.muted, false), u.lpm(-2, -2, 0, 1, 0, 6));
-        View sep = new View(getContext());
-        sep.setBackgroundColor(0x22FFFFFF);
-        panel.addView(sep, new LinearLayout.LayoutParams(-1, 1));
+        LinearLayout top = u.hbox();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(u.tv(d, 11, u.text, false), u.lp(0, -2, 1f));
+        final TextView note = u.tv("Tidak ada notifikasi baru", 9, u.muted, false);
+        note.setVisibility(GONE);
+        top.addView(flyBtn("\u2304", () -> note.setVisibility(note.getVisibility() == VISIBLE ? GONE : VISIBLE)), new LinearLayout.LayoutParams(u.dp(26), u.dp(22)));
+        panel.addView(top);
+        panel.addView(note, u.lpm(-2, -2, 0, 1, 0, 2));
         LinearLayout body = u.vbox();
-        panel.addView(body, u.lpm(-1, -2, 0, 4, 0, 0));
+        panel.addView(body, u.lpm(-1, -2, 0, 2, 0, 0));
         fillCal(body);
         final float[] dx0 = new float[2];
         panel.setOnTouchListener((v, e) -> {
@@ -1405,11 +1410,19 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 int day = r * 7 + k - first + 1;
                 TextView t = u.tv(day >= 1 && day <= days ? String.valueOf(day) : "", 10, u.text, false);
                 t.setGravity(Gravity.CENTER);
-                if (day == td && calM == tm && calY == ty) {
+                boolean isSel = day >= 1 && day == calSel[2] && calM == calSel[1] && calY == calSel[0];
+                boolean isToday = day == td && calM == tm && calY == ty;
+                if (isSel) {
                     t.setTextColor(0xFF05060A);
                     t.setBackground(u.rr(u.accent, 12));
+                } else if (isToday) {
+                    t.setBackground(u.rr(0x44FFFFFF, 12));
                 }
-                row.addView(t, u.lp(0, u.dp(24), 1f));
+                if (day >= 1 && day <= days) {
+                    final int dd = day;
+                    t.setOnClickListener(v -> { host.tick(); calSel = new int[]{calY, calM, dd}; fillCal(body); });
+                }
+                row.addView(t, u.lp(0, u.dp(22), 1f));
             }
             body.addView(row);
         }
@@ -1479,10 +1492,24 @@ final class DesktopV3 extends FrameLayout implements Shell {
         android.widget.SeekBar sb = new android.widget.SeekBar(getContext());
         sb.setMax(1000);
         sb.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 1000 / mx);
-        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
-        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(u.accent));
+        GradientDrawable trackBg = u.rr(0x33FFFFFF, 3);
+        trackBg.setSize(1, u.dp(5));
+        GradientDrawable trackFg = u.rr(u.accent, 3);
+        trackFg.setSize(1, u.dp(5));
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{trackBg, new android.graphics.drawable.ClipDrawable(trackFg, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)});
+        ld.setId(0, android.R.id.background);
+        ld.setId(1, android.R.id.progress);
+        sb.setProgressDrawable(ld);
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setShape(GradientDrawable.OVAL);
+        thumb.setColor(0xFFFFFFFF);
+        thumb.setStroke(u.dp(4), u.accent);
+        thumb.setSize(u.dp(24), u.dp(24));
+        sb.setThumb(thumb);
+        sb.setThumbOffset(0);
         sb.setSplitTrack(false);
-        sb.setPadding(u.dp(8), u.dp(8), u.dp(8), u.dp(8));
+        sb.setMinimumHeight(u.dp(40));
+        sb.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(12));
         final int[] last = {-1};
         sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
