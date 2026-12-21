@@ -480,6 +480,18 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     // ---------------------------------------------------------------- desktop
 
+    /** Windows: desktop rapi, hanya favorit atau game terbaru sebanyak satu kolom */
+    private List<GameInfo> winDeskGames(int rows) {
+        List<GameInfo> all = new ArrayList<>(host.games());
+        java.util.Set<String> fv = host.favs();
+        final List<GameInfo> out = new ArrayList<>();
+        for (GameInfo g : all) if (fv != null && fv.contains(g.pkg)) out.add(g);
+        Collections.sort(all, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+        for (GameInfo g : all) if (!out.contains(g)) out.add(g);
+        int cap = Math.max(1, Math.min(rows, 8));
+        return new ArrayList<>(out.subList(0, Math.min(cap, out.size())));
+    }
+
     private List<GameInfo> deskGames() {
         List<GameInfo> l = new ArrayList<>(host.games());
         Collections.sort(l, (a, b) -> a.label.compareToIgnoreCase(b.label));
@@ -505,7 +517,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout colL = null;
         int n = 0;
         int[] sys = SYSORD;
-        List<GameInfo> games = deskGames();
+        List<GameInfo> games = style == WIN ? winDeskGames(rows) : deskGames();
         int total = sys.length + Math.min(60, games.size());
         deskTotal = total;
         for (int i = 0; i < total; i++) {
@@ -545,7 +557,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** widget jam, tanggal, sapaan, dan baterai di area kosong desktop */
     private void addWidget(int colCount) {
-        if (!store.getb("deskWidget", true)) return;
+        if (!store.getb("deskWidget", true) || (style == WIN && !store.getb("deskWidgetWin", false))) return;
         float dpw = desk.getWidth() / u.dp(1);
         if (colCount * colWdp() + 200 > dpw) return;
         int sz = store.geti("deskWidgetSize", 1);
@@ -764,6 +776,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     // ---------------------------------------------------------------- menu klik kanan
 
     private void ctxMenu(int x, int y, String[] labels, final Runnable[] acts) {
+        stopQsRx();
         overlay.removeAllViews();
         overlay.setVisibility(VISIBLE);
         startOpen = false;
@@ -790,11 +803,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         lp.topMargin = y;
         overlay.addView(m, lp);
         m.setAlpha(0f);
-        m.setScaleX(0.9f);
-        m.setScaleY(0.9f);
+        m.setScaleX(0.94f);
+        m.setScaleY(0.94f);
         m.setPivotX(0);
         m.setPivotY(0);
-        m.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start();
+        m.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(EASE).start();
     }
 
     private void menuAt(View anchor, String[] labels, Runnable[] acts) {
@@ -806,6 +819,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void closeOverlay() {
+        stopQsRx();
         overlay.removeAllViews();
         overlay.setVisibility(GONE);
         startOpen = false;
@@ -1204,6 +1218,21 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     // ---- Windows: panel melayang (kalender, pengaturan cepat, widget, ikon tersembunyi)
     private int calY, calM;
+    private static final android.view.animation.Interpolator EASE = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
+    private boolean flyQuiet;
+    private android.content.BroadcastReceiver qsRx;
+    private boolean qsOpen;
+
+    private void stopQsRx() {
+        qsOpen = false;
+        if (qsRx != null) { try { getContext().unregisterReceiver(qsRx); } catch (Exception ignored) { } qsRx = null; }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus && qsOpen) winQuick();
+    }
 
     private GradientDrawable flyBg() {
         GradientDrawable g = u.rr(0xF21A1D27, 14);
@@ -1221,9 +1250,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         panel.setBackground(flyBg());
         panel.setElevation(u.dp(14));
         overlay.addView(panel, lp);
+        if (flyQuiet) return;
+        panel.setLayerType(LAYER_TYPE_HARDWARE, null);
+        panel.setPivotX(end ? w : 0);
+        panel.setPivotY(u.dp(400));
         panel.setAlpha(0f);
-        panel.setTranslationY(u.dp(18));
-        panel.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(new DecelerateInterpolator()).start();
+        panel.setScaleX(0.96f);
+        panel.setScaleY(0.96f);
+        panel.setTranslationY(u.dp(26));
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(280).setInterpolator(EASE)
+                .withEndAction(() -> panel.setLayerType(LAYER_TYPE_NONE, null)).start();
     }
 
     private TextView flyBtn(String g, final Runnable r) {
@@ -1250,7 +1286,32 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout body = u.vbox();
         panel.addView(body, u.lpm(-1, -2, 0, 8, 0, 0));
         fillCal(body);
+        final float[] dx0 = new float[2];
+        panel.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: dx0[0] = e.getX(); dx0[1] = e.getY(); return true;
+                case MotionEvent.ACTION_UP: {
+                    float dx = e.getX() - dx0[0], dy = e.getY() - dx0[1];
+                    if (Math.abs(dx) > u.dp(40) && Math.abs(dx) > Math.abs(dy) * 1.3f) swipeMonth(body, dx < 0 ? 1 : -1);
+                    return true;
+                }
+                default: return true;
+            }
+        });
         winFly(panel, 300, true, 0);
+    }
+
+    private void swipeMonth(final LinearLayout body, final int dir) {
+        final float off = u.dp(60) * dir;
+        body.animate().cancel();
+        body.animate().translationX(-off).alpha(0f).setDuration(110).setInterpolator(new android.view.animation.AccelerateInterpolator()).withEndAction(() -> {
+            calM += dir;
+            if (calM < 0) { calM = 11; calY--; }
+            if (calM > 11) { calM = 0; calY++; }
+            fillCal(body);
+            body.setTranslationX(off);
+            body.animate().translationX(0f).alpha(1f).setDuration(190).setInterpolator(EASE).start();
+        }).start();
     }
 
     private void fillCal(final LinearLayout body) {
@@ -1263,8 +1324,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         title = title.substring(0, 1).toUpperCase() + title.substring(1);
         LinearLayout head = u.hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView prev = flyBtn("\u2039", () -> { calM--; if (calM < 0) { calM = 11; calY--; } fillCal(body); });
-        TextView next = flyBtn("\u203A", () -> { calM++; if (calM > 11) { calM = 0; calY++; } fillCal(body); });
+        TextView prev = flyBtn("\u2039", () -> swipeMonth(body, -1));
+        TextView next = flyBtn("\u203A", () -> swipeMonth(body, 1));
         head.addView(u.tv(title, 12, u.text, true), u.lp(0, -2, 1f));
         head.addView(prev, new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
         head.addView(next, new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
@@ -1329,16 +1390,41 @@ final class DesktopV3 extends FrameLayout implements Shell {
         else toast("Izin sudah diberikan");
     }
 
-    /** Android melarang aplikasi menyalakan Wi-Fi/data sendiri: pakai panel sistem resmi */
+    /** coba ubah langsung; kalau Android menolak, buka panel sistem yang melayang di atas AQXO (tidak keluar dari aplikasi) */
     private void netAct(int kind, boolean btOn) {
-        closeOverlay();
         if (!netPermOk() && android.os.Build.VERSION.SDK_INT >= 31) { askNetPerm(); return; }
         try {
-            if (kind == 0) sysPanel(android.provider.Settings.Panel.ACTION_WIFI);
-            else if (kind == 1) sysPanel(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
-            else if (btOn) sysPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS);
-            else sysPanel(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE);
+            if (kind == 0) {
+                android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                boolean ok = false;
+                try { ok = wm.setWifiEnabled(!wm.isWifiEnabled()); } catch (Throwable ignored) { }
+                if (!ok) sysPanel(android.provider.Settings.Panel.ACTION_WIFI);
+            } else if (kind == 1) {
+                sysPanel(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+            } else {
+                android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+                boolean ok = false;
+                try { ok = btOn ? ba.disable() : ba.enable(); } catch (Throwable ignored) { }
+                if (!ok) {
+                    if (btOn) { toast("Android tidak mengizinkan aplikasi mematikan Bluetooth, matikan dari panel notifikasi"); sysPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS); }
+                    else sysPanel(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE);
+                }
+            }
         } catch (Exception e) { toast("Tidak bisa membuka panel itu"); }
+        postDelayed(() -> { if (qsOpen) winQuick(); }, 600);
+    }
+
+    private void startQsRx() {
+        if (qsRx != null) return;
+        qsRx = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) { if (qsOpen) postDelayed(() -> { if (qsOpen) winQuick(); }, 250); }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION);
+        f.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
+        f.addAction(android.net.ConnectivityManager.CONNECTIVITY_ACTION);
+        f.addAction(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
+        try { getContext().registerReceiver(qsRx, f); } catch (Exception e) { qsRx = null; }
     }
 
     private void sysPanel(String action) {
@@ -1353,6 +1439,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** pengaturan cepat (ikon Wi-Fi/suara/baterai di bilah tugas) */
     private void winQuick() {
+        flyQuiet = qsOpen;
         final LinearLayout panel = u.vbox();
         panel.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(10));
         final boolean dnd = host.dnd();
@@ -1425,6 +1512,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         fr.addView(flyBtn("\u2699", () -> { closeOverlay(); openSettings(); }), new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
         panel.addView(fr, u.lpm(-1, -2, 4, 4, 0, 0));
         winFly(panel, 300, true, 0);
+        flyQuiet = false;
+        qsOpen = true;
+        startQsRx();
     }
 
     /** ikon tersembunyi (panah ^ di bilah tugas) */
@@ -2089,6 +2179,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void openOverlay(int scrimColor) {
+        stopQsRx();
         overlay.removeAllViews();
         overlay.setVisibility(VISIBLE);
         startOpen = true;
@@ -2459,9 +2550,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         panel.setAlpha(0f);
         panel.setScaleX(0.94f);
         panel.setScaleY(0.94f);
-        panel.setTranslationY(u.dp(24));
-        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(220)
-                .setInterpolator(new DecelerateInterpolator()).start();
+        panel.setTranslationY(u.dp(30));
+        panel.setLayerType(LAYER_TYPE_HARDWARE, null);
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(300)
+                .setInterpolator(EASE).withEndAction(() -> panel.setLayerType(LAYER_TYPE_NONE, null)).start();
     }
 
     private void winHome(LinearLayout content) {
@@ -2637,9 +2729,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         f.setPivotX(w.w / 2f);
         f.setPivotY(style == MAC || style == UBU ? w.h / 2f : w.h);
         f.setAlpha(0f);
-        f.setScaleX(0.88f);
-        f.setScaleY(0.88f);
-        f.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new OvershootInterpolator(1.4f)).start();
+        f.setScaleX(0.92f);
+        f.setScaleY(0.92f);
+        f.setTranslationY(u.dp(18));
+        f.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(300).setInterpolator(EASE).start();
     }
 
     private View dot(int color, final Runnable r) {
@@ -2835,8 +2928,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void minimize(final Win w) {
         w.min = true;
-        w.frame.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).translationY(u.dp(60)).setDuration(200)
-                .withEndAction(() -> w.frame.setVisibility(GONE)).start();
+        w.frame.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).translationY(u.dp(70)).setDuration(220)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f)).withEndAction(() -> w.frame.setVisibility(GONE)).start();
         if (focused == w) {
             focused = null;
             for (int i = wins.size() - 1; i >= 0; i--) if (!wins.get(i).min) { focused = wins.get(i); break; }
@@ -2848,11 +2941,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.min = false;
         w.frame.setVisibility(VISIBLE);
         w.frame.setAlpha(0f);
-        w.frame.setScaleX(0.8f);
-        w.frame.setScaleY(0.8f);
-        w.frame.setTranslationY(u.dp(40));
-        w.frame.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(240)
-                .setInterpolator(new OvershootInterpolator(1.2f)).start();
+        w.frame.setScaleX(0.88f);
+        w.frame.setScaleY(0.88f);
+        w.frame.setTranslationY(u.dp(50));
+        w.frame.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(280)
+                .setInterpolator(EASE).start();
         focused = w;
         w.frame.bringToFront();
         chromeFront();
