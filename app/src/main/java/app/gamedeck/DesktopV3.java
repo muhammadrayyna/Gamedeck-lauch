@@ -1227,7 +1227,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private int calY, calM;
     private static final android.view.animation.Interpolator EASE = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
     private boolean flyQuiet;
-    private final Runnable qsRefresh = () -> { if (qsOpen) winQuick(); };
+    private final Runnable qsRefresh = () -> { if (this.qsOpen) winQuick(); };
     private android.content.BroadcastReceiver qsRx;
     private boolean qsOpen;
 
