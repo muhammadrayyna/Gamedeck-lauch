@@ -213,7 +213,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void applyLayout() {
-        int m = style == CLS || style == UBU || style == MAC ? 0 : u.dp(10);
+        int m = style == CLS || style == UBU || style == MAC ? 0 : style == WIN ? u.dp(2) : u.dp(10);
         area.setPadding(insL + m, insT, insR + m, insB);
         setMargins(desk, leftW, topH + u.dp(6), 0, botH + u.dp(4));
         setMargins(charBox, leftW, topH + u.dp(6), 0, botH + u.dp(4));
@@ -232,6 +232,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             } else if (style == CLS) {
                 lp.leftMargin = insL;
                 lp.rightMargin = insR;
+                lp.bottomMargin = insB;
+            } else if (style == WIN) {
                 lp.bottomMargin = insB;
             } else {
                 lp.bottomMargin = insB + u.dp(6);
@@ -1133,7 +1135,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         mid.setGravity(Gravity.CENTER);
         TextView start = u.tv("\u25C6", 20, u.accent, true);
         start.setGravity(Gravity.CENTER);
-        start.setOnClickListener(v -> { host.tick(); toggleStart(); });
+        start.setOnClickListener(v -> { host.tick(); if (startOpen) closeOverlay(); else winPower(v); });
         u.press(start);
         mid.addView(start, u.lpm(u.dp(38), u.dp(32), 0, 0, 4, 0));
         FrameLayout search = new FrameLayout(getContext());
@@ -1225,6 +1227,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private int calY, calM;
     private static final android.view.animation.Interpolator EASE = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
     private boolean flyQuiet;
+    private final Runnable qsRefresh = () -> { if (qsOpen) winQuick(); };
     private android.content.BroadcastReceiver qsRx;
     private boolean qsOpen;
 
@@ -1250,8 +1253,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int w = Math.min(u.dp(wdp), Math.max(u.dp(200), getWidth() - insL - insR - u.dp(16)));
         LayoutParams lp = new LayoutParams(w, -2);
         lp.gravity = Gravity.BOTTOM | (end ? Gravity.END : Gravity.START);
-        lp.bottomMargin = insB + botH + u.dp(10 + bottomExtraDp);
-        if (end) lp.rightMargin = insR + u.dp(10); else lp.leftMargin = insL + u.dp(10);
+        lp.bottomMargin = insB + botH + u.dp(3 + bottomExtraDp);
+        if (end) lp.rightMargin = u.dp(6); else lp.leftMargin = insL + u.dp(6);
         panel.setBackground(flyBg());
         panel.setElevation(u.dp(14));
         overlay.addView(panel, lp);
@@ -1279,15 +1282,15 @@ final class DesktopV3 extends FrameLayout implements Shell {
         calY = now.get(java.util.Calendar.YEAR);
         calM = now.get(java.util.Calendar.MONTH);
         LinearLayout panel = u.vbox();
-        panel.setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(12));
+        panel.setPadding(u.dp(12), u.dp(9), u.dp(12), u.dp(8));
         String d = new java.text.SimpleDateFormat("EEEE, d MMMM", new java.util.Locale("id", "ID")).format(now.getTime());
-        panel.addView(u.tv(d, 13, u.text, true));
-        panel.addView(u.tv("Tidak ada notifikasi baru", 10, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 8));
+        panel.addView(u.tv(d, 12, u.text, true));
+        panel.addView(u.tv("Tidak ada notifikasi baru", 9, u.muted, false), u.lpm(-2, -2, 0, 1, 0, 6));
         View sep = new View(getContext());
         sep.setBackgroundColor(0x22FFFFFF);
         panel.addView(sep, new LinearLayout.LayoutParams(-1, 1));
         LinearLayout body = u.vbox();
-        panel.addView(body, u.lpm(-1, -2, 0, 8, 0, 0));
+        panel.addView(body, u.lpm(-1, -2, 0, 4, 0, 0));
         fillCal(body);
         final float[] dx0 = new float[2];
         panel.setOnTouchListener((v, e) -> {
@@ -1301,7 +1304,58 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 default: return true;
             }
         });
-        winFly(panel, 300, true, 0);
+        winFly(panel, 236, true, 0);
+    }
+
+    /** tombol Start: pintasan aplikasi dan menu daya */
+    private void winPower(View anchor) {
+        final LinearLayout panel = u.vbox();
+        panel.setPadding(u.dp(8), u.dp(8), u.dp(8), u.dp(6));
+        LinearLayout head = u.hbox();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 11, 0xFF05060A, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(u.rr(u.accent, 14));
+        head.addView(av, new LinearLayout.LayoutParams(u.dp(26), u.dp(26)));
+        head.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
+        panel.addView(head, u.lpm(-1, -2, 4, 2, 0, 6));
+        Object[][] it = {
+                {"\u25A6", "Pustaka", 1}, {"\u25A4", "Berkas", 9}, {"\u25CD", "Browser", 8},
+                {"\u2726", "Studio", 4}, {"\u25C8", "Konsol", 10}, {"\u2699", "Pengaturan", 6}};
+        for (final Object[] r : it) panel.addView(powerRow((String) r[0], (String) r[1], () -> { closeOverlay(); activate((Integer) r[2]); }));
+        panel.addView(powerRow("\u2630", "Semua aplikasi", () -> { closeOverlay(); winStart(); }));
+        View sep = new View(getContext());
+        sep.setBackgroundColor(0x22FFFFFF);
+        panel.addView(sep, u.lpm(-1, 1, 4, 4, 4, 4));
+        final LinearLayout power = u.vbox();
+        power.setVisibility(GONE);
+        power.addView(powerRow("\u21BB", "Mulai ulang desktop", () -> { closeOverlay(); boot(); }));
+        power.addView(powerRow("\u25D0", "Ganti gaya desktop", () -> { closeOverlay(); styleMenu(); }));
+        power.addView(powerRow("\u23FB", "Matikan AQXO", () -> {
+            closeOverlay();
+            if (getContext() instanceof android.app.Activity) ((android.app.Activity) getContext()).finishAffinity();
+        }));
+        panel.addView(power);
+        LinearLayout pr = (LinearLayout) powerRow("\u23FB", "Daya", () -> power.setVisibility(power.getVisibility() == VISIBLE ? GONE : VISIBLE));
+        panel.addView(pr);
+        winFly(panel, 190, false, 0);
+        int[] loc = new int[2];
+        anchor.getLocationInWindow(loc);
+        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+        lp.leftMargin = Math.max(u.dp(6), loc[0] - u.dp(6));
+        panel.setLayoutParams(lp);
+        panel.setPivotX(u.dp(10));
+    }
+
+    private View powerRow(String g, String label, final Runnable r) {
+        LinearLayout h = u.hbox();
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(u.dp(8), u.dp(7), u.dp(8), u.dp(7));
+        h.addView(u.tv(g, 13, u.accent, true), u.lpm(u.dp(22), -2, 0, 0, 8, 0));
+        h.addView(u.tv(label, 12, u.text, false));
+        if (r != null) h.setOnClickListener(v -> { host.tick(); r.run(); });
+        u.press(h);
+        return h;
     }
 
     private void swipeMonth(final LinearLayout body, final int dir) {
@@ -1329,16 +1383,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView prev = flyBtn("\u2039", () -> swipeMonth(body, -1));
         TextView next = flyBtn("\u203A", () -> swipeMonth(body, 1));
-        head.addView(u.tv(title, 12, u.text, true), u.lp(0, -2, 1f));
-        head.addView(prev, new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
-        head.addView(next, new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
+        head.addView(u.tv(title, 11, u.text, true), u.lp(0, -2, 1f));
+        head.addView(prev, new LinearLayout.LayoutParams(u.dp(28), u.dp(24)));
+        head.addView(next, new LinearLayout.LayoutParams(u.dp(28), u.dp(24)));
         body.addView(head, u.lpm(-1, -2, 4, 0, 0, 4));
         String[] wd = {"M", "S", "S", "R", "K", "J", "S"};
         LinearLayout hr = u.hbox();
         for (String s : wd) {
             TextView t = u.tv(s, 10, u.muted, true);
             t.setGravity(Gravity.CENTER);
-            hr.addView(t, u.lp(0, u.dp(22), 1f));
+            hr.addView(t, u.lp(0, u.dp(18), 1f));
         }
         body.addView(hr);
         int first = c.get(java.util.Calendar.DAY_OF_WEEK) - 1;
@@ -1349,13 +1403,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
             LinearLayout row = u.hbox();
             for (int k = 0; k < 7; k++) {
                 int day = r * 7 + k - first + 1;
-                TextView t = u.tv(day >= 1 && day <= days ? String.valueOf(day) : "", 11, u.text, false);
+                TextView t = u.tv(day >= 1 && day <= days ? String.valueOf(day) : "", 10, u.text, false);
                 t.setGravity(Gravity.CENTER);
                 if (day == td && calM == tm && calY == ty) {
                     t.setTextColor(0xFF05060A);
-                    t.setBackground(u.rr(u.accent, 15));
+                    t.setBackground(u.rr(u.accent, 12));
                 }
-                row.addView(t, u.lp(0, u.dp(30), 1f));
+                row.addView(t, u.lp(0, u.dp(24), 1f));
             }
             body.addView(row);
         }
@@ -1364,10 +1418,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private View qsTile(String glyph, String label, boolean on, final Runnable r) {
         LinearLayout t = u.vbox();
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, u.dp(8), 0, u.dp(6));
+        t.setPadding(0, u.dp(6), 0, u.dp(5));
         t.setBackground(u.rr(on ? u.accent : 0x1FFFFFFF, 8));
-        t.addView(u.tv(glyph, 16, on ? 0xFF05060A : u.text, true));
-        TextView l = u.tv(label, 9, on ? 0xFF05060A : u.text, false);
+        t.addView(u.tv(glyph, 14, on ? 0xFF05060A : u.text, true));
+        TextView l = u.tv(label, 8.5f, on ? 0xFF05060A : u.text, false);
         l.setSingleLine(true);
         l.setGravity(Gravity.CENTER);
         t.addView(l, u.lpm(-2, -2, 0, 3, 0, 0));
@@ -1401,7 +1455,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                 boolean ok = false;
                 try { ok = wm.setWifiEnabled(!wm.isWifiEnabled()); } catch (Throwable ignored) { }
-                if (!ok) sysPanel(android.provider.Settings.Panel.ACTION_WIFI);
+                if (!ok) { toast("Ketuk saklar Wi-Fi di panel yang muncul"); sysPanel(android.provider.Settings.Panel.ACTION_WIFI); }
             } else if (kind == 1) {
                 sysPanel(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
             } else {
@@ -1414,18 +1468,46 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 }
             }
         } catch (Exception e) { toast("Tidak bisa membuka panel itu"); }
-        postDelayed(() -> { if (qsOpen) winQuick(); }, 600);
+        removeCallbacks(qsRefresh);
+        postDelayed(qsRefresh, 700);
+    }
+
+    /** slider volume halus: 1000 langkah dipetakan ke tingkat volume, sistem hanya diubah saat tingkatnya berganti */
+    private android.widget.SeekBar volumeBar() {
+        final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        final int mx = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+        android.widget.SeekBar sb = new android.widget.SeekBar(getContext());
+        sb.setMax(1000);
+        sb.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 1000 / mx);
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(u.accent));
+        sb.setSplitTrack(false);
+        sb.setPadding(u.dp(8), u.dp(8), u.dp(8), u.dp(8));
+        final int[] last = {-1};
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
+                if (!fromUser) return;
+                int v = Math.round(p * mx / 1000f);
+                if (v != last[0]) { last[0] = v; try { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0); } catch (Exception ignored) { } }
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar s) { if (s.getParent() != null) s.getParent().requestDisallowInterceptTouchEvent(true); }
+            public void onStopTrackingTouch(android.widget.SeekBar s) { }
+        });
+        return sb;
     }
 
     private void startQsRx() {
         if (qsRx != null) return;
         qsRx = new android.content.BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) { if (qsOpen) postDelayed(() -> { if (qsOpen) winQuick(); }, 250); }
+            @Override public void onReceive(Context c, Intent i) {
+                if (!qsOpen) return;
+                removeCallbacks(qsRefresh);
+                postDelayed(qsRefresh, 350);
+            }
         };
         IntentFilter f = new IntentFilter();
         f.addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION);
         f.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
-        f.addAction(android.net.ConnectivityManager.CONNECTIVITY_ACTION);
         f.addAction(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
         try { getContext().registerReceiver(qsRx, f); } catch (Exception e) { qsRx = null; }
     }
@@ -1444,7 +1526,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void winQuick() {
         flyQuiet = qsOpen;
         final LinearLayout panel = u.vbox();
-        panel.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(10));
+        panel.setPadding(u.dp(10), u.dp(10), u.dp(10), u.dp(8));
         final boolean dnd = host.dnd();
         LinearLayout r1 = u.hbox();
         LinearLayout r2 = u.hbox();
@@ -1473,8 +1555,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 }),
                 qsTile("\u25D0", "Tema", false, () -> { int n = host.themeNames().length; host.setTheme((host.themeIndex() + 1) % Math.max(1, n)); }),
                 qsTile("\u2699", "Aksesibilitas", false, () -> sysPanel(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))};
-        for (View v : t1) r1.addView(v, u.lpm(0, -2, 0, 0, 6, 6) );
-        for (View v : t2) r2.addView(v, u.lpm(0, -2, 0, 0, 6, 0));
+        for (View v : t1) r1.addView(v, u.lpm(0, -2, 0, 0, 5, 5));
+        for (View v : t2) r2.addView(v, u.lpm(0, -2, 0, 0, 5, 0));
         for (int i = 0; i < 3; i++) {
             ((LinearLayout.LayoutParams) t1[i].getLayoutParams()).weight = 1f;
             ((LinearLayout.LayoutParams) t2[i].getLayoutParams()).weight = 1f;
@@ -1492,29 +1574,17 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
         LinearLayout vr = u.hbox();
         vr.setGravity(Gravity.CENTER_VERTICAL);
-        vr.addView(u.tv("\uD83D\uDD0A", 13, u.text, false), u.lpm(-2, -2, 4, 0, 8, 0));
-        android.widget.SeekBar sb = new android.widget.SeekBar(getContext());
-        int mx = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-        sb.setMax(mx);
-        sb.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
-        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
-        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(u.accent));
-        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
-                if (fromUser) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, p, 0);
-            }
-            public void onStartTrackingTouch(android.widget.SeekBar s) { }
-            public void onStopTrackingTouch(android.widget.SeekBar s) { }
-        });
+        vr.addView(u.tv("\uD83D\uDD0A", 12, u.text, false), u.lpm(-2, -2, 4, 0, 6, 0));
+        android.widget.SeekBar sb = volumeBar();
         vr.addView(sb, u.lp(0, -2, 1f));
-        panel.addView(vr, u.lpm(-1, -2, 0, 10, 0, 4));
+        panel.addView(vr, u.lpm(-1, -2, 0, 6, 0, 2));
         LinearLayout fr = u.hbox();
         fr.setGravity(Gravity.CENTER_VERTICAL);
         String bt = batteryText();
         fr.addView(u.tv("\u25AD  " + (bt.isEmpty() ? "Baterai" : bt), 11, u.text, false), u.lp(0, -2, 1f));
-        fr.addView(flyBtn("\u2699", () -> { closeOverlay(); openSettings(); }), new LinearLayout.LayoutParams(u.dp(34), u.dp(30)));
+        fr.addView(flyBtn("\u2699", () -> { closeOverlay(); openSettings(); }), new LinearLayout.LayoutParams(u.dp(30), u.dp(26)));
         panel.addView(fr, u.lpm(-1, -2, 4, 4, 0, 0));
-        winFly(panel, 300, true, 0);
+        winFly(panel, 236, true, 0);
         flyQuiet = false;
         qsOpen = true;
         startQsRx();
@@ -1676,17 +1746,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         Context c = getContext();
         switch (wsCat) {
             case 0: {
-                final android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-                android.widget.SeekBar sb = new android.widget.SeekBar(c);
-                sb.setMax(am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
-                sb.setProgress(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC));
-                sb.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
-                sb.setThumbTintList(android.content.res.ColorStateList.valueOf(u.accent));
-                sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-                    public void onProgressChanged(android.widget.SeekBar s, int p, boolean f) { if (f) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, p, 0); }
-                    public void onStartTrackingTouch(android.widget.SeekBar s) { }
-                    public void onStopTrackingTouch(android.widget.SeekBar s) { }
-                });
+                android.widget.SeekBar sb = volumeBar();
                 pane.addView(wsRow("Suara", "Volume media", null, null));
                 pane.addView(sb, u.lpm(-1, -2, 8, 0, 8, 6));
                 pane.addView(wsRow("Tampilan", "Resolusi, kecerahan, orientasi (pengaturan sistem)", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DISPLAY_SETTINGS)));
@@ -2546,7 +2606,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int h = Math.min(availH, u.dp(470));
         LayoutParams lp = new LayoutParams(pw, h);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lp.bottomMargin = insB + botH + u.dp(10);
+        lp.bottomMargin = insB + botH + u.dp(3);
         overlay.addView(panel, lp);
         panel.setPivotX(pw / 2f);
         panel.setPivotY(h);
@@ -2626,9 +2686,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     // ---- kustomisasi desktop (Studio > Desktop)
-    private int iconSz() { int s = store.geti("deskIconSize", 1); if (style == WIN) return s == 0 ? 30 : s == 2 ? 42 : 36; return s == 0 ? 26 : s == 2 ? 40 : 32; }
-    private int cellHdp() { int s = store.geti("deskIconSize", 1); if (style == WIN) return s == 0 ? 64 : s == 2 ? 80 : 72; return s == 0 ? 52 : s == 2 ? 68 : 58; }
-    private int colWdp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 56 : s == 2 ? 74 : 62; }
+    private int iconSz() { int s = store.geti("deskIconSize", 1); if (style == WIN) return s == 0 ? 28 : s == 2 ? 38 : 32; return s == 0 ? 26 : s == 2 ? 40 : 32; }
+    private int cellHdp() { int s = store.geti("deskIconSize", 1); if (style == WIN) return s == 0 ? 50 : s == 2 ? 64 : 54; return s == 0 ? 52 : s == 2 ? 68 : 58; }
+    private int colWdp() { int s = store.geti("deskIconSize", 1); if (style == WIN) return s == 0 ? 52 : s == 2 ? 64 : 56; return s == 0 ? 56 : s == 2 ? 74 : 62; }
     private float lblSp() { int s = store.geti("deskIconSize", 1); return s == 0 ? 8f : s == 2 ? 10f : 9f; }
     private boolean labels() { return store.getb("deskLabels", true); }
     private boolean iconsRight() { return store.geti("deskIconSide", style == MAC ? 1 : 0) == 1; }

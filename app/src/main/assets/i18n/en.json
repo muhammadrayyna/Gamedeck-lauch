@@ -1312,5 +1312,11 @@
  "Unduhan": "Downloads",
  "Dokumen": "Documents",
  "Musik": "Music",
- "Android tidak mengizinkan aplikasi mematikan Bluetooth, matikan dari panel notifikasi": "Android doesn't let apps turn Bluetooth off, switch it off from the notification shade"
+ "Android tidak mengizinkan aplikasi mematikan Bluetooth, matikan dari panel notifikasi": "Android doesn't let apps turn Bluetooth off, switch it off from the notification shade",
+ "Mulai ulang desktop": "Restart desktop",
+ "Ganti gaya desktop": "Change desktop style",
+ "Matikan AQXO": "Shut down AQXO",
+ "Daya": "Power",
+ "Semua aplikasi": "All apps",
+ "Ketuk saklar Wi-Fi di panel yang muncul": "Tap the Wi-Fi switch in the panel that appears"
 }
