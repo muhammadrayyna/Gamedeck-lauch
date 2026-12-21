@@ -935,7 +935,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final float rad = u.dp(radDp);
         v.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View vw, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), ((WinFrame) vw).rad);
+                o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), rad);
             }
         });
         v.setClipToOutline(true);
@@ -3531,7 +3531,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         f.rad = u.dp((lock && w.max) ? 0 : winRadius());
         f.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View vw, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), rad);
+                o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), ((WinFrame) vw).rad);
             }
         });
         f.setClipToOutline(true);
