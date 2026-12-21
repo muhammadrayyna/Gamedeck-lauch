@@ -1327,5 +1327,18 @@
  "Berlaku untuk jendela berikutnya": "Applies to the next windows opened",
  "Transparansi bilah tugas": "Taskbar transparency",
  "Game di bilah tugas": "Games on taskbar",
- "Cahaya bergerak pelan, mengikuti warna aksen.": "Light drifts slowly, following the accent color."
+ "Cahaya bergerak pelan, mengikuti warna aksen.": "Light drifts slowly, following the accent color.",
+ "Ikon di desktop": "Desktop icons",
+ "Ikon di bilah tugas": "Taskbar icons",
+ "Atur ulang": "Reset",
+ "Hapus dari desktop": "Remove from desktop",
+ "Lepas dari bilah": "Unpin from taskbar",
+ "Menu game": "Game menu",
+ "Tambah ikon…": "Add icon…",
+ "Tambah ke bilah…": "Add to taskbar…",
+ "Atur ulang ikon": "Reset icons",
+ "Atur ulang bilah": "Reset taskbar",
+ "Atur": "Edit",
+ "Tambah, hapus. Geser dengan jari untuk mengatur": "Add or remove. Drag with your finger to arrange",
+ "Tahan ikon lalu geser untuk memindah": "Long-press an icon, then drag to move"
 }
