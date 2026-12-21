@@ -1578,6 +1578,51 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return col;
     }
 
+    private View tempCard() {
+        Intent bi = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        float t = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) / 10f;
+        int lv = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int st = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        boolean chg = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+        LinearLayout c = u.vbox();
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setPadding(u.dp(12), u.dp(10), u.dp(12), u.dp(10));
+        c.setBackground(u.rr(0x1FFFFFFF, 12));
+        c.setMinimumHeight(u.dp(150));
+        c.addView(u.tv("Suhu HP", 10, u.muted, true));
+        int col = t >= 42 ? 0xFFEF4444 : t >= 37 ? 0xFFFFB02E : u.text;
+        c.addView(u.tv(t < 0 ? "--" : String.format(java.util.Locale.US, "%.1f\u00B0C", t), 28, col, true), u.lpm(-2, -2, 0, 2, 0, 0));
+        c.addView(u.tv(t >= 42 ? "Panas, istirahatkan HP" : t >= 37 ? "Hangat" : "Normal", 11, u.muted, false));
+        View sep = new View(getContext());
+        sep.setBackgroundColor(0x22FFFFFF);
+        c.addView(sep, u.lpm(-1, 1, 0, 10, 0, 10));
+        c.addView(u.tv("Baterai", 10, u.muted, true));
+        c.addView(u.tv((lv < 0 ? "--" : lv + "%") + (chg ? "  \u26A1" : ""), 18, u.text, true));
+        return c;
+    }
+
+    private View brightV() {
+        final android.app.Activity act = getContext() instanceof android.app.Activity ? (android.app.Activity) getContext() : null;
+        float cur = -1f;
+        if (act != null) cur = act.getWindow().getAttributes().screenBrightness;
+        if (cur < 0) {
+            try { cur = android.provider.Settings.System.getInt(getContext().getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f; } catch (Exception e) { cur = 0.6f; }
+        }
+        LinearLayout col = u.vbox();
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        final VSlider vs = new VSlider(getContext());
+        vs.frac = Math.max(0f, Math.min(1f, cur));
+        vs.cb = f -> {
+            if (act == null) return;
+            android.view.WindowManager.LayoutParams wp = act.getWindow().getAttributes();
+            wp.screenBrightness = Math.max(0.03f, f);
+            act.getWindow().setAttributes(wp);
+        };
+        col.addView(vs, u.lp(-1, 0, 1f));
+        col.addView(u.tv("\u2600", 14, 0xFFFFB02E, true), u.lpm(-2, -2, 0, 2, 0, 0));
+        return col;
+    }
+
     private void startQsRx() {
         if (qsRx != null) return;
         qsRx = new android.content.BroadcastReceiver() {
@@ -1643,28 +1688,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
             ((LinearLayout.LayoutParams) r1.getChildAt(i).getLayoutParams()).weight = 1f;
             ((LinearLayout.LayoutParams) r2.getChildAt(i).getLayoutParams()).weight = 1f;
         }
-        final LinearLayout leftCol = u.vbox();
-        if (!pOk) {
-            TextView ask = u.tv("Izinkan akses status Wi-Fi, Internet & Bluetooth", 10, 0xFF05060A, true);
-            ask.setGravity(Gravity.CENTER);
-            ask.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
-            ask.setBackground(u.rr(u.accent, 8));
-            ask.setOnClickListener(v -> { host.tick(); askNetPerm(); });
-            leftCol.addView(ask, u.lpm(-1, -2, 0, 0, 5, 6));
-        }
-        leftCol.addView(r1);
-        leftCol.addView(r2);
-        LinearLayout fr = u.hbox();
-        fr.setGravity(Gravity.CENTER_VERTICAL);
-        String bt = batteryText();
-        fr.addView(u.tv("\u25AD  " + (bt.isEmpty() ? "Baterai" : bt), 11, u.text, false), u.lp(0, -2, 1f));
-        fr.addView(flyBtn("\u2699", () -> { closeOverlay(); openSettings(); }), new LinearLayout.LayoutParams(u.dp(30), u.dp(26)));
-        leftCol.addView(fr, u.lpm(-1, -2, 2, 8, 5, 0));
         LinearLayout row = u.hbox();
-        row.addView(leftCol, u.lp(0, -2, 1f));
-        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(46), -1));
+        row.addView(tempCard(), u.lpm(0, -1, 0, 0, 8, 0));
+        ((LinearLayout.LayoutParams) row.getChildAt(0).getLayoutParams()).weight = 1f;
+        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(44), -1));
+        row.addView(brightV(), new LinearLayout.LayoutParams(u.dp(44), -1));
         panel.addView(row);
-        winFly(panel, 290, true, 0);
+        winFly(panel, 250, true, 0);
         flyQuiet = false;
         qsOpen = true;
         startQsRx();
