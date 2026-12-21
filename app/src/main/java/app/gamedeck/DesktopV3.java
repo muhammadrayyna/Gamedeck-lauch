@@ -1230,7 +1230,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private int[] calSel = new int[]{0, 0, 0};
     private static final android.view.animation.Interpolator EASE = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
     private boolean flyQuiet;
-    private final Runnable qsRefresh = () -> { if (this.qsOpen) winQuick(); };
+    private boolean sliding;
+    private final Runnable qsRefresh = () -> { if (this.qsOpen && !this.sliding) winQuick(); };
     private android.content.BroadcastReceiver qsRx;
     private boolean qsOpen;
 
@@ -1242,7 +1243,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     @Override
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
-        if (hasWindowFocus && qsOpen) winQuick();
+        if (hasWindowFocus && qsOpen && !sliding) winQuick();
     }
 
     private GradientDrawable flyBg() {
@@ -1531,10 +1532,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         float frac;
         final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         java.util.function.Consumer<Float> cb;
-        VSlider(Context c) { super(c); setMinimumHeight(u.dp(120)); }
+        VSlider(Context c) { super(c); setMinimumHeight(u.dp(90)); setClickable(true); }
         @Override protected void onDraw(android.graphics.Canvas cv) {
             float w = getWidth(), h = getHeight();
-            float th = u.dp(11), pad = u.dp(11);
+            float th = u.dp(10), pad = u.dp(12);
             float x0 = w / 2f - u.dp(2.5f), x1 = w / 2f + u.dp(2.5f);
             float top = pad, bot = h - pad;
             pt.setColor(0x33FFFFFF);
@@ -1551,8 +1552,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
             pt.setStyle(android.graphics.Paint.Style.FILL);
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-            float pad = u.dp(11), h = getHeight();
+            int act = e.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                sliding = true;
+                for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) p.requestDisallowInterceptTouchEvent(true);
+            }
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { sliding = false; return true; }
+            float pad = u.dp(12), h = getHeight();
             float f = 1f - (e.getY() - pad) / Math.max(1f, h - 2 * pad);
             frac = Math.max(0f, Math.min(1f, f));
             invalidate();
@@ -1680,19 +1686,19 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int st = bi == null ? -1 : bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         boolean chg = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
         LinearLayout c = u.vbox();
-        c.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
+        c.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
         c.setBackground(u.rr(0x1FFFFFFF, 12));
         LinearLayout top = u.hbox();
         top.setGravity(Gravity.CENTER_VERTICAL);
         int col = t >= 42 ? 0xFFEF4444 : t >= 37 ? 0xFFFFB02E : u.text;
-        top.addView(u.tv(t < 0 ? "--" : String.format(java.util.Locale.US, "%.1f\u00B0C", t), 22, col, true));
+        top.addView(u.tv(t < 0 ? "--" : String.format(java.util.Locale.US, "%.1f\u00B0C", t), 17, col, true));
         LinearLayout lab = u.vbox();
-        lab.addView(u.tv("Suhu HP", 9, u.muted, true));
-        lab.addView(u.tv(t >= 42 ? "Panas" : t >= 37 ? "Hangat" : "Normal", 10, u.muted, false));
-        top.addView(lab, u.lpm(-2, -2, 8, 0, 0, 0));
+        lab.addView(u.tv("Suhu HP", 8, u.muted, true));
+        lab.addView(u.tv(t >= 42 ? "Panas" : t >= 37 ? "Hangat" : "Normal", 9, u.muted, false));
+        top.addView(lab, u.lpm(-2, -2, 5, 0, 0, 0));
         c.addView(top);
         c.addView(new TempGraph(getContext()), u.lp(-1, 0, 1f));
-        c.addView(u.tv("Baterai " + (lv < 0 ? "--" : lv + "%") + (chg ? "  \u26A1" : ""), 11, u.text, true), u.lpm(-2, -2, 0, 2, 0, 0));
+        c.addView(u.tv("Baterai " + (lv < 0 ? "--" : lv + "%") + (chg ? " \u26A1" : ""), 10, u.text, true), u.lpm(-2, -2, 0, 1, 0, 0));
         return c;
     }
 
@@ -1707,8 +1713,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         final VSlider vs = new VSlider(getContext());
         vs.frac = Math.max(0f, Math.min(1f, cur));
+        final long[] lastT = {0};
+        final float[] lastF = {-1f};
         vs.cb = f -> {
             if (act == null) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastT[0] < 40 && Math.abs(f - lastF[0]) < 0.08f) return;
+            lastT[0] = now;
+            lastF[0] = f;
             android.view.WindowManager.LayoutParams wp = act.getWindow().getAttributes();
             wp.screenBrightness = Math.max(0.03f, f);
             act.getWindow().setAttributes(wp);
@@ -1749,7 +1761,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         flyQuiet = qsOpen;
         ensureTempLoop();
         final LinearLayout panel = u.vbox();
-        panel.setPadding(u.dp(10), u.dp(10), u.dp(10), u.dp(8));
+        panel.setPadding(u.dp(6), u.dp(8), u.dp(8), u.dp(8));
         final boolean dnd = host.dnd();
         LinearLayout r1 = u.hbox();
         final boolean pOk = netPermOk();
@@ -1785,12 +1797,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
             ((LinearLayout.LayoutParams) r2.getChildAt(i).getLayoutParams()).weight = 1f;
         }
         LinearLayout row = u.hbox();
-        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(38), -1));
-        row.addView(brightV(), new LinearLayout.LayoutParams(u.dp(38), -1));
+        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(46), -1));
+        row.addView(brightV(), new LinearLayout.LayoutParams(u.dp(46), -1));
         row.addView(tempCard(), u.lpm(0, -1, 6, 0, 0, 0));
         ((LinearLayout.LayoutParams) row.getChildAt(2).getLayoutParams()).weight = 1f;
-        panel.addView(row, new LinearLayout.LayoutParams(-1, u.dp(150)));
-        winFly(panel, 300, true, 0);
+        panel.addView(row, new LinearLayout.LayoutParams(-1, u.dp(124)));
+        winFly(panel, 250, true, 0);
         flyQuiet = false;
         qsOpen = true;
         startQsRx();
