@@ -1490,6 +1490,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     // ---- Jendela Pengaturan gaya Windows
+    private boolean winAllApps;
     private int wsCat = 0;
     private static final String[] WS_CAT = {"Sistem", "Bluetooth & perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO"};
     private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB"};
@@ -2122,7 +2123,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         res.removeAllViews();
         String s = q.trim().toLowerCase();
         List<GameInfo> src = new ArrayList<>(deskGames());
-        if (!s.isEmpty() || style != WIN) src.addAll(host.others());
+        if (!s.isEmpty() || style != WIN || winAllApps) src.addAll(host.others());
         if (header) res.addView(u.tv(s.isEmpty() ? "GAME" : "HASIL", 10, u.muted, true), u.lpm(-2, -2, 2, 0, 0, 4));
         LinearLayout row = null;
         int n = 0;
@@ -2364,54 +2365,89 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 .setInterpolator(new DecelerateInterpolator()).start();
     }
 
-    /** menu Start gaya Windows terbaru: melayang di tengah, disematkan dan direkomendasikan */
+    /** menu Start gaya Windows terbaru: kiri disematkan/semua aplikasi, kanan pencarian cepat dan tips */
     private void winStart() {
+        winAllApps = false;
         openOverlay(0x00000000);
         int availH = Math.max(u.dp(180), getHeight() - insT - insB - botH - u.dp(24));
-        int pw = Math.min(u.dp(500), Math.max(u.dp(260), getWidth() - insL - insR - u.dp(24)));
+        int pw = Math.min(u.dp(560), Math.max(u.dp(260), getWidth() - insL - insR - u.dp(24)));
+        final boolean wide = pw >= u.dp(440);
         final LinearLayout panel = u.vbox();
-        panel.setPadding(u.dp(18), u.dp(16), u.dp(18), u.dp(10));
+        panel.setPadding(u.dp(16), u.dp(12), u.dp(16), u.dp(10));
         GradientDrawable g = u.rr(0xF2161923, 22);
         g.setStroke(u.dp(1), 0x28FFFFFF);
         panel.setBackground(g);
         panel.setElevation(u.dp(16));
-        final EditText et = searchBox("Cari aplikasi, game, dan pengaturan", 0x22FFFFFF, u.text, 18);
-        panel.addView(et, u.lpm(-1, -2, 0, 0, 0, 12));
+
+        LinearLayout head = u.hbox();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 11, 0xFF05060A, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(u.rr(u.accent, 14));
+        head.addView(av, new LinearLayout.LayoutParams(u.dp(28), u.dp(28)));
+        head.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
+        head.addView(new View(getContext()), u.lp(0, 1, 1f));
+        final boolean[] all = {false};
+        final TextView toggle = u.tv("Semua aplikasi  \u203A", 11, u.text, true);
+        toggle.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(5));
+        toggle.setBackground(u.rr(0x1FFFFFFF, 8));
+        head.addView(toggle);
+        panel.addView(head, u.lpm(-1, -2, 0, 0, 0, 8));
+
+        LinearLayout body = u.hbox();
         final LinearLayout content = u.vbox();
         ScrollView sv = new ScrollView(getContext());
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(content);
-        panel.addView(sv, u.lp(-1, 0, 1f));
-        winHome(content);
-        onType(et, () -> {
-            String q = et.getText().toString();
-            if (q.trim().isEmpty()) winHome(content); else fillResults(content, q);
-        });
+        body.addView(sv, u.lp(0, -1, 1f));
+        if (wide) {
+            LinearLayout rc = u.vbox();
+            rc.setPadding(u.dp(12), 0, 0, 0);
+            rc.addView(u.tv("Pencarian cepat", 12, u.text, true), u.lpm(-2, -2, 2, 0, 0, 6));
+            Object[][] qs = {{"Pustaka", 1}, {"Pengaturan", 6}, {"Studio", 4}, {"Browser", 8}, {"Berkas", 9}};
+            for (final Object[] q : qs) {
+                LinearLayout r = u.hbox();
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.setPadding(u.dp(6), u.dp(5), u.dp(6), u.dp(5));
+                r.addView(dockIcon(q[1], 20), new LinearLayout.LayoutParams(u.dp(20), u.dp(20)));
+                r.addView(u.tv((String) q[0], 11, u.text, false), u.lpm(-2, -2, 8, 0, 0, 0));
+                r.setOnClickListener(v -> { closeOverlay(); activate(q[1]); });
+                u.press(r);
+                rc.addView(r);
+            }
+            String[][] tips = {
+                    {"Tahu nggak?", "Klik lama di desktop untuk membuka menu kanan: Segarkan, Folder baru, Personalisasi."},
+                    {"Pengaturan cepat", "Ketuk ikon Wi-Fi di kanan bawah untuk volume, tema, dan Jangan ganggu."},
+                    {"Widget", "Ketuk tile di kiri bilah tugas untuk melihat game yang terakhir dimainkan."},
+                    {"Pindah gaya", "Ganti gaya desktop kapan saja dari Pengaturan \u203A Personalisasi."}};
+            String[] tp = tips[(int) ((System.currentTimeMillis() / 3600000L) % tips.length)];
+            LinearLayout card = u.vbox();
+            card.setPadding(u.dp(10), u.dp(10), u.dp(10), u.dp(10));
+            card.setBackground(u.rr(0x1AFFFFFF, 10));
+            card.addView(u.tv("Tips \u00B7 " + tp[0], 11, u.accent, true));
+            card.addView(u.tv(tp[1], 10, u.muted, false), u.lpm(-2, -2, 0, 3, 0, 0));
+            rc.addView(card, u.lpm(-1, -2, 0, 10, 0, 0));
+            body.addView(rc, new LinearLayout.LayoutParams(u.dp(190), -1));
+        }
+        panel.addView(body, u.lp(-1, 0, 1f));
 
-        LinearLayout foot = u.hbox();
-        foot.setGravity(Gravity.CENTER_VERTICAL);
-        foot.setPadding(u.dp(4), u.dp(8), u.dp(4), 0);
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 12, 0xFF05060A, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 16));
-        foot.addView(av, new LinearLayout.LayoutParams(u.dp(30), u.dp(30)));
-        foot.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 10, 0, 0, 0));
-        foot.addView(new View(getContext()), u.lp(0, 1, 1f));
-        TextView pwr = u.tv("\u23FB", 18, u.muted, true);
-        pwr.setPadding(u.dp(12), u.dp(4), u.dp(6), u.dp(4));
-        pwr.setOnClickListener(v -> {
+        final EditText et = searchBox("Ketik di sini untuk mencari", 0x22FFFFFF, u.text, 18);
+        panel.addView(et, u.lpm(-1, -2, 0, 8, 0, 0));
+        winHome(content);
+        final Runnable redraw = () -> {
+            String q = et.getText().toString();
+            if (!q.trim().isEmpty()) fillResults(content, q);
+            else if (all[0]) { content.removeAllViews(); appGrid(content, "", 5, 34, u.text, true); }
+            else winHome(content);
+        };
+        toggle.setOnClickListener(v -> {
             host.tick();
-            int[] loc = new int[2];
-            v.getLocationInWindow(loc);
-            int[] base = new int[2];
-            overlay.getLocationInWindow(base);
-            ctxMenu(Math.max(0, loc[0] - base[0] - u.dp(100)), Math.max(0, loc[1] - base[1] - u.dp(150)),
-                    new String[]{"Pengaturan…", "Ganti gaya desktop…", "Mulai ulang"},
-                    new Runnable[]{this::openSettings, this::styleMenu, this::boot});
+            all[0] = !all[0];
+            winAllApps = all[0];
+            toggle.setText(all[0] ? "\u2039  Disematkan" : "Semua aplikasi  \u203A");
+            redraw.run();
         });
-        u.press(pwr);
-        foot.addView(pwr);
-        panel.addView(foot);
+        onType(et, redraw);
 
         int h = Math.min(availH, u.dp(470));
         LayoutParams lp = new LayoutParams(pw, h);
@@ -2778,7 +2814,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
             case 8: v = new BrowserView(getContext(), u, store); break;
             case 6: v = winSettings(); break;
-            case 9: v = new FilesView(getContext(), u, store, host::pickFolder); break;
+            case 9: v = style == WIN ? new WinExplorer(getContext(), u) : new FilesView(getContext(), u, store, host::pickFolder); break;
             default:
                 v = new AlbumPage(getContext(), u, new AlbumPage.Host() {
                     public boolean granted() { return host.mediaGranted(); }
