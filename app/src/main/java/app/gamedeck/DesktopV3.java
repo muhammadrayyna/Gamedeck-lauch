@@ -1524,6 +1524,60 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return sb;
     }
 
+    /** slider volume vertikal: sentuh di mana saja pada kolom lebar, halus dan responsif */
+    private final class VSlider extends View {
+        float frac;
+        final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        java.util.function.Consumer<Float> cb;
+        VSlider(Context c) { super(c); setMinimumHeight(u.dp(120)); }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            float w = getWidth(), h = getHeight();
+            float th = u.dp(11), pad = u.dp(11);
+            float x0 = w / 2f - u.dp(2.5f), x1 = w / 2f + u.dp(2.5f);
+            float top = pad, bot = h - pad;
+            pt.setColor(0x33FFFFFF);
+            cv.drawRoundRect(x0, top, x1, bot, u.dp(3), u.dp(3), pt);
+            float ty = bot - (bot - top) * frac;
+            pt.setColor(u.accent);
+            cv.drawRoundRect(x0, ty, x1, bot, u.dp(3), u.dp(3), pt);
+            pt.setColor(0xFFFFFFFF);
+            cv.drawCircle(w / 2f, ty, th, pt);
+            pt.setColor(u.accent);
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeWidth(u.dp(3));
+            cv.drawCircle(w / 2f, ty, th - u.dp(1.5f), pt);
+            pt.setStyle(android.graphics.Paint.Style.FILL);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+            float pad = u.dp(11), h = getHeight();
+            float f = 1f - (e.getY() - pad) / Math.max(1f, h - 2 * pad);
+            frac = Math.max(0f, Math.min(1f, f));
+            invalidate();
+            if (cb != null) cb.accept(frac);
+            return true;
+        }
+    }
+
+    private View volumeV() {
+        final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        final int mx = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+        LinearLayout col = u.vbox();
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        final TextView ic = u.tv("\uD83D\uDD0A", 13, u.text, false);
+        final VSlider vs = new VSlider(getContext());
+        vs.frac = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / (float) mx;
+        final int[] last = {-1};
+        vs.cb = f -> {
+            int v = Math.round(f * mx);
+            if (v != last[0]) { last[0] = v; try { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0); } catch (Exception ignored) { } }
+            ic.setText(v == 0 ? "\uD83D\uDD07" : "\uD83D\uDD0A");
+        };
+        col.addView(vs, u.lp(-1, 0, 1f));
+        col.addView(ic, u.lpm(-2, -2, 0, 2, 0, 0));
+        return col;
+    }
+
     private void startQsRx() {
         if (qsRx != null) return;
         qsRx = new android.content.BroadcastReceiver() {
@@ -1557,7 +1611,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         panel.setPadding(u.dp(10), u.dp(10), u.dp(10), u.dp(8));
         final boolean dnd = host.dnd();
         LinearLayout r1 = u.hbox();
-        LinearLayout r2 = u.hbox();
         final boolean pOk = netPermOk();
         boolean wOn = false, iOn = false, bOn = false;
         if (pOk) {
@@ -1583,32 +1636,35 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 }),
                 qsTile("\u25D0", "Tema", false, () -> { int n = host.themeNames().length; host.setTheme((host.themeIndex() + 1) % Math.max(1, n)); }),
                 qsTile("\u2699", "Aksesibilitas", false, () -> sysPanel(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))};
-        for (View v : t1) r1.addView(v, u.lpm(0, -2, 0, 0, 4, 0));
-        for (View v : t2) r1.addView(v, u.lpm(0, -2, 0, 0, 4, 0));
-        for (int i = 0; i < r1.getChildCount(); i++) ((LinearLayout.LayoutParams) r1.getChildAt(i).getLayoutParams()).weight = 1f;
-        final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
-        LinearLayout vr = u.hbox();
-        vr.setGravity(Gravity.CENTER_VERTICAL);
-        vr.addView(u.tv("\uD83D\uDD0A", 12, u.text, false), u.lpm(-2, -2, 4, 0, 4, 0));
-        android.widget.SeekBar sb = volumeBar();
-        vr.addView(sb, u.lp(0, -2, 1f));
-        panel.addView(vr, u.lpm(-1, -2, 0, 0, 0, 2));
+        LinearLayout r2 = u.hbox();
+        for (View v : t1) r1.addView(v, u.lpm(0, -2, 0, 0, 5, 5));
+        for (View v : t2) r2.addView(v, u.lpm(0, -2, 0, 0, 5, 0));
+        for (int i = 0; i < 3; i++) {
+            ((LinearLayout.LayoutParams) r1.getChildAt(i).getLayoutParams()).weight = 1f;
+            ((LinearLayout.LayoutParams) r2.getChildAt(i).getLayoutParams()).weight = 1f;
+        }
+        final LinearLayout leftCol = u.vbox();
         if (!pOk) {
-            TextView ask = u.tv("Izinkan akses status Wi-Fi, Internet & Bluetooth", 11, 0xFF05060A, true);
+            TextView ask = u.tv("Izinkan akses status Wi-Fi, Internet & Bluetooth", 10, 0xFF05060A, true);
             ask.setGravity(Gravity.CENTER);
-            ask.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
+            ask.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
             ask.setBackground(u.rr(u.accent, 8));
             ask.setOnClickListener(v -> { host.tick(); askNetPerm(); });
-            panel.addView(ask, u.lpm(-1, -2, 0, 0, 0, 6));
+            leftCol.addView(ask, u.lpm(-1, -2, 0, 0, 5, 6));
         }
-        panel.addView(r1);
+        leftCol.addView(r1);
+        leftCol.addView(r2);
         LinearLayout fr = u.hbox();
         fr.setGravity(Gravity.CENTER_VERTICAL);
         String bt = batteryText();
         fr.addView(u.tv("\u25AD  " + (bt.isEmpty() ? "Baterai" : bt), 11, u.text, false), u.lp(0, -2, 1f));
         fr.addView(flyBtn("\u2699", () -> { closeOverlay(); openSettings(); }), new LinearLayout.LayoutParams(u.dp(30), u.dp(26)));
-        panel.addView(fr, u.lpm(-1, -2, 4, 6, 0, 0));
-        winFly(panel, 340, true, 0);
+        leftCol.addView(fr, u.lpm(-1, -2, 2, 8, 5, 0));
+        LinearLayout row = u.hbox();
+        row.addView(leftCol, u.lp(0, -2, 1f));
+        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(46), -1));
+        panel.addView(row);
+        winFly(panel, 290, true, 0);
         flyQuiet = false;
         qsOpen = true;
         startQsRx();
