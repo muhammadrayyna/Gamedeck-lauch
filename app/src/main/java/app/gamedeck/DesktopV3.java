@@ -108,6 +108,92 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
     }
 
+    /** ikon garis buatan sendiri (digambar dengan kanvas, tanpa font) */
+    private final class GIcon extends View {
+        private final int type, color;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        GIcon(Context c, int type, int color) { super(c); this.type = type; this.color = color; }
+        @Override
+        protected void onDraw(android.graphics.Canvas cv) {
+            float w = getWidth(), h = getHeight(), s = Math.min(w, h), cx = w / 2f, cy = h / 2f, r = s * 0.34f;
+            p.setColor(color);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            p.setStrokeWidth(Math.max(1.5f, s * 0.09f));
+            android.graphics.RectF o = new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r);
+            switch (type) {
+                case 0:
+                    cv.drawArc(o, -50, 280, false, p);
+                    cv.drawLine(cx, cy - r * 1.15f, cx, cy - r * 0.05f, p);
+                    break;
+                case 1:
+                case 9: {
+                    cv.drawArc(o, -60, 300, false, p);
+                    double a = Math.toRadians(240);
+                    float ex = cx + r * (float) Math.cos(a), ey = cy + r * (float) Math.sin(a);
+                    float tx = (float) -Math.sin(a), ty = (float) Math.cos(a), nx = (float) Math.cos(a), ny = (float) Math.sin(a), k = s * 0.17f;
+                    android.graphics.Path pa = new android.graphics.Path();
+                    pa.moveTo(ex + tx * k, ey + ty * k);
+                    pa.lineTo(ex - tx * k * 0.3f + nx * k * 0.8f, ey - ty * k * 0.3f + ny * k * 0.8f);
+                    pa.lineTo(ex - tx * k * 0.3f - nx * k * 0.8f, ey - ty * k * 0.3f - ny * k * 0.8f);
+                    pa.close();
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawPath(pa, p);
+                    break;
+                }
+                case 2:
+                    cv.drawCircle(cx, cy, r, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawArc(o, -90, 180, true, p);
+                    break;
+                case 3: {
+                    android.graphics.RectF m = new android.graphics.RectF(cx - s * 0.36f, cy - s * 0.30f, cx + s * 0.36f, cy + s * 0.12f);
+                    cv.drawRoundRect(m, s * 0.06f, s * 0.06f, p);
+                    cv.drawLine(cx, cy + s * 0.12f, cx, cy + s * 0.28f, p);
+                    cv.drawLine(cx - s * 0.16f, cy + s * 0.30f, cx + s * 0.16f, cy + s * 0.30f, p);
+                    break;
+                }
+                case 4: {
+                    android.graphics.RectF m = new android.graphics.RectF(cx - s * 0.40f, cy - s * 0.22f, cx + s * 0.40f, cy + s * 0.22f);
+                    cv.drawRoundRect(m, s * 0.2f, s * 0.2f, p);
+                    cv.drawLine(cx - s * 0.24f, cy, cx - s * 0.08f, cy, p);
+                    cv.drawLine(cx - s * 0.16f, cy - s * 0.08f, cx - s * 0.16f, cy + s * 0.08f, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawCircle(cx + s * 0.12f, cy + s * 0.04f, s * 0.045f, p);
+                    cv.drawCircle(cx + s * 0.24f, cy - s * 0.04f, s * 0.045f, p);
+                    break;
+                }
+                case 5:
+                    cv.drawCircle(cx, cy, r * 1.05f, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawCircle(cx - r * 0.4f, cy - r * 0.1f, s * 0.045f, p);
+                    cv.drawCircle(cx, cy - r * 0.5f, s * 0.045f, p);
+                    cv.drawCircle(cx + r * 0.4f, cy - r * 0.1f, s * 0.045f, p);
+                    break;
+                case 6: {
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    float q = s * 0.2f, gap = s * 0.07f;
+                    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+                        float l = cx - gap / 2f - q + i * (q + gap), t = cy - gap / 2f - q + j * (q + gap);
+                        cv.drawRoundRect(new android.graphics.RectF(l, t, l + q, t + q), s * 0.04f, s * 0.04f, p);
+                    }
+                    break;
+                }
+                case 7:
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawCircle(cx, cy - s * 0.14f, s * 0.15f, p);
+                    cv.drawArc(new android.graphics.RectF(cx - s * 0.32f, cy + s * 0.04f, cx + s * 0.32f, cy + s * 0.64f), 180, 180, true, p);
+                    break;
+                default:
+                    cv.drawCircle(cx, cy, r * 1.05f, p);
+                    cv.drawLine(cx, cy, cx, cy - r * 0.6f, p);
+                    cv.drawLine(cx, cy, cx + r * 0.45f, cy + r * 0.2f, p);
+                    break;
+            }
+        }
+    }
+
     /** dock dengan efek membesar mengikuti jari (gaya Mac) */
     private final class MagDock extends LinearLayout {
         MagDock(Context c) {
@@ -1553,8 +1639,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout h = u.hbox();
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(u.dp(8), u.dp(5), u.dp(8), u.dp(5));
-        h.addView(u.tv(g, 12, u.accent, true), u.lpm(u.dp(20), -2, 0, 0, 8, 0));
-        h.addView(u.tv(label, 11.5f, u.text, false));
+        int ty = g.equals("\u21BB") ? 1 : g.equals("\u25C9") ? 0 : 2;
+        h.addView(new GIcon(getContext(), ty, u.accent), u.lpm(u.dp(18), u.dp(18), 0, 0, 10, 0));
+        h.addView(u.tv(label, 12.5f, u.text, false));
         if (r != null) h.setOnClickListener(v -> { host.tick(); r.run(); });
         u.press(h);
         return h;
@@ -2088,31 +2175,50 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO"};
     private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB"};
 
+    private String wsQuery = "";
+    private Runnable wsRefresh;
+    private EditText wsSearchEt;
+    private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 9};
+    private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFF8BE28B};
+    private static final String[] WS_KEY = {
+            "Suara, tampilan, baterai, penyimpanan, tentang",
+            "Bluetooth, Wi-Fi, pencetak, gamepad",
+            "Tema, warna, wallpaper, ikon, bilah tugas, gaya desktop",
+            "Aplikasi dan game",
+            "Profil dan akun",
+            "Waktu, tanggal, bahasa",
+            "Pembaruan dan versi"};
+
+    private void wsClearSearch() {
+        wsQuery = "";
+        if (wsSearchEt != null) wsSearchEt.setText("");
+    }
+
     private View winSettings() {
         final LinearLayout root = u.hbox();
         LinearLayout side = u.vbox();
-        side.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
+        side.setPadding(u.dp(12), u.dp(4), u.dp(8), u.dp(6));
         LinearLayout prof = u.hbox();
         prof.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 14, 0xFF05060A, true);
+        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 16, 0xFF05060A, true);
         av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 18));
-        prof.addView(av, new LinearLayout.LayoutParams(u.dp(36), u.dp(36)));
+        av.setBackground(u.rr(u.accent, 22));
+        prof.addView(av, new LinearLayout.LayoutParams(u.dp(44), u.dp(44)));
         LinearLayout pn = u.vbox();
-        pn.addView(u.tv(who(), 12, u.text, true));
-        pn.addView(u.tv("Akun lokal", 9, u.muted, false));
-        prof.addView(pn, u.lpm(-2, -2, 8, 0, 0, 0));
-        side.addView(prof, u.lpm(-1, -2, 4, 2, 0, 8));
+        pn.addView(u.tv(who(), 14, u.text, false));
+        pn.addView(u.tv("Akun Lokal", 11, u.muted, false));
+        prof.addView(pn, u.lpm(-2, -2, 12, 0, 0, 0));
+        side.addView(prof, u.lpm(-1, -2, 0, 4, 0, 12));
         final LinearLayout cats = u.vbox();
         ScrollView ss = new ScrollView(getContext());
         ss.setVerticalScrollBarEnabled(false);
         ss.addView(cats);
         side.addView(ss, u.lp(-1, 0, 1f));
-        root.addView(side, new LinearLayout.LayoutParams(u.dp(112), -1));
+        root.addView(side, new LinearLayout.LayoutParams(u.dp(176), -1));
         final LinearLayout pane = u.vbox();
         ScrollView ps = new ScrollView(getContext());
         ps.setVerticalScrollBarEnabled(false);
-        ps.setPadding(u.dp(8), 0, u.dp(4), 0);
+        ps.setPadding(u.dp(8), 0, u.dp(16), 0);
         ps.addView(pane);
         root.addView(ps, u.lp(0, -1, 1f));
         final Runnable[] refresh = new Runnable[1];
@@ -2120,29 +2226,75 @@ final class DesktopV3 extends FrameLayout implements Shell {
             cats.removeAllViews();
             for (int i = 0; i < WS_CAT.length; i++) {
                 final int k = i;
-                TextView t = u.tv(WS_GLY[i] + "  " + WS_CAT[i], 11, u.text, k == wsCat);
-                t.setPadding(u.dp(10), u.dp(8), u.dp(8), u.dp(8));
-                if (k == wsCat) t.setBackground(u.rr(0x22FFFFFF, 6));
-                t.setOnClickListener(v -> { host.tick(); wsCat = k; refresh[0].run(); });
-                u.press(t);
-                cats.addView(t, u.lpm(-1, -2, 0, 0, 0, 2));
+                boolean on = k == wsCat && wsQuery.isEmpty();
+                LinearLayout row = u.hbox();
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(u.dp(6), u.dp(9), u.dp(8), u.dp(9));
+                if (on) row.setBackground(u.rr(0x22FFFFFF, 6));
+                View bar = new View(getContext());
+                bar.setBackground(u.rr(u.accent, 2));
+                bar.setVisibility(on ? VISIBLE : INVISIBLE);
+                row.addView(bar, new LinearLayout.LayoutParams(u.dp(3), u.dp(16)));
+                row.addView(new GIcon(getContext(), WS_ICO[i], WS_COL[i]), u.lpm(u.dp(20), u.dp(20), 8, 0, 12, 0));
+                TextView t = u.tv(WS_CAT[i], 13, u.text, false);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(t);
+                row.setOnClickListener(v -> { host.tick(); wsCat = k; wsClearSearch(); refresh[0].run(); });
+                u.press(row);
+                cats.addView(row, u.lpm(-1, -2, 0, 0, 0, 3));
             }
             wsPane(pane, refresh[0]);
         };
+        wsRefresh = refresh[0];
         refresh[0].run();
         return root;
+    }
+
+    private void settingsTitle(LinearLayout t, final Win w) {
+        t.setBackgroundColor(0x00000000);
+        t.setPadding(u.dp(12), 0, 0, 0);
+        LinearLayout lft = u.hbox();
+        lft.setGravity(Gravity.CENTER_VERTICAL);
+        lft.addView(sysTile(6, 9), new LinearLayout.LayoutParams(u.dp(20), u.dp(20)));
+        lft.addView(u.tv("Pengaturan", 12, u.text, false), u.lpm(-2, -2, 10, 0, 0, 0));
+        t.addView(lft, new LinearLayout.LayoutParams(u.dp(164), -1));
+        LinearLayout sb = u.hbox();
+        sb.setGravity(Gravity.CENTER_VERTICAL);
+        sb.setBackground(u.rr(0x26FFFFFF, 14));
+        sb.setPadding(u.dp(10), 0, u.dp(6), 0);
+        sb.addView(u.tv("\u2315", 13, u.muted, false));
+        final EditText et = searchBox("Cari pengaturan", 0x00000000, u.text, 0);
+        et.setBackground(null);
+        et.setTextSize(12);
+        et.setPadding(u.dp(6), 0, u.dp(4), 0);
+        sb.addView(et, u.lp(0, -1, 1f));
+        wsQuery = "";
+        wsSearchEt = et;
+        onType(et, () -> {
+            wsQuery = et.getText().toString().trim();
+            if (wsRefresh != null) wsRefresh.run();
+        });
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, u.dp(24), 1f);
+        sl.leftMargin = u.dp(8);
+        sl.rightMargin = u.dp(16);
+        t.addView(sb, sl);
+        t.addView(winBtn("\u2014", () -> minimize(w)), new LinearLayout.LayoutParams(u.dp(40), -1));
+        t.addView(winBtn("\u25A2", () -> toggleMax(w)), new LinearLayout.LayoutParams(u.dp(40), -1));
+        t.addView(winBtn("\u2715", () -> close(w)), new LinearLayout.LayoutParams(u.dp(40), -1));
     }
 
     private View wsRow(String title, String sub, View right, final Runnable click) {
         LinearLayout r = u.hbox();
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(u.dp(12), u.dp(9), u.dp(12), u.dp(9));
+        r.setPadding(u.dp(14), u.dp(11), u.dp(14), u.dp(11));
         r.setBackground(u.rr(0x16FFFFFF, 8));
         LinearLayout tx = u.vbox();
-        tx.addView(u.tv(title, 12, u.text, true));
-        if (sub != null) tx.addView(u.tv(sub, 10, u.muted, false));
+        tx.addView(u.tv(title, 13, u.text, false));
+        if (sub != null) tx.addView(u.tv(sub, 11, u.muted, false));
         r.addView(tx, u.lp(0, -2, 1f));
         if (right != null) r.addView(right);
+        else if (click != null) r.addView(u.tv("\u203A", 20, u.muted, false));
         if (click != null) { r.setOnClickListener(v -> { host.tick(); click.run(); }); u.press(r); }
         LinearLayout w = u.vbox();
         w.addView(r);
@@ -2172,10 +2324,36 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void wsPane(LinearLayout pane, final Runnable refresh) {
         pane.removeAllViews();
-        pane.addView(u.tv(WS_CAT[wsCat], 16, u.text, true), u.lpm(-2, -2, 4, 2, 0, 8));
+        if (!wsQuery.isEmpty()) {
+            pane.addView(u.tv("Hasil", 24, u.text, true), u.lpm(-2, -2, 4, 0, 0, 10));
+            String q = wsQuery.toLowerCase();
+            int n = 0;
+            for (int k = 0; k < WS_CAT.length; k++) {
+                if (!(WS_CAT[k] + " " + WS_KEY[k]).toLowerCase().contains(q)) continue;
+                final int kk = k;
+                n++;
+                pane.addView(wsRow(WS_CAT[k], WS_KEY[k], null, () -> { wsCat = kk; wsClearSearch(); refresh.run(); }));
+            }
+            if (n == 0) pane.addView(u.tv("Tidak ditemukan.", 12, u.muted, false), u.lpm(-2, -2, 4, 6, 0, 0));
+            return;
+        }
+        pane.addView(u.tv(WS_CAT[wsCat], 24, u.text, true), u.lpm(-2, -2, 4, 0, 0, 10));
         Context c = getContext();
         switch (wsCat) {
             case 0: {
+                LinearLayout dc = u.hbox();
+                dc.setGravity(Gravity.CENTER_VERTICAL);
+                View thumb = new View(c);
+                GradientDrawable tg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0A3558, u.accent, 0xFF0F6B8A});
+                tg.setCornerRadius(u.dp(10));
+                thumb.setBackground(tg);
+                dc.addView(thumb, new LinearLayout.LayoutParams(u.dp(112), u.dp(68)));
+                LinearLayout dt = u.vbox();
+                dt.addView(u.tv("Perangkat ini", 18, u.text, true));
+                dt.addView(u.tv(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 12, u.text, false), u.lpm(-2, -2, 0, 4, 0, 0));
+                dt.addView(u.tv("AQXO \u00B7 Android " + android.os.Build.VERSION.RELEASE, 11, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 0));
+                dc.addView(dt, u.lpm(-2, -2, 16, 0, 0, 0));
+                pane.addView(dc, u.lpm(-1, -2, 4, 0, 0, 12));
                 android.widget.SeekBar sb = volumeBar();
                 pane.addView(wsRow("Suara", "Volume media", null, null));
                 pane.addView(sb, u.lpm(-1, -2, 8, 0, 8, 6));
@@ -3184,8 +3362,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         bot.addView(av, new LinearLayout.LayoutParams(u.dp(32), u.dp(32)));
         bot.addView(u.tv(who(), 12, u.text, false), u.lpm(0, -2, 12, 0, 0, 0));
         ((LinearLayout.LayoutParams) bot.getChildAt(1).getLayoutParams()).weight = 1f;
-        final TextView pw2 = u.tv("\u25C9", 18, u.text, true);
-        pw2.setGravity(Gravity.CENTER);
+        final FrameLayout pw2 = new FrameLayout(getContext());
+        pw2.addView(new GIcon(getContext(), 0, u.text), new FrameLayout.LayoutParams(u.dp(20), u.dp(20), Gravity.CENTER));
         u.press(pw2);
         bot.addView(pw2, new LinearLayout.LayoutParams(u.dp(40), u.dp(36)));
         panel.addView(bot, new LinearLayout.LayoutParams(-1, -2));
@@ -3336,18 +3514,19 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.x = compact ? 0 : Math.max(0, Math.min(aw - w.w, (aw - w.w) / 2 + off - u.dp(14)));
         w.y = compact ? 0 : Math.max(0, Math.min(ah - w.h, (ah - w.h) / 2 + off - u.dp(14)));
         w.max = compact;
+        if (setWin) { w.w = aw; w.h = ah; w.x = 0; w.y = 0; w.max = true; }
 
         final WinFrame f = new WinFrame(getContext());
         f.win = w;
         if (style == CLS) {
             f.setBackground(bevel(true));
         } else {
-            GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : 0xF40E1016), winRadius());
+            GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : 0xF40E1016), setWin ? 0 : winRadius());
             if (style != WIN) bg.setStroke(u.dp(1), 0x44FFFFFF);
             f.setBackground(bg);
         }
         f.setElevation(u.dp(12));
-        final float rad = u.dp(winRadius());
+        final float rad = u.dp(setWin ? 0 : winRadius());
         f.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View vw, android.graphics.Outline o) {
                 o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), rad);
@@ -3365,7 +3544,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         dragTitle(title, w);
 
         w.body = new FrameLayout(getContext());
-        w.body.setPadding(u.dp(8), u.dp(4), u.dp(8), u.dp(6));
+        if (setWin) w.body.setPadding(0, 0, 0, 0);
+        else w.body.setPadding(u.dp(8), u.dp(4), u.dp(8), u.dp(6));
         if (style == CLS) w.body.setBackgroundColor(0xFF0E1016);
         LayoutParams bl = new LayoutParams(-1, -1);
         bl.topMargin = th + inset;
@@ -3462,6 +3642,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 break;
             }
             default: {
+                if (style == WIN && w.page == 6) { settingsTitle(t, w); break; }
                 t.setBackgroundColor(0x22FFFFFF);
                 t.setPadding(u.dp(10), 0, 0, 0);
                 t.addView(u.tv(GLYPH[w.page], 14, u.accent, true), u.lpm(-2, -2, 0, 0, 8, 0));
