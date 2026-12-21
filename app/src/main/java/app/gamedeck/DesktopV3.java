@@ -1530,26 +1530,38 @@ final class DesktopV3 extends FrameLayout implements Shell {
     /** slider volume vertikal: sentuh di mana saja pada kolom lebar, halus dan responsif */
     private final class VSlider extends View {
         float frac;
+        String icon = "";
         final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.RectF rc = new android.graphics.RectF();
         java.util.function.Consumer<Float> cb;
         VSlider(Context c) { super(c); setMinimumHeight(u.dp(90)); setClickable(true); }
         @Override protected void onDraw(android.graphics.Canvas cv) {
             float w = getWidth(), h = getHeight();
-            float th = u.dp(10), pad = u.dp(12);
-            float x0 = w / 2f - u.dp(2.5f), x1 = w / 2f + u.dp(2.5f);
-            float top = pad, bot = h - pad;
-            pt.setColor(0x33FFFFFF);
-            cv.drawRoundRect(x0, top, x1, bot, u.dp(3), u.dp(3), pt);
-            float ty = bot - (bot - top) * frac;
-            pt.setColor(u.accent);
-            cv.drawRoundRect(x0, ty, x1, bot, u.dp(3), u.dp(3), pt);
-            pt.setColor(0xFFFFFFFF);
-            cv.drawCircle(w / 2f, ty, th, pt);
-            pt.setColor(u.accent);
-            pt.setStyle(android.graphics.Paint.Style.STROKE);
-            pt.setStrokeWidth(u.dp(3));
-            cv.drawCircle(w / 2f, ty, th - u.dp(1.5f), pt);
+            float bw = Math.min(w, u.dp(34)), x0 = (w - bw) / 2f, r = bw / 2f;
+            rc.set(x0, 0, x0 + bw, h);
             pt.setStyle(android.graphics.Paint.Style.FILL);
+            pt.setColor(0x26FFFFFF);
+            cv.drawRoundRect(rc, r, r, pt);
+            float fh = h * frac;
+            if (fh > 0) {
+                cv.save();
+                android.graphics.Path clip = new android.graphics.Path();
+                clip.addRoundRect(rc, r, r, android.graphics.Path.Direction.CW);
+                cv.clipPath(clip);
+                pt.setShader(new android.graphics.LinearGradient(0, h, 0, h - fh, u.accent, (u.accent & 0xFFFFFF) | 0xCC000000, android.graphics.Shader.TileMode.CLAMP));
+                cv.drawRect(x0, h - fh, x0 + bw, h, pt);
+                pt.setShader(null);
+                cv.restore();
+            }
+            pt.setTextAlign(android.graphics.Paint.Align.CENTER);
+            pt.setTextSize(u.dp(14));
+            pt.setColor(frac > 0.12f ? 0xFF0B0D13 : 0xFFFFFFFF);
+            cv.drawText(icon, w / 2f, h - u.dp(10), pt);
+            pt.setTextSize(u.dp(9));
+            pt.setFakeBoldText(true);
+            pt.setColor(frac > 0.8f ? 0xFF0B0D13 : 0xCCFFFFFF);
+            cv.drawText(Math.round(frac * 100) + "", w / 2f, u.dp(16), pt);
+            pt.setFakeBoldText(false);
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
             int act = e.getActionMasked();
@@ -1558,9 +1570,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) p.requestDisallowInterceptTouchEvent(true);
             }
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { sliding = false; return true; }
-            float pad = u.dp(12), h = getHeight();
-            float f = 1f - (e.getY() - pad) / Math.max(1f, h - 2 * pad);
-            frac = Math.max(0f, Math.min(1f, f));
+            float h = getHeight();
+            frac = Math.max(0f, Math.min(1f, 1f - e.getY() / Math.max(1f, h)));
             invalidate();
             if (cb != null) cb.accept(frac);
             return true;
@@ -1570,20 +1581,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private View volumeV() {
         final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
         final int mx = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
-        LinearLayout col = u.vbox();
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        final TextView ic = u.tv("\uD83D\uDD0A", 13, u.text, false);
         final VSlider vs = new VSlider(getContext());
         vs.frac = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / (float) mx;
+        vs.icon = vs.frac == 0 ? "\uD83D\uDD07" : "\uD83D\uDD0A";
         final int[] last = {-1};
         vs.cb = f -> {
             int v = Math.round(f * mx);
+            vs.icon = v == 0 ? "\uD83D\uDD07" : "\uD83D\uDD0A";
             if (v != last[0]) { last[0] = v; try { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0); } catch (Exception ignored) { } }
-            ic.setText(v == 0 ? "\uD83D\uDD07" : "\uD83D\uDD0A");
         };
-        col.addView(vs, u.lp(-1, 0, 1f));
-        col.addView(ic, u.lpm(-2, -2, 0, 2, 0, 0));
-        return col;
+        return vs;
     }
 
     private boolean tempLoop;
@@ -1630,51 +1637,63 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
         @Override protected void onDraw(android.graphics.Canvas cv) {
             float w = getWidth(), h = getHeight();
-            float padL = u.dp(2), padR = u.dp(26), padT = u.dp(6), padB = u.dp(4);
+            float padL = u.dp(2), padR = u.dp(24), padT = u.dp(8), padB = u.dp(6);
             if (pts.size() < 2) {
                 pt.setColor(u.muted);
                 pt.setTextSize(u.dp(10));
                 cv.drawText(I18n.t("Mengumpulkan data\u2026"), padL, h / 2f, pt);
                 return;
             }
+            // ratakan ke maksimal 40 titik agar kurva halus
+            List<float[]> d = new ArrayList<>();
+            int n = pts.size(), step = Math.max(1, n / 40);
+            for (int i = 0; i < n; i += step) {
+                float st = 0, tt = 0; int k = 0;
+                for (int j = i; j < Math.min(n, i + step); j++) { tt += pts.get(j)[0]; st += pts.get(j)[1]; k++; }
+                d.add(new float[]{tt / k, st / k});
+            }
+            if (d.size() < 2) return;
             float mn = 999, mx = -999;
-            for (float[] q : pts) { mn = Math.min(mn, q[1]); mx = Math.max(mx, q[1]); }
+            for (float[] q : d) { mn = Math.min(mn, q[1]); mx = Math.max(mx, q[1]); }
             if (mx - mn < 3f) { float m = (mx + mn) / 2f; mn = m - 1.5f; mx = m + 1.5f; }
-            float t0 = pts.get(0)[0], t1 = pts.get(pts.size() - 1)[0];
+            float t0 = d.get(0)[0], t1 = d.get(d.size() - 1)[0];
             float span = Math.max(1f, t1 - t0);
             float gw = w - padL - padR, gh = h - padT - padB;
-            pt.setStyle(android.graphics.Paint.Style.STROKE);
-            pt.setStrokeWidth(1);
-            pt.setColor(0x22FFFFFF);
-            for (int i = 0; i < 3; i++) { float y = padT + gh * i / 2f; cv.drawLine(padL, y, w - padR, y, pt); }
-            android.graphics.Path line = new android.graphics.Path();
-            android.graphics.Path fill = new android.graphics.Path();
-            float lx = 0, ly = 0;
-            for (int i = 0; i < pts.size(); i++) {
-                float x = padL + gw * (pts.get(i)[0] - t0) / span;
-                float y = padT + gh * (1f - (pts.get(i)[1] - mn) / (mx - mn));
-                if (i == 0) { line.moveTo(x, y); fill.moveTo(x, padT + gh); fill.lineTo(x, y); }
-                else { line.lineTo(x, y); fill.lineTo(x, y); }
-                lx = x; ly = y;
+            float[] xs = new float[d.size()], ys = new float[d.size()];
+            for (int i = 0; i < d.size(); i++) {
+                xs[i] = padL + gw * (d.get(i)[0] - t0) / span;
+                ys[i] = padT + gh * (1f - (d.get(i)[1] - mn) / (mx - mn));
             }
-            fill.lineTo(lx, padT + gh);
+            android.graphics.Path line = new android.graphics.Path();
+            line.moveTo(xs[0], ys[0]);
+            for (int i = 1; i < xs.length; i++) {
+                float cx = (xs[i - 1] + xs[i]) / 2f;
+                line.cubicTo(cx, ys[i - 1], cx, ys[i], xs[i], ys[i]);
+            }
+            android.graphics.Path fill = new android.graphics.Path(line);
+            fill.lineTo(xs[xs.length - 1], padT + gh);
+            fill.lineTo(xs[0], padT + gh);
             fill.close();
             pt.setStyle(android.graphics.Paint.Style.FILL);
-            pt.setShader(new android.graphics.LinearGradient(0, padT, 0, padT + gh, (u.accent & 0xFFFFFF) | 0x66000000, (u.accent & 0xFFFFFF), android.graphics.Shader.TileMode.CLAMP));
+            pt.setShader(new android.graphics.LinearGradient(0, padT, 0, padT + gh, (u.accent & 0xFFFFFF) | 0x77000000, (u.accent & 0xFFFFFF), android.graphics.Shader.TileMode.CLAMP));
             cv.drawPath(fill, pt);
             pt.setShader(null);
             pt.setStyle(android.graphics.Paint.Style.STROKE);
-            pt.setStrokeWidth(u.dp(2));
+            pt.setStrokeWidth(u.dp(2.5f));
+            pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
             pt.setStrokeJoin(android.graphics.Paint.Join.ROUND);
             pt.setColor(u.accent);
             cv.drawPath(line, pt);
+            float lx = xs[xs.length - 1], ly = ys[ys.length - 1];
             pt.setStyle(android.graphics.Paint.Style.FILL);
+            pt.setColor((u.accent & 0xFFFFFF) | 0x44000000);
+            cv.drawCircle(lx, ly, u.dp(7), pt);
             pt.setColor(0xFFFFFFFF);
-            cv.drawCircle(lx, ly, u.dp(3), pt);
+            cv.drawCircle(lx, ly, u.dp(3.5f), pt);
             pt.setColor(u.muted);
             pt.setTextSize(u.dp(9));
-            cv.drawText(String.format(java.util.Locale.US, "%.0f\u00B0", mx), w - padR + u.dp(4), padT + u.dp(8), pt);
-            cv.drawText(String.format(java.util.Locale.US, "%.0f\u00B0", mn), w - padR + u.dp(4), padT + gh, pt);
+            cv.drawText(String.format(java.util.Locale.US, "%.0f\u00B0", mx), w - padR + u.dp(6), padT + u.dp(6), pt);
+            cv.drawText(String.format(java.util.Locale.US, "%.0f\u00B0", mn), w - padR + u.dp(6), padT + gh, pt);
         }
     }
 
@@ -1687,7 +1706,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         boolean chg = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
         LinearLayout c = u.vbox();
         c.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
-        c.setBackground(u.rr(0x1FFFFFFF, 12));
+        GradientDrawable cbg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x2AFFFFFF, 0x12FFFFFF});
+        cbg.setCornerRadius(u.dp(18));
+        c.setBackground(cbg);
         LinearLayout top = u.hbox();
         top.setGravity(Gravity.CENTER_VERTICAL);
         int col = t >= 42 ? 0xFFEF4444 : t >= 37 ? 0xFFFFB02E : u.text;
@@ -1709,9 +1730,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (cur < 0) {
             try { cur = android.provider.Settings.System.getInt(getContext().getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f; } catch (Exception e) { cur = 0.6f; }
         }
-        LinearLayout col = u.vbox();
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
         final VSlider vs = new VSlider(getContext());
+        vs.icon = "\u2600";
         vs.frac = Math.max(0f, Math.min(1f, cur));
         final long[] lastT = {0};
         final float[] lastF = {-1f};
@@ -1725,9 +1745,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             wp.screenBrightness = Math.max(0.03f, f);
             act.getWindow().setAttributes(wp);
         };
-        col.addView(vs, u.lp(-1, 0, 1f));
-        col.addView(u.tv("\u2600", 14, 0xFFFFB02E, true), u.lpm(-2, -2, 0, 2, 0, 0));
-        return col;
+        return vs;
     }
 
     private void startQsRx() {
@@ -1797,11 +1815,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
             ((LinearLayout.LayoutParams) r2.getChildAt(i).getLayoutParams()).weight = 1f;
         }
         LinearLayout row = u.hbox();
-        row.addView(volumeV(), new LinearLayout.LayoutParams(u.dp(46), -1));
-        row.addView(brightV(), new LinearLayout.LayoutParams(u.dp(46), -1));
+        row.addView(volumeV(), u.lpm(u.dp(44), -1, 0, 0, 4, 0));
+        row.addView(brightV(), new LinearLayout.LayoutParams(u.dp(44), -1));
         row.addView(tempCard(), u.lpm(0, -1, 6, 0, 0, 0));
         ((LinearLayout.LayoutParams) row.getChildAt(2).getLayoutParams()).weight = 1f;
-        panel.addView(row, new LinearLayout.LayoutParams(-1, u.dp(124)));
+        panel.addView(row, new LinearLayout.LayoutParams(-1, u.dp(128)));
         winFly(panel, 250, true, 0);
         flyQuiet = false;
         qsOpen = true;
