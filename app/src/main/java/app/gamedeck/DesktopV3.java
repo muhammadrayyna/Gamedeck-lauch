@@ -1237,7 +1237,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
             if (style == CLS || w.frame == null) continue;
             android.graphics.drawable.Drawable bg = w.frame.getBackground();
             boolean on = w == focused && !w.min;
-            if (bg instanceof GradientDrawable) ((GradientDrawable) bg).setStroke(u.dp(on ? 2 : 1), on ? u.accent : 0x44FFFFFF);
+            if (bg instanceof GradientDrawable) {
+                if (style == WIN) ((GradientDrawable) bg).setStroke(0, 0);
+                else ((GradientDrawable) bg).setStroke(u.dp(on ? 2 : 1), on ? u.accent : 0x44FFFFFF);
+            }
             w.frame.setElevation(u.dp(on ? 16 : 6));
         }
     }
@@ -1332,7 +1335,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         try (java.io.InputStream is = getContext().getAssets().open("aqxo_start.png")) {
             start.setImageBitmap(android.graphics.BitmapFactory.decodeStream(is));
         } catch (Exception e) { start.setImageDrawable(null); }
-        start.setOnClickListener(v -> { host.tick(); if (startOpen) closeOverlay(); else winPower(v); });
+        start.setOnClickListener(v -> { host.tick(); if (startOpen) closeOverlay(); else winStart(); });
         u.press(start);
         mid.addView(start, u.lpm(u.dp(38), u.dp(32), 0, 0, 4, 0));
         FrameLayout search = new FrameLayout(getContext());
@@ -2891,7 +2894,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void toggleStart() {
         if (startOpen) { closeOverlay(); return; }
-        if (style == WIN) { winStart(); return; }
+        if (style == WIN) { winSearch(); return; }
         openOverlay(0x00000000);
         int availH = Math.max(u.dp(120), getHeight() - insT - insB - botH - u.dp(20));
         final LinearLayout panel = u.vbox();
@@ -2988,91 +2991,27 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 .setInterpolator(new DecelerateInterpolator()).start();
     }
 
-    /** menu Start gaya Windows terbaru: kiri disematkan/semua aplikasi, kanan pencarian cepat dan tips */
-    private void winStart() {
-        winAllApps = false;
-        openOverlay(0x00000000);
-        int availH = Math.max(u.dp(180), getHeight() - insT - insB - botH - u.dp(24));
-        int pw = Math.min(u.dp(560), Math.max(u.dp(260), getWidth() - insL - insR - u.dp(24)));
-        final boolean wide = pw >= u.dp(440);
-        final LinearLayout panel = u.vbox();
-        panel.setPadding(u.dp(16), u.dp(12), u.dp(16), u.dp(10));
-        GradientDrawable g = u.rr(0xF2161923, 22);
-        g.setStroke(u.dp(1), 0x28FFFFFF);
-        panel.setBackground(g);
-        panel.setElevation(u.dp(16));
-
-        LinearLayout head = u.hbox();
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 11, 0xFF05060A, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 14));
-        head.addView(av, new LinearLayout.LayoutParams(u.dp(28), u.dp(28)));
-        head.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
-        head.addView(new View(getContext()), u.lp(0, 1, 1f));
-        final boolean[] all = {false};
-        final TextView toggle = u.tv("Semua aplikasi  \u203A", 11, u.text, true);
-        toggle.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(5));
-        toggle.setBackground(u.rr(0x1FFFFFFF, 8));
-        head.addView(toggle);
-        panel.addView(head, u.lpm(-1, -2, 0, 0, 0, 8));
-
-        LinearLayout body = u.hbox();
-        final LinearLayout content = u.vbox();
-        ScrollView sv = new ScrollView(getContext());
-        sv.setVerticalScrollBarEnabled(false);
-        sv.addView(content);
-        body.addView(sv, u.lp(0, -1, 1f));
-        if (wide) {
-            LinearLayout rc = u.vbox();
-            rc.setPadding(u.dp(12), 0, 0, 0);
-            rc.addView(u.tv("Pencarian cepat", 12, u.text, true), u.lpm(-2, -2, 2, 0, 0, 6));
-            Object[][] qs = {{"Pustaka", 1}, {"Pengaturan", 6}, {"Statistik", 2}, {"Browser", 8}, {"Berkas", 9}};
-            for (final Object[] q : qs) {
-                LinearLayout r = u.hbox();
-                r.setGravity(Gravity.CENTER_VERTICAL);
-                r.setPadding(u.dp(6), u.dp(5), u.dp(6), u.dp(5));
-                r.addView(dockIcon(q[1], 20), new LinearLayout.LayoutParams(u.dp(20), u.dp(20)));
-                r.addView(u.tv((String) q[0], 11, u.text, false), u.lpm(-2, -2, 8, 0, 0, 0));
-                r.setOnClickListener(v -> { closeOverlay(); activate(q[1]); });
-                u.press(r);
-                rc.addView(r);
-            }
-            String[][] tips = {
-                    {"Tahu nggak?", "Klik lama di desktop untuk membuka menu kanan: Segarkan, Folder baru, Personalisasi."},
-                    {"Pengaturan cepat", "Ketuk ikon Wi-Fi di kanan bawah untuk volume, tema, dan Jangan ganggu."},
-                    {"Widget", "Ketuk tile di kiri bilah tugas untuk melihat game yang terakhir dimainkan."},
-                    {"Pindah gaya", "Ganti gaya desktop kapan saja dari Pengaturan \u203A Personalisasi."}};
-            String[] tp = tips[(int) ((System.currentTimeMillis() / 3600000L) % tips.length)];
-            LinearLayout card = u.vbox();
-            card.setPadding(u.dp(10), u.dp(10), u.dp(10), u.dp(10));
-            card.setBackground(u.rr(0x1AFFFFFF, 10));
-            card.addView(u.tv("Tips \u00B7 " + tp[0], 11, u.accent, true));
-            card.addView(u.tv(tp[1], 10, u.muted, false), u.lpm(-2, -2, 0, 3, 0, 0));
-            rc.addView(card, u.lpm(-1, -2, 0, 10, 0, 0));
-            body.addView(rc, new LinearLayout.LayoutParams(u.dp(190), -1));
+    private String appName(Object it) {
+        if (it instanceof Integer) {
+            int p = (Integer) it;
+            return p == 6 ? "Pengaturan" : p == 7 ? "Miru" : p == 10 ? "Konsol" : TITLES[p];
         }
-        panel.addView(body, u.lp(-1, 0, 1f));
+        return ((GameInfo) it).label;
+    }
 
-        final EditText et = searchBox("Ketik di sini untuk mencari", 0x22FFFFFF, u.text, 18);
-        panel.addView(et, u.lpm(-1, -2, 0, 8, 0, 0));
-        final Runnable redraw = () -> {
-            String q = et.getText().toString();
-            if (!q.trim().isEmpty()) fillResults(content, q);
-            else if (all[0]) { content.removeAllViews(); appGrid(content, "", 5, 34, u.text, true); }
-            else winHome(content);
-        };
-        toggle.setOnClickListener(v -> {
-            host.tick();
-            all[0] = !all[0];
-            winAllApps = all[0];
-            toggle.setText(all[0] ? "\u2039  Disematkan" : "Semua aplikasi  \u203A");
-            redraw.run();
-        });
-        onType(et, redraw);
-        content.post(() -> winHome(content));
+    private View winSearchBar(final EditText et) {
+        LinearLayout bar = u.hbox();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(u.rr(0x26FFFFFF, 22));
+        bar.setPadding(u.dp(14), 0, u.dp(4), 0);
+        bar.addView(u.tv("\u2315", 16, u.text, false), u.lpm(-2, -2, 0, 0, 4, 0));
+        et.setBackground(null);
+        et.setPadding(u.dp(6), u.dp(8), u.dp(6), u.dp(8));
+        bar.addView(et, u.lp(0, -2, 1f));
+        return bar;
+    }
 
-        int h = Math.min(availH, u.dp(470));
+    private void winPlace(View panel, int pw, int h) {
         LayoutParams lp = new LayoutParams(pw, h);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         lp.bottomMargin = insB + botH + u.dp(3);
@@ -3087,64 +3026,248 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 .setInterpolator(EASE).withLayer().start();
     }
 
-    private void winHome(LinearLayout content) {
-        content.removeAllViews();
-        content.addView(u.tv("Disematkan", 13, u.text, true), u.lpm(-2, -2, 2, 0, 0, 8));
+    private void listRow(LinearLayout into, final Object it, int iconDp) {
+        LinearLayout r = u.hbox();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
+        r.addView(dockIcon(it, iconDp), new LinearLayout.LayoutParams(u.dp(iconDp), u.dp(iconDp)));
+        TextView t = u.tv(appName(it), 13, u.text, false);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        r.addView(t, u.lpm(-2, -2, 12, 0, 0, 0));
+        r.setOnClickListener(v -> { closeOverlay(); activate(it); });
+        u.press(r);
+        into.addView(r);
+    }
+
+    private List<Object> allItems() {
         List<Object> items = new ArrayList<>();
-        for (int p : new int[]{1, 2, 3, 5, 4, 8, 9, 6, 7, 10}) items.add(p);
-        List<GameInfo> gl = new ArrayList<>(host.games());
-        Collections.sort(gl, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
-        for (int i = 0; i < Math.min(3, gl.size()); i++) items.add(gl.get(i));
-        final int cols = 6;
-        for (int i = 0; i < items.size(); i += cols) {
-            LinearLayout row = u.hbox();
-            for (int k = 0; k < cols; k++) {
-                if (i + k >= items.size()) { row.addView(new View(getContext()), u.lp(0, 1, 1f)); continue; }
-                final Object it = items.get(i + k);
-                LinearLayout cell = u.vbox();
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setPadding(u.dp(2), u.dp(8), u.dp(2), u.dp(6));
-                cell.addView(dockIcon(it, 36), new LinearLayout.LayoutParams(u.dp(36), u.dp(36)));
-                String name = it instanceof Integer ? TITLES[(Integer) it] : ((GameInfo) it).label;
-                TextView t = u.tv(name, 10, u.text, false);
-                t.setSingleLine(true);
-                t.setEllipsize(TextUtils.TruncateAt.END);
-                t.setGravity(Gravity.CENTER);
-                cell.addView(t, u.lpm(-1, -2, 0, 5, 0, 0));
-                cell.setOnClickListener(v -> { closeOverlay(); activate(it); });
-                u.press(cell);
-                row.addView(cell, u.lp(0, -2, 1f));
+        for (int p : new int[]{1, 2, 3, 5, 8, 9, 6, 7, 10}) items.add(p);
+        items.addAll(deskGames());
+        List<GameInfo> o = new ArrayList<>(host.others());
+        Collections.sort(o, (a, b) -> a.label.compareToIgnoreCase(b.label));
+        items.addAll(o);
+        return items;
+    }
+
+    /** Pencarian (pill "Cari"): kolom pencarian di atas, pencarian cepat di kiri, kartu tips di kanan */
+    private void winSearch() {
+        winAllApps = false;
+        openOverlay(0x00000000);
+        int availH = Math.max(u.dp(180), getHeight() - insT - insB - botH - u.dp(24));
+        int pw = Math.min(u.dp(520), Math.max(u.dp(260), getWidth() - insL - insR - u.dp(24)));
+        final boolean wide = pw >= u.dp(420);
+        final LinearLayout panel = u.vbox();
+        panel.setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(12));
+        GradientDrawable g = u.rr(0xF2181B24, 14);
+        g.setStroke(u.dp(1), 0x28FFFFFF);
+        panel.setBackground(g);
+        panel.setElevation(u.dp(16));
+
+        final EditText et = searchBox("Ketik di sini untuk mencari", 0x00000000, u.text, 22);
+        panel.addView(winSearchBar(et), u.lpm(-1, u.dp(44), 0, 0, 0, 10));
+
+        LinearLayout body = u.hbox();
+        final LinearLayout content = u.vbox();
+        ScrollView sv = new ScrollView(getContext());
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(content);
+        body.addView(sv, u.lp(0, -1, 1f));
+        final LinearLayout rc = u.vbox();
+        if (wide) {
+            rc.setPadding(u.dp(12), 0, 0, 0);
+            LinearLayout card = u.vbox();
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(u.dp(14), u.dp(18), u.dp(14), u.dp(12));
+            card.setBackground(u.rr(0x1FFFFFFF, 12));
+            card.addView(dockIcon(1, 56), new LinearLayout.LayoutParams(u.dp(56), u.dp(56)));
+            TextView tt = u.tv("Tips", 17, u.text, false);
+            tt.setGravity(Gravity.CENTER);
+            card.addView(tt, u.lpm(-2, -2, 0, 12, 0, 0));
+            TextView ts = u.tv("Pencarian cepat", 11, u.muted, false);
+            ts.setGravity(Gravity.CENTER);
+            card.addView(ts, u.lpm(-2, -2, 0, 2, 0, 0));
+            View sep = new View(getContext());
+            sep.setBackgroundColor(0x22FFFFFF);
+            card.addView(sep, u.lpm(-1, 1, 4, 14, 4, 6));
+            View r1 = powerRow("\u25D0", "Personalisasi", () -> { closeOverlay(); openPersonal(); });
+            View r2 = powerRow("\u25C6", "Ganti gaya desktop", () -> { closeOverlay(); styleMenu(); });
+            card.addView(r1, u.lp(-1, -2, 0f));
+            card.addView(r2, u.lp(-1, -2, 0f));
+            String[] tips = {
+                    "Tahan lama di desktop untuk membuka menu: Tambah ikon, Segarkan, Personalisasi.",
+                    "Ketuk ikon Wi-Fi di kanan bawah untuk volume, kecerahan, dan suhu HP.",
+                    "Tahan ikon lalu geser untuk memindahkannya di desktop atau bilah tugas.",
+                    "Ganti gaya desktop kapan saja dari Pengaturan \u203A Personalisasi."};
+            TextView tip = u.tv(tips[(int) ((System.currentTimeMillis() / 3600000L) % tips.length)], 10, u.muted, false);
+            card.addView(tip, u.lpm(-1, -2, 8, 8, 8, 0));
+            rc.addView(card, u.lp(-1, -2, 0f));
+            body.addView(rc, new LinearLayout.LayoutParams(u.dp(210), -1));
+        }
+        panel.addView(body, u.lp(-1, 0, 1f));
+
+        final Runnable redraw = () -> {
+            String q = et.getText().toString().trim().toLowerCase();
+            content.removeAllViews();
+            rc.setVisibility(q.isEmpty() ? VISIBLE : GONE);
+            if (q.isEmpty()) {
+                content.addView(u.tv("Pencarian cepat", 13, u.text, true), u.lpm(-2, -2, 8, 4, 0, 6));
+                for (int p : new int[]{1, 6, 2, 8, 9}) listRow(content, p, 26);
+            } else {
+                content.addView(u.tv("Hasil", 13, u.text, true), u.lpm(-2, -2, 8, 4, 0, 6));
+                int n = 0;
+                for (Object it : allItems()) {
+                    if (!appName(it).toLowerCase().contains(q)) continue;
+                    listRow(content, it, 26);
+                    if (++n >= 40) break;
+                }
+                if (n == 0) content.addView(u.tv("Tidak ditemukan.", 12, u.muted, false), u.lpm(-2, -2, 8, 6, 0, 0));
             }
-            content.addView(row);
-        }
-        content.addView(u.tv("Direkomendasikan", 13, u.text, true), u.lpm(-2, -2, 2, 14, 0, 8));
-        List<GameInfo> rec = new ArrayList<>();
-        for (GameInfo g2 : gl) if (store.lastPlayed(g2.pkg) > 0 && rec.size() < 4) rec.add(g2);
-        if (rec.isEmpty()) {
-            content.addView(u.tv("Belum ada riwayat game. Game yang kamu mainkan akan muncul di sini.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 6));
-        }
-        for (int i = 0; i < rec.size(); i += 2) {
-            LinearLayout row = u.hbox();
-            for (int k = 0; k < 2; k++) {
-                if (i + k >= rec.size()) { row.addView(new View(getContext()), u.lp(0, 1, 1f)); continue; }
-                final GameInfo g3 = rec.get(i + k);
-                LinearLayout cell = u.hbox();
-                cell.setGravity(Gravity.CENTER_VERTICAL);
-                cell.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
-                cell.addView(dockIcon(g3, 30), new LinearLayout.LayoutParams(u.dp(30), u.dp(30)));
-                LinearLayout tx = u.vbox();
-                TextView n = u.tv(g3.label, 11, u.text, true);
-                n.setSingleLine(true);
-                n.setEllipsize(TextUtils.TruncateAt.END);
-                tx.addView(n);
-                tx.addView(u.tv("Terakhir dimainkan", 9, u.muted, false));
-                cell.addView(tx, u.lpm(-2, -2, 8, 0, 0, 0));
-                cell.setOnClickListener(v -> { closeOverlay(); host.tick(); host.launch(g3); });
-                u.press(cell);
-                row.addView(cell, u.lp(0, -2, 1f));
+        };
+        onType(et, redraw);
+        content.post(redraw);
+        winPlace(panel, pw, Math.min(availH, u.dp(400)));
+    }
+
+    private boolean startRecent;
+    private boolean startDesc;
+
+    /** menu Start (tombol logo): daftar Aplikasi, bilah profil dan tombol daya di bawah */
+    private void winStart() {
+        winAllApps = false;
+        openOverlay(0x00000000);
+        int availH = Math.max(u.dp(180), getHeight() - insT - insB - botH - u.dp(24));
+        final int pw = Math.min(u.dp(520), Math.max(u.dp(260), getWidth() - insL - insR - u.dp(24)));
+        final int cols = pw >= u.dp(440) ? 5 : 4;
+        final LinearLayout panel = u.vbox();
+        GradientDrawable g = u.rr(0xF2181B24, 14);
+        g.setStroke(u.dp(1), 0x28FFFFFF);
+        panel.setBackground(g);
+        panel.setElevation(u.dp(16));
+        roundClip(panel, 14);
+
+        final EditText et = searchBox("Ketik di sini untuk mencari", 0x00000000, u.text, 22);
+        LinearLayout top = u.vbox();
+        top.setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(8));
+        top.addView(winSearchBar(et), u.lp(-1, u.dp(44), 0f));
+        panel.addView(top);
+
+        LinearLayout mid = u.vbox();
+        mid.setPadding(u.dp(22), u.dp(8), u.dp(22), 0);
+        LinearLayout hd = u.hbox();
+        hd.setGravity(Gravity.CENTER_VERTICAL);
+        hd.addView(u.tv("Aplikasi", 14, u.text, true), u.lp(0, -2, 1f));
+        final TextView sortBtn = u.tv("\u21C5", 14, u.text, true);
+        sortBtn.setGravity(Gravity.CENTER);
+        sortBtn.setBackground(u.rr(0x1FFFFFFF, 8));
+        hd.addView(sortBtn, u.lpm(u.dp(34), u.dp(30), 0, 0, 8, 0));
+        final TextView modeBtn = u.tv("Nama \u2304", 11, u.text, false);
+        modeBtn.setGravity(Gravity.CENTER);
+        modeBtn.setPadding(u.dp(12), 0, u.dp(12), 0);
+        modeBtn.setBackground(u.rr(0x1FFFFFFF, 8));
+        hd.addView(modeBtn, new LinearLayout.LayoutParams(-2, u.dp(30)));
+        mid.addView(hd, u.lpm(-1, -2, 0, 0, 0, 6));
+        final LinearLayout content = u.vbox();
+        ScrollView sv = new ScrollView(getContext());
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(content);
+        mid.addView(sv, u.lp(-1, 0, 1f));
+        panel.addView(mid, u.lp(-1, 0, 1f));
+
+        LinearLayout bot = u.hbox();
+        bot.setGravity(Gravity.CENTER_VERTICAL);
+        bot.setBackgroundColor(0x33000000);
+        bot.setPadding(u.dp(22), u.dp(8), u.dp(14), u.dp(8));
+        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 12, 0xFF05060A, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(u.rr(u.accent, 16));
+        bot.addView(av, new LinearLayout.LayoutParams(u.dp(32), u.dp(32)));
+        bot.addView(u.tv(who(), 12, u.text, false), u.lpm(0, -2, 12, 0, 0, 0));
+        ((LinearLayout.LayoutParams) bot.getChildAt(1).getLayoutParams()).weight = 1f;
+        final TextView pw2 = u.tv("\u25C9", 18, u.text, true);
+        pw2.setGravity(Gravity.CENTER);
+        u.press(pw2);
+        bot.addView(pw2, new LinearLayout.LayoutParams(u.dp(40), u.dp(36)));
+        panel.addView(bot, new LinearLayout.LayoutParams(-1, -2));
+
+        final Runnable redraw = () -> {
+            String q = et.getText().toString().trim().toLowerCase();
+            List<Object> items = new ArrayList<>();
+            for (Object it : allItems()) if (q.isEmpty() || appName(it).toLowerCase().contains(q)) items.add(it);
+            final boolean desc = startDesc;
+            if (startRecent) {
+                Collections.sort(items, (a, b) -> {
+                    long la = a instanceof GameInfo ? store.lastPlayed(((GameInfo) a).pkg) : 0L;
+                    long lb = b instanceof GameInfo ? store.lastPlayed(((GameInfo) b).pkg) : 0L;
+                    return desc ? Long.compare(la, lb) : Long.compare(lb, la);
+                });
+            } else {
+                Collections.sort(items, (a, b) -> desc ? appName(b).compareToIgnoreCase(appName(a)) : appName(a).compareToIgnoreCase(appName(b)));
             }
-            content.addView(row);
-        }
+            content.removeAllViews();
+            if (items.isEmpty()) content.addView(u.tv("Tidak ditemukan.", 12, u.muted, false), u.lpm(-2, -2, 2, 6, 0, 0));
+            for (int i = 0; i < items.size(); i += cols) {
+                LinearLayout row = u.hbox();
+                for (int k = 0; k < cols; k++) {
+                    if (i + k >= items.size()) { row.addView(new View(getContext()), u.lp(0, 1, 1f)); continue; }
+                    final Object it = items.get(i + k);
+                    LinearLayout cell = u.vbox();
+                    cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                    cell.setPadding(u.dp(2), u.dp(8), u.dp(2), u.dp(6));
+                    cell.addView(dockIcon(it, 34), new LinearLayout.LayoutParams(u.dp(34), u.dp(34)));
+                    TextView t = u.tv(appName(it), 10, u.text, false);
+                    t.setSingleLine(true);
+                    t.setEllipsize(TextUtils.TruncateAt.END);
+                    t.setGravity(Gravity.CENTER);
+                    cell.addView(t, u.lpm(-1, -2, 0, 5, 0, 0));
+                    cell.setOnClickListener(v -> { closeOverlay(); activate(it); });
+                    if (it instanceof GameInfo) cell.setOnLongClickListener(v -> { closeOverlay(); host.gameMenu((GameInfo) it); return true; });
+                    u.press(cell);
+                    row.addView(cell, u.lp(0, -2, 1f));
+                }
+                content.addView(row);
+            }
+        };
+        sortBtn.setOnClickListener(v -> { host.tick(); startDesc = !startDesc; redraw.run(); });
+        modeBtn.setOnClickListener(v -> {
+            host.tick();
+            startRecent = !startRecent;
+            modeBtn.setText(startRecent ? "Terakhir \u2304" : "Nama \u2304");
+            redraw.run();
+        });
+        modeBtn.setText(startRecent ? "Terakhir \u2304" : "Nama \u2304");
+        onType(et, redraw);
+        content.post(redraw);
+
+        final View[] pop = {null};
+        final int ph = Math.min(availH, u.dp(400));
+        pw2.setOnClickListener(v -> {
+            host.tick();
+            if (pop[0] != null) { overlay.removeView(pop[0]); pop[0] = null; return; }
+            LinearLayout m = u.vbox();
+            m.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
+            GradientDrawable mg = u.rr(0xF42A2D38, 10);
+            mg.setStroke(u.dp(1), 0x28FFFFFF);
+            m.setBackground(mg);
+            m.setElevation(u.dp(20));
+            m.addView(powerRow("\u21BB", "Mulai ulang desktop", () -> { closeOverlay(); boot(); }));
+            m.addView(powerRow("\u25D0", "Ganti gaya desktop", () -> { closeOverlay(); styleMenu(); }));
+            m.addView(powerRow("\u25C9", "Matikan AQXO", () -> {
+                closeOverlay();
+                if (getContext() instanceof android.app.Activity) ((android.app.Activity) getContext()).finishAffinity();
+            }));
+            LayoutParams lp = new LayoutParams(-2, -2);
+            lp.gravity = Gravity.BOTTOM | Gravity.END;
+            int ow = overlay.getWidth() > 0 ? overlay.getWidth() : getWidth();
+            lp.rightMargin = Math.max(u.dp(6), (ow - pw) / 2 + u.dp(10));
+            lp.bottomMargin = insB + botH + u.dp(3) + u.dp(52);
+            overlay.addView(m, lp);
+            pop[0] = m;
+            m.setAlpha(0f);
+            m.setTranslationY(u.dp(10));
+            m.animate().alpha(1f).translationY(0f).setDuration(180).setInterpolator(EASE).withLayer().start();
+        });
+        winPlace(panel, pw, ph);
     }
 
     // ---------------------------------------------------------------- jendela
@@ -3220,7 +3343,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             f.setBackground(bevel(true));
         } else {
             GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : 0xF40E1016), winRadius());
-            bg.setStroke(u.dp(1), 0x44FFFFFF);
+            if (style != WIN) bg.setStroke(u.dp(1), 0x44FFFFFF);
             f.setBackground(bg);
         }
         f.setElevation(u.dp(12));

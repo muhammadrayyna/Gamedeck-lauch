@@ -1340,5 +1340,11 @@
  "Atur ulang bilah": "Reset taskbar",
  "Atur": "Edit",
  "Tambah, hapus. Geser dengan jari untuk mengatur": "Add or remove. Drag with your finger to arrange",
- "Tahan ikon lalu geser untuk memindah": "Long-press an icon, then drag to move"
+ "Tahan ikon lalu geser untuk memindah": "Long-press an icon, then drag to move",
+ "Nama ⌄": "Name ⌄",
+ "Terakhir ⌄": "Recent ⌄",
+ "Hasil": "Results",
+ "Tahan lama di desktop untuk membuka menu: Tambah ikon, Segarkan, Personalisasi.": "Long-press the desktop for a menu: Add icon, Refresh, Personalization.",
+ "Ketuk ikon Wi-Fi di kanan bawah untuk volume, kecerahan, dan suhu HP.": "Tap the Wi-Fi icon at bottom right for volume, brightness and phone temperature.",
+ "Tahan ikon lalu geser untuk memindahkannya di desktop atau bilah tugas.": "Hold an icon and drag it to move it on the desktop or taskbar."
 }
