@@ -1499,17 +1499,18 @@ final class DesktopV3 extends FrameLayout implements Shell {
         android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{trackBg, new android.graphics.drawable.ClipDrawable(trackFg, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)});
         ld.setId(0, android.R.id.background);
         ld.setId(1, android.R.id.progress);
+        for (int li = 0; li < 2; li++) { ld.setLayerGravity(li, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL); ld.setLayerHeight(li, u.dp(4)); }
         sb.setProgressDrawable(ld);
         GradientDrawable thumb = new GradientDrawable();
         thumb.setShape(GradientDrawable.OVAL);
         thumb.setColor(0xFFFFFFFF);
-        thumb.setStroke(u.dp(4), u.accent);
-        thumb.setSize(u.dp(24), u.dp(24));
+        thumb.setStroke(u.dp(3), u.accent);
+        thumb.setSize(u.dp(18), u.dp(18));
         sb.setThumb(thumb);
         sb.setThumbOffset(0);
         sb.setSplitTrack(false);
-        sb.setMinimumHeight(u.dp(40));
-        sb.setPadding(u.dp(12), u.dp(12), u.dp(12), u.dp(12));
+        sb.setMinimumHeight(u.dp(44));
+        sb.setPadding(u.dp(12), u.dp(14), u.dp(12), u.dp(14));
         final int[] last = {-1};
         sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(android.widget.SeekBar s, int p, boolean fromUser) {
@@ -1582,36 +1583,32 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 }),
                 qsTile("\u25D0", "Tema", false, () -> { int n = host.themeNames().length; host.setTheme((host.themeIndex() + 1) % Math.max(1, n)); }),
                 qsTile("\u2699", "Aksesibilitas", false, () -> sysPanel(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))};
-        for (View v : t1) r1.addView(v, u.lpm(0, -2, 0, 0, 5, 5));
-        for (View v : t2) r2.addView(v, u.lpm(0, -2, 0, 0, 5, 0));
-        for (int i = 0; i < 3; i++) {
-            ((LinearLayout.LayoutParams) t1[i].getLayoutParams()).weight = 1f;
-            ((LinearLayout.LayoutParams) t2[i].getLayoutParams()).weight = 1f;
-        }
+        for (View v : t1) r1.addView(v, u.lpm(0, -2, 0, 0, 4, 0));
+        for (View v : t2) r1.addView(v, u.lpm(0, -2, 0, 0, 4, 0));
+        for (int i = 0; i < r1.getChildCount(); i++) ((LinearLayout.LayoutParams) r1.getChildAt(i).getLayoutParams()).weight = 1f;
+        final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        LinearLayout vr = u.hbox();
+        vr.setGravity(Gravity.CENTER_VERTICAL);
+        vr.addView(u.tv("\uD83D\uDD0A", 12, u.text, false), u.lpm(-2, -2, 4, 0, 4, 0));
+        android.widget.SeekBar sb = volumeBar();
+        vr.addView(sb, u.lp(0, -2, 1f));
+        panel.addView(vr, u.lpm(-1, -2, 0, 0, 0, 2));
         if (!pOk) {
             TextView ask = u.tv("Izinkan akses status Wi-Fi, Internet & Bluetooth", 11, 0xFF05060A, true);
             ask.setGravity(Gravity.CENTER);
             ask.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
             ask.setBackground(u.rr(u.accent, 8));
             ask.setOnClickListener(v -> { host.tick(); askNetPerm(); });
-            panel.addView(ask, u.lpm(-1, -2, 0, 0, 0, 8));
+            panel.addView(ask, u.lpm(-1, -2, 0, 0, 0, 6));
         }
         panel.addView(r1);
-        panel.addView(r2);
-        final android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
-        LinearLayout vr = u.hbox();
-        vr.setGravity(Gravity.CENTER_VERTICAL);
-        vr.addView(u.tv("\uD83D\uDD0A", 12, u.text, false), u.lpm(-2, -2, 4, 0, 6, 0));
-        android.widget.SeekBar sb = volumeBar();
-        vr.addView(sb, u.lp(0, -2, 1f));
-        panel.addView(vr, u.lpm(-1, -2, 0, 6, 0, 2));
         LinearLayout fr = u.hbox();
         fr.setGravity(Gravity.CENTER_VERTICAL);
         String bt = batteryText();
         fr.addView(u.tv("\u25AD  " + (bt.isEmpty() ? "Baterai" : bt), 11, u.text, false), u.lp(0, -2, 1f));
         fr.addView(flyBtn("\u2699", () -> { closeOverlay(); openSettings(); }), new LinearLayout.LayoutParams(u.dp(30), u.dp(26)));
-        panel.addView(fr, u.lpm(-1, -2, 4, 4, 0, 0));
-        winFly(panel, 236, true, 0);
+        panel.addView(fr, u.lpm(-1, -2, 4, 6, 0, 0));
+        winFly(panel, 340, true, 0);
         flyQuiet = false;
         qsOpen = true;
         startQsRx();
