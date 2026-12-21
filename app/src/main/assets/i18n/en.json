@@ -1311,5 +1311,6 @@
  "Tidak bisa membuka pengaturan izin": "Can't open permission settings",
  "Unduhan": "Downloads",
  "Dokumen": "Documents",
- "Musik": "Music"
+ "Musik": "Music",
+ "Android tidak mengizinkan aplikasi mematikan Bluetooth, matikan dari panel notifikasi": "Android doesn't let apps turn Bluetooth off, switch it off from the notification shade"
 }
