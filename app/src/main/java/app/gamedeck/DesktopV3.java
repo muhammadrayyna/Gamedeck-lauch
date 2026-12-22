@@ -186,6 +186,46 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     cv.drawCircle(cx, cy - s * 0.14f, s * 0.15f, p);
                     cv.drawArc(new android.graphics.RectF(cx - s * 0.32f, cy + s * 0.04f, cx + s * 0.32f, cy + s * 0.64f), 180, 180, true, p);
                     break;
+                case 10: {
+                    android.graphics.Path sp = new android.graphics.Path();
+                    sp.moveTo(cx - s * 0.30f, cy - s * 0.10f);
+                    sp.lineTo(cx - s * 0.14f, cy - s * 0.10f);
+                    sp.lineTo(cx + s * 0.02f, cy - s * 0.24f);
+                    sp.lineTo(cx + s * 0.02f, cy + s * 0.24f);
+                    sp.lineTo(cx - s * 0.14f, cy + s * 0.10f);
+                    sp.lineTo(cx - s * 0.30f, cy + s * 0.10f);
+                    sp.close();
+                    cv.drawPath(sp, p);
+                    cv.drawArc(new android.graphics.RectF(cx - s * 0.12f, cy - s * 0.16f, cx + s * 0.20f, cy + s * 0.16f), -50, 100, false, p);
+                    cv.drawArc(new android.graphics.RectF(cx - s * 0.12f, cy - s * 0.28f, cx + s * 0.32f, cy + s * 0.28f), -50, 100, false, p);
+                    break;
+                }
+                case 11: {
+                    float[] ys = {-0.2f, 0f, 0.2f}, ks = {-0.1f, 0.12f, -0.02f};
+                    for (int i = 0; i < 3; i++) {
+                        p.setStyle(android.graphics.Paint.Style.STROKE);
+                        cv.drawLine(cx - s * 0.32f, cy + s * ys[i], cx + s * 0.32f, cy + s * ys[i], p);
+                        p.setStyle(android.graphics.Paint.Style.FILL);
+                        cv.drawCircle(cx + s * ks[i], cy + s * ys[i], s * 0.07f, p);
+                    }
+                    break;
+                }
+                case 12: {
+                    cv.drawCircle(cx, cy, r * 1.05f, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    p.setTextSize(s * 0.46f);
+                    p.setFakeBoldText(true);
+                    cv.drawText("?", cx, cy + s * 0.16f, p);
+                    p.setFakeBoldText(false);
+                    break;
+                }
+                case 13:
+                    cv.drawCircle(cx, cy, r * 1.05f, p);
+                    cv.drawLine(cx, cy - s * 0.02f, cx, cy + s * 0.17f, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawCircle(cx, cy - s * 0.14f, s * 0.05f, p);
+                    break;
                 default:
                     cv.drawCircle(cx, cy, r * 1.05f, p);
                     cv.drawLine(cx, cy, cx, cy - r * 0.6f, p);
@@ -2085,7 +2125,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 qsTile("\u2735", "Bluetooth", bOn, () -> netAct(2, btOn))};
         View[] t2 = {
                 qsTile("\u263E", "Jangan ganggu", dnd, () -> {
-                    if (!host.policyOk()) { toast("Beri izin Jangan Ganggu dulu di Pengaturan"); host.settings(); }
+                    if (!host.policyOk()) { toast("Beri izin Jangan Ganggu dulu di Pengaturan"); openSettings(); }
                     else { host.setDnd(!dnd); winQuick(); }
                 }),
                 qsTile("\u25D0", "Tema", false, () -> { int n = host.themeNames().length; host.setTheme((host.themeIndex() + 1) % Math.max(1, n)); }),
@@ -2121,7 +2161,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             ic.setOnClickListener(v -> { closeOverlay(); host.tick(); host.launch(g); });
             panel.addView(ic, u.lpm(u.dp(30), u.dp(30), 0, 0, 6, 0));
         }
-        panel.addView(flyBtn("\u263E", () -> { closeOverlay(); if (host.policyOk()) host.setDnd(!host.dnd()); else host.settings(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
+        panel.addView(flyBtn("\u263E", () -> { closeOverlay(); if (host.policyOk()) host.setDnd(!host.dnd()); else openSettings(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
         panel.addView(flyBtn("\u25C6", () -> { closeOverlay(); host.miru(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
         winFly(panel, 160, true, 0);
         LayoutParams lp = (LayoutParams) panel.getLayoutParams();
@@ -2174,14 +2214,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
     // ---- Jendela Pengaturan gaya Windows
     private boolean winAllApps;
     private int wsCat = 0;
-    private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO"};
+    private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO",
+            "Miru dan bahasa", "Tampilan lanjutan", "Aplikasi dan alat", "Suara dan layar", "Tema, LED, font", "Panduan", "Tentang"};
     private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB"};
 
     private String wsQuery = "";
     private Runnable wsRefresh;
     private EditText wsSearchEt;
-    private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 9};
-    private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFF8BE28B};
+    private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 9, 7, 3, 6, 10, 11, 12, 13};
+    private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFF8BE28B,
+            0xFFFF7BAC, 0xFF4FC3F7, 0xFF6EA8FF, 0xFFB38CFF, 0xFFFFC857, 0xFFFF8A65, 0xFF9AA5B8};
     private static final String[] WS_KEY = {
             "Suara, tampilan, baterai, penyimpanan, tentang",
             "Bluetooth, Wi-Fi, pencetak, gamepad",
@@ -2189,7 +2231,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
             "Aplikasi dan game",
             "Profil dan akun",
             "Waktu, tanggal, bahasa",
-            "Pembaruan dan versi"};
+            "Pembaruan dan versi",
+            "Username, bahasa AQXO, pengaturan Miru",
+            "Widget jam, mode AQXO, gaya desktop",
+            "Rak aplikasi, browser dan berkas bawaan",
+            "Efek suara menu",
+            "Tema, LED, font, jam, intro",
+            "Tur dan panduan setiap bagian",
+            "Versi, fitur, privasi, pengembang"};
 
     private void wsClearSearch() {
         wsQuery = "";
@@ -2410,20 +2459,30 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 break;
             case 4:
                 pane.addView(wsRow(who(), "Akun lokal \u00B7 Administrator", null, null));
-                pane.addView(wsRow("Info Anda", "Nama dan foto profil", wsBtn("Ubah"), host::settings));
+                pane.addView(wsRow("Info Anda", "Nama dan foto profil", wsBtn("Ubah"), () -> { wsCat = 7; refresh.run(); }));
                 break;
             case 5:
                 pane.addView(wsRow("Tanggal & waktu", new java.text.SimpleDateFormat("EEEE, d MMMM yyyy \u00B7 HH:mm", new java.util.Locale("id", "ID")).format(new java.util.Date()), wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DATE_SETTINGS)));
                 pane.addView(wsRow("Zona waktu", java.util.TimeZone.getDefault().getID(), null, null));
                 pane.addView(wsRow("Bahasa & wilayah", "Bahasa tampilan sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_LOCALE_SETTINGS)));
-                pane.addView(wsRow("Bahasa AQXO", "Indonesia / English di pengaturan lengkap", wsBtn("Buka"), host::settings));
+                pane.addView(wsRow("Bahasa AQXO", "Indonesia / English", wsBtn("Buka"), () -> { wsCat = 7; refresh.run(); }));
                 break;
+            case 7: case 8: case 9: case 10: case 12: case 13: {
+                int sc = wsCat == 7 ? 0 : wsCat == 8 ? 1 : wsCat == 9 ? 2 : wsCat == 10 ? 3 : wsCat == 12 ? 4 : 5;
+                View sp = host.settingsPane(sc, this, () -> { Win sw = find(6); if (sw != null) close(sw); });
+                if (sp != null) pane.addView(sp, u.lpm(-1, -2, 4, 0, 4, 12));
+                break;
+            }
+            case 11: {
+                View adv = host.advanced();
+                if (adv != null) pane.addView(adv, u.lpm(-1, -2, 4, 0, 4, 12));
+                break;
+            }
             default: {
                 String ver = "?";
                 try { ver = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { }
                 pane.addView(wsRow("AQXO versi " + ver, "oleh Ryn0", null, null));
-                pane.addView(wsRow("Pengaturan lengkap", "Tema, LED, font, jam, intro", wsBtn("Buka"), host::settings));
-                pane.addView(wsRow("Unduh versi terbaru", "Buka halaman rilis di browser", wsBtn("Buka"), () -> {
+                                pane.addView(wsRow("Unduh versi terbaru", "Buka halaman rilis di browser", wsBtn("Buka"), () -> {
                     try { Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/muhammadrayyna/Gamedeck-lauch/releases")); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); } catch (Exception e) { toast("Tidak bisa membuka browser"); }
                 }));
             }
@@ -2466,6 +2525,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void openPersonal() { wsCat = 2; openSettings(); }
 
     private void openSettings() { if (style == WIN) open(6); else host.settings(); }
+
+    boolean openWinSettings() {
+        if (style != WIN) return false;
+        open(6);
+        return true;
+    }
 
     // ---- Klasik: bilah tugas abu-abu bertepi timbul dengan tombol Start
     private Drawable bevel(boolean raised) {

@@ -281,8 +281,8 @@ public class MainActivity extends Activity {
         outer.addView(w, new FrameLayout.LayoutParams(MP, MP));
     }
 
-    private void showSettings() {
-        SettingsPanel sp = new SettingsPanel(this, newUi(), store, sfx, new SettingsPanel.Host() {
+    private SettingsPanel.Host settingsHost() {
+        return new SettingsPanel.Host() {
             public void restartWizard() { store.setSetupDone(false); showWizard(); }
             public void changed() { if (v2 != null) v2.reload(); }
             public void rebuild() { rebuildTheme(); }
@@ -293,7 +293,12 @@ public class MainActivity extends Activity {
             public void tool(int kind) { showTool(kind); }
             public void openMiru() { showMiru(); }
             public void testMiru() { showPopup(MiruCue.demo()); }
-        });
+        };
+    }
+
+    private void showSettings() {
+        if (v2 instanceof DesktopV3 && ((DesktopV3) v2).openWinSettings()) return;
+        SettingsPanel sp = new SettingsPanel(this, newUi(), store, sfx, settingsHost());
         outer.addView(sp, new FrameLayout.LayoutParams(MP, MP));
     }
 
@@ -1156,6 +1161,7 @@ public class MainActivity extends Activity {
                 public View page(int t) { return t == 1 ? buildStats() : buildFocus(); }
                 public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
+                public View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) { return new SettingsPanel(MainActivity.this, newUi(), store, sfx, settingsHost(), cat, gate, dismiss); }
             public void console() { setMode(1); }
             public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
             public void conClose() { moveTaskToBack(true); }

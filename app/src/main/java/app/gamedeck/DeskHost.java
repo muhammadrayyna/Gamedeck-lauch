@@ -20,6 +20,7 @@ final class DeskHost {
         View page(int oldTab);   // 1 statistik, 2 fokus
         View advanced();         // pengaturan lama (tema, LED, font, jam, intro)
         void settings();
+        default View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) { return null; }
         default void console() { }
         default void conPick(String pkg, int kind) { }
         default void conClose() { }

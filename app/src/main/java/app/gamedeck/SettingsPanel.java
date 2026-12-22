@@ -40,13 +40,32 @@ final class SettingsPanel extends FrameLayout {
     private int cat = 0;
     private final LinearLayout side;
     private final LinearLayout pane;
+    private final boolean embedded;
+    private final ViewGroup gateHost;
+    private final Runnable onDismiss;
 
     SettingsPanel(Context c, Ui ui, Store store, Sfx sfx, Host host) {
+        this(c, ui, store, sfx, host, -1, null, null);
+    }
+
+    /** isi satu kategori saja, untuk ditanam di jendela Pengaturan desktop (tanpa sidebar dan tanpa layar penuh) */
+    SettingsPanel(Context c, Ui ui, Store store, Sfx sfx, Host host, int embedCat, ViewGroup gateHost, Runnable onDismiss) {
         super(c);
         this.u = ui;
         this.store = store;
         this.sfx = sfx;
         this.host = host;
+        this.embedded = embedCat >= 0;
+        this.gateHost = gateHost;
+        this.onDismiss = onDismiss;
+        if (embedded) {
+            cat = embedCat;
+            side = null;
+            pane = ui.vbox();
+            addView(pane, new LayoutParams(-1, -2));
+            render();
+            return;
+        }
         setBackgroundColor(ui.bg);
         setClickable(true);
         LinearLayout root = ui.hbox();
@@ -76,14 +95,18 @@ final class SettingsPanel extends FrameLayout {
     }
 
     void dismiss() {
+        if (embedded) {
+            if (onDismiss != null) onDismiss.run();
+            return;
+        }
         animate().alpha(0f).setDuration(200).withEndAction(() -> {
             if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
         }).start();
     }
 
     private void render() {
-        side.removeAllViews();
-        for (int i = 0; i < CATS.length; i++) {
+        if (!embedded) side.removeAllViews();
+        for (int i = 0; !embedded && i < CATS.length; i++) {
             final int k = i;
             TextView t = u.tv(ICONS[i] + "   " + CATS[i], 13, i == cat ? 0xFF05060A : u.text, true);
             t.setPadding(u.dp(12), u.dp(10), u.dp(12), u.dp(10));
@@ -92,8 +115,10 @@ final class SettingsPanel extends FrameLayout {
             side.addView(t, u.lpm(-1, -2, 0, 0, 0, 3));
         }
         pane.removeAllViews();
-        pane.addView(u.tv(CATS[cat], 22, u.text, true));
-        pane.addView(u.tv(DESC[cat], 12, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 12));
+        if (!embedded) {
+            pane.addView(u.tv(CATS[cat], 22, u.text, true));
+            pane.addView(u.tv(DESC[cat], 12, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 12));
+        }
         switch (cat) {
             case 0: account(); break;
             case 1: look(); break;
@@ -133,8 +158,8 @@ final class SettingsPanel extends FrameLayout {
         add(u.tv(n.isEmpty() ? "(belum diisi)" : n, 18, u.text, true));
         hint("Dipakai di layar loading desktop dan saat Miru menyapamu.");
         action("Ubah username", false, () -> {
-            if (getParent() instanceof ViewGroup)
-                ((ViewGroup) getParent()).addView(new NameGate(getContext(), u, store, true, x -> render()), new LayoutParams(-1, -1));
+            ViewGroup gp = embedded ? gateHost : getParent() instanceof ViewGroup ? (ViewGroup) getParent() : null;
+            if (gp != null) gp.addView(new NameGate(getContext(), u, store, true, x -> render()), new LayoutParams(-1, -1));
         });
         sect("Miru");
         add(u.toggle("Miru muncul sebagai bubble", "Muncul dari samping atau bawah saat ada kabar", store.getb("popOn", true), b -> store.putb("popOn", b)));
@@ -174,6 +199,7 @@ final class SettingsPanel extends FrameLayout {
                 add(r);
             }
         }
+        if (embedded) return;
         sect("Latar dan Studio");
         String[] wn = {"Polos", "Warna", "Aurora", "Foto", "Video"};
         hint("Latar saat ini: " + wn[Math.max(0, Math.min(4, store.geti("v2wall", 0)))] + ". Foto, video, karakter, dan warna diatur di Studio.");
