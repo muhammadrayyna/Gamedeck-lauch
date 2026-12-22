@@ -128,7 +128,7 @@ final class I18n {
                     if (e > n || !s.startsWith(k, i)) continue;
                     boolean frag = !k.equals(k.trim()) || !Character.isLetter(k.charAt(0)) || !Character.isLetter(k.charAt(k.length() - 1));
                     boolean oneWord = k.indexOf(' ') < 0 && !frag;
-                    if (oneWord && !(i == 0 && e == n)) continue;
+                    if (oneWord && !(i == 0 && e == n) && !(onlyWord(s, k) && (i == 0 || !Character.isLetter(s.charAt(i - 1))))) continue;
                     if (Character.isLetter(k.charAt(k.length() - 1)) && e < n && Character.isLetterOrDigit(s.charAt(e))) continue;
                     hit = k;
                     break;
@@ -146,6 +146,14 @@ final class I18n {
         if (sb == null) return s;
         sb.append(s, last, n);
         return sb.toString();
+    }
+
+    /** true bila satu-satunya huruf di s adalah kata k (mis. "\u2315  Cari"), jadi aman diterjemahkan */
+    private static boolean onlyWord(String s, String k) {
+        int a = 0, b = 0;
+        for (int i = 0; i < s.length(); i++) if (Character.isLetter(s.charAt(i))) a++;
+        for (int i = 0; i < k.length(); i++) if (Character.isLetter(k.charAt(i))) b++;
+        return a == b;
     }
 
     private static boolean allLetters(String k) {

@@ -83,7 +83,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final java.util.Random rnd = new java.util.Random();
     private int deskRows = 1, deskTotal = 0, selIdx = -1;
     private static final int[] SYSORD = {1, 2, 3, 5, 4, 8, 9, 6, 7, 10};
-    private static final int[] WINORD = {1, 9, 8, 6, 10};
+    private static final int[] WINORD = {1, 9, 8, 6};
     private int[] sysOrd() { return style == WIN ? WINORD : SYSORD; }
     private static android.graphics.Bitmap FACE;
 
@@ -614,7 +614,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     // ---------------------------------------------------------------- desktop
 
     // ---- Windows: ikon desktop dan bilah bisa diatur sendiri (hapus, tambah, geser dengan jari)
-    private static final String DEF_DESK = "p1,p9,p8,p6,p10";
+    private static final String DEF_DESK = "p1,p9,p8,p6";
     private static final String DEF_BAR = "p9,p6,p1,p8";
     private LinearLayout deskCols;
 
@@ -822,6 +822,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void buildDesktop() {
+        if (style == WIN && !store.getb("konsolMoved", false)) {
+            store.putb("konsolMoved", true);
+            List<String> kl = tokList("winDeskList", DEF_DESK);
+            if (kl.remove("p10")) saveToks("winDeskList", kl);
+        }
         desk.removeAllViews();
         int h = desk.getHeight();
         if (h <= 0) { desk.post(this::buildDesktop); return; }
@@ -1618,7 +1623,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout panel = u.vbox();
         panel.setPadding(u.dp(10), u.dp(7), u.dp(10), u.dp(6));
         calSel = new int[]{calY, calM, now.get(java.util.Calendar.DAY_OF_MONTH)};
-        String d = new java.text.SimpleDateFormat("EEEE, d MMMM", new java.util.Locale("id", "ID")).format(now.getTime());
+        String d = new java.text.SimpleDateFormat("EEEE, d MMMM", I18n.locale()).format(now.getTime());
         LinearLayout top = u.hbox();
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(u.tv(d, 11, u.text, false), u.lp(0, -2, 1f));
@@ -1681,7 +1686,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout h = u.hbox();
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(u.dp(8), u.dp(5), u.dp(8), u.dp(5));
-        int ty = g.equals("\u21BB") ? 1 : g.equals("\u25C9") ? 0 : 2;
+        int ty = g.equals("\u21BB") ? 1 : g.equals("\u25C9") ? 0 : g.equals("\u25A3") ? 4 : 2;
         h.addView(new GIcon(getContext(), ty, u.accent), u.lpm(u.dp(18), u.dp(18), 0, 0, 10, 0));
         h.addView(u.tv(label, 12.5f, u.text, false));
         if (r != null) h.setOnClickListener(v -> { host.tick(); r.run(); });
@@ -1708,7 +1713,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int ty = c.get(java.util.Calendar.YEAR), tm = c.get(java.util.Calendar.MONTH), td = c.get(java.util.Calendar.DAY_OF_MONTH);
         c.clear();
         c.set(calY, calM, 1);
-        String title = new java.text.SimpleDateFormat("MMMM yyyy", new java.util.Locale("id", "ID")).format(c.getTime());
+        String title = new java.text.SimpleDateFormat("MMMM yyyy", I18n.locale()).format(c.getTime());
         title = title.substring(0, 1).toUpperCase() + title.substring(1);
         LinearLayout head = u.hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -1718,7 +1723,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         head.addView(prev, new LinearLayout.LayoutParams(u.dp(28), u.dp(24)));
         head.addView(next, new LinearLayout.LayoutParams(u.dp(28), u.dp(24)));
         body.addView(head, u.lpm(-1, -2, 4, 0, 0, 4));
-        String[] wd = {"M", "S", "S", "R", "K", "J", "S"};
+        String[] wd = I18n.isEn() ? new String[]{"S", "M", "T", "W", "T", "F", "S"} : new String[]{"M", "S", "S", "R", "K", "J", "S"};
         LinearLayout hr = u.hbox();
         for (String s : wd) {
             TextView t = u.tv(s, 10, u.muted, true);
@@ -2162,7 +2167,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
             panel.addView(ic, u.lpm(u.dp(30), u.dp(30), 0, 0, 6, 0));
         }
         panel.addView(flyBtn("\u263E", () -> { closeOverlay(); if (host.policyOk()) host.setDnd(!host.dnd()); else openSettings(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
-        panel.addView(flyBtn("\u25C6", () -> { closeOverlay(); host.miru(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
+        View mi = dockIcon(7, 26);
+        mi.setOnClickListener(v -> { closeOverlay(); host.tick(); host.miru(); });
+        panel.addView(mi, u.lpm(u.dp(30), u.dp(30), 6, 0, 0, 0));
+        View ch = dockIcon(4, 26);
+        ch.setOnClickListener(v -> { closeOverlay(); host.tick(); open(4); });
+        panel.addView(ch, u.lpm(u.dp(30), u.dp(30), 6, 0, 0, 0));
         winFly(panel, 160, true, 0);
         LayoutParams lp = (LayoutParams) panel.getLayoutParams();
         lp.width = -2;
@@ -2178,7 +2188,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         TextClock tc = clock("HH:mm", 34, u.text, true);
         panel.addView(tc, u.lpm(-2, -2, 0, 6, 0, 0));
         TextClock dt = clock("EEEE, d MMMM", 12, u.muted, false);
-        dt.setTextLocale(new java.util.Locale("id", "ID"));
+        dt.setTextLocale(I18n.locale());
         panel.addView(dt);
         String bt = batteryText();
         if (!bt.isEmpty()) panel.addView(u.tv("\u25AD  Baterai " + bt, 12, u.text, false), u.lpm(-2, -2, 0, 10, 0, 0));
@@ -2456,7 +2466,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 embed(pane, 0);
                 break;
             case 5:
-                pane.addView(wsRow("Tanggal & waktu", new java.text.SimpleDateFormat("EEEE, d MMMM yyyy \u00B7 HH:mm", new java.util.Locale("id", "ID")).format(new java.util.Date()), wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DATE_SETTINGS)));
+                pane.addView(wsRow("Tanggal & waktu", new java.text.SimpleDateFormat("EEEE, d MMMM yyyy \u00B7 HH:mm", I18n.locale()).format(new java.util.Date()), wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DATE_SETTINGS)));
                 pane.addView(wsRow("Zona waktu", java.util.TimeZone.getDefault().getID(), null, null));
                 pane.addView(wsRow("Bahasa & wilayah", "Bahasa tampilan sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_LOCALE_SETTINGS)));
                 pane.addView(wsRow("Bahasa AQXO", "Indonesia / English, diatur di Akun", wsBtn("Buka"), () -> { wsCat = 4; refresh.run(); }));
@@ -3485,6 +3495,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             mg.setStroke(u.dp(1), 0x28FFFFFF);
             m.setBackground(mg);
             m.setElevation(u.dp(20));
+            m.addView(powerRow("\u25A3", "Mode Konsol", () -> { closeOverlay(); host.console(); }));
             m.addView(powerRow("\u21BB", "Mulai ulang desktop", () -> { closeOverlay(); boot(); }));
             m.addView(powerRow("\u25D0", "Ganti gaya desktop", () -> { closeOverlay(); styleMenu(); }));
             m.addView(powerRow("\u25C9", "Matikan AQXO", () -> {
