@@ -176,11 +176,12 @@ final class BrowserView extends LinearLayout {
         if (content.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) content.getParent()).removeView(content);
         fsLayer.addView(content, new android.widget.FrameLayout.LayoutParams(-1, -1));
         if (withExit) {
-            TextView x = ui.tv("\u2715  " + I18n.t("Keluar layar penuh"), 12, 0xFFFFFFFF, true);
-            x.setBackground(ui.rr(0x99000000, 16));
-            x.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6));
+            TextView x = ui.tv("\u2715", 14, 0xFFFFFFFF, true);
+            x.setGravity(Gravity.CENTER);
+            x.setBackground(ui.rr(0x80000000, 18));
+            x.setContentDescription(I18n.t("Keluar layar penuh"));
             x.setOnClickListener(v -> exitFull());
-            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(ui.dp(36), ui.dp(36), Gravity.TOP | Gravity.END);
             lp.setMargins(0, ui.dp(10), ui.dp(10), 0);
             fsLayer.addView(x, lp);
         }

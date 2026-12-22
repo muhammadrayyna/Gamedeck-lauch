@@ -71,7 +71,27 @@ final class AlbumPage extends LinearLayout {
         super.onDetachedFromWindow();
     }
 
+    private int lastW = -1;
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        if (grid != null && Math.abs(w - lastW) > u.dp(40)) { lastW = w; load(); }
+    }
+
+    /** sel persegi: tinggi mengikuti lebar supaya semua petak rata */
+    private static final class Sq extends ImageView {
+        Sq(android.content.Context c) { super(c); }
+        @Override protected void onMeasure(int wm, int hm) {
+            super.onMeasure(wm, wm);
+            int w = getMeasuredWidth();
+            setMeasuredDimension(w, w);
+        }
+    }
+
     private void load() {
+        if (getWidth() <= 0) { post(this::load); return; }
+        lastW = getWidth();
         grid.removeAllViews();
         final boolean video = TYPE == 1;
         final Uri base = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
@@ -85,9 +105,8 @@ final class AlbumPage extends LinearLayout {
             grid.addView(u.tv(video ? "Belum ada video." : "Belum ada gambar.", 13, u.muted, false), u.lpm(-2, -2, 4, 8, 0, 0));
             return;
         }
-        int wpx = getResources().getDisplayMetrics().widthPixels;
-        int cw = u.dp(120);
-        int cols = Math.max(3, (wpx - u.dp(70)) / (cw + u.dp(8)));
+        int gap = u.dp(8);
+        int cols = Math.max(3, (getWidth() - getPaddingLeft() - getPaddingRight()) / u.dp(130));
         LinearLayout row = null;
         for (int i = 0; i < ids.size(); i++) {
             if (i % cols == 0) {
@@ -96,7 +115,7 @@ final class AlbumPage extends LinearLayout {
             }
             final long id = ids.get(i);
             final Uri uri = ContentUris.withAppendedId(base, id);
-            final ImageView iv = new ImageView(getContext());
+            final ImageView iv = new Sq(getContext());
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setBackground(u.rr(u.panel, 12));
             final float rad = u.dp(12);
@@ -114,7 +133,17 @@ final class AlbumPage extends LinearLayout {
                 MediaViewer.show((android.app.Activity) getContext(), u, all, pos, video);
             });
             u.press(iv);
-            row.addView(iv, u.lpm(cw, u.dp(70), 0, 0, 8, 0));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
+            cl.rightMargin = i % cols == cols - 1 ? 0 : gap;
+            row.addView(iv, cl);
+            if (i == ids.size() - 1) {
+                for (int k = i % cols + 1; k < cols; k++) {
+                    View sp = new View(getContext());
+                    LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, 1, 1f);
+                    sl.rightMargin = k == cols - 1 ? 0 : gap;
+                    row.addView(sp, sl);
+                }
+            }
             iv.setAlpha(0f);
             POOL.execute(() -> {
                 Bitmap b = thumb(uri, id, video);
@@ -131,7 +160,7 @@ final class AlbumPage extends LinearLayout {
     private Bitmap thumb(Uri uri, long id, boolean video) {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                return getContext().getContentResolver().loadThumbnail(uri, new Size(360, 200), null);
+                return getContext().getContentResolver().loadThumbnail(uri, new Size(360, 360), null);
             }
             return video
                     ? MediaStore.Video.Thumbnails.getThumbnail(getContext().getContentResolver(), id, MediaStore.Video.Thumbnails.MINI_KIND, null)
