@@ -254,12 +254,14 @@ final class SettingsPanel extends FrameLayout {
     // ---------------------------------------------------------------- Tampilan
     private void look() {
         if (store.design() == 2) {
+            if (!embedded) {
             sect("Widget jam");
             hint("Kotak jam, tanggal, sapaan, dan baterai di sudut desktop.");
             add(toggleV("Tampilkan widget", "Ketuk widget untuk membuka menu cepat", store.getb("deskWidget", true), b -> { store.putb("deskWidget", b); host.rebuild(); }));
             add(chipsV(new String[]{"Kartu", "Digital + tanggal", "Analog", "Besar", "Minimal", "Sapaan"}, store.geti("deskWidgetModel", 0), i -> { store.puti("deskWidgetModel", i); host.rebuild(); }));
             add(chipsV(new String[]{"Kiri", "Kanan"}, store.geti("deskWidgetPos", store.geti("osStyle", 0) == 1 ? 1 : 0) == 1 ? 0 : 1, i -> { store.puti("deskWidgetPos", i == 0 ? 1 : 0); host.rebuild(); }));
             add(chipsV(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskWidgetSize", 1), i -> { store.puti("deskWidgetSize", i); host.rebuild(); }));
+            }
             sect("Mode AQXO");
             hint("Hanya satu mode yang berjalan. Saat Konsol aktif, Desktop dimatikan total, begitu juga sebaliknya. Pilihan ini diingat saat AQXO dibuka lagi.");
             add(chipsV(new String[]{"Desktop", "Konsol"}, store.geti("startMode", 0), i -> {
@@ -320,8 +322,10 @@ final class SettingsPanel extends FrameLayout {
         });
         sect("Panduan mode Desktop");
         pane.addView(Manual.accordion(getContext(), u, Manual.DESK), u.lpm(-1, -2, 0, 0, 0, 12));
-        sect("Panduan mode Konsol");
-        pane.addView(Manual.accordion(getContext(), u, Manual.CON), u.lpm(-1, -2, 0, 0, 0, 12));
+        if (!embedded) {
+            sect("Panduan mode Konsol");
+            pane.addView(Manual.accordion(getContext(), u, Manual.CON), u.lpm(-1, -2, 0, 0, 0, 12));
+        }
     }
 
     // ---------------------------------------------------------------- Tentang
@@ -338,7 +342,7 @@ final class SettingsPanel extends FrameLayout {
         sect("Yang baru di 2.0");
         pane.addView(Manual.accordion(getContext(), u, Manual.NEW), u.lpm(-1, -2, 0, 0, 0, 10));
         sect("Fitur");
-        hint("\u2022 Rak game dan beranda berkartu, dengan mode Jelajah, Handheld, Gamepad\n"
+        hint((embedded ? "" : "\u2022 Rak game dan beranda berkartu, dengan mode Jelajah, Handheld, Gamepad\n")
                 + "\u2022 Desktop PC: Windows, Mac, Ubuntu, Chromebook, dan klasik (tanpa logo aslinya)\n"
                 + "\u2022 Studio: tema, warna, latar foto atau video, banner, ikon\n"
                 + "\u2022 Browser dan Berkas bawaan, tanpa keluar dari AQXO\n"

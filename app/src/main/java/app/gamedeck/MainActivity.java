@@ -1161,7 +1161,17 @@ public class MainActivity extends Activity {
                 public View page(int t) { return t == 1 ? buildStats() : buildFocus(); }
                 public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
-                public View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) { return new SettingsPanel(MainActivity.this, newUi(), store, sfx, settingsHost(), cat, gate, dismiss); }
+                public View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) {
+                    if (cat == 6) {
+                        int old = openCust;
+                        custOnly = true;
+                        openCust = -1;
+                        View v = buildCustom();
+                        custOnly = false;
+                        openCust = old;
+                        return v;
+                    }
+                    return new SettingsPanel(MainActivity.this, newUi(), store, sfx, settingsHost(), cat, gate, dismiss); }
             public void console() { setMode(1); }
             public void conPick(String pkg, int kind) { MainActivity.this.conPickMedia(pkg, kind); }
             public void conClose() { moveTaskToBack(true); }
@@ -3547,9 +3557,11 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ tab Kustom
 
     private int openCust = 0;
+    private boolean custOnly;
 
     private void custSection(LinearLayout col, final List<View> contents, final List<TextView> chevs,
                              String glyph, String title, String subtitle, LinearLayout content) {
+        if (custOnly && !title.equals("Intro dan suara") && !title.equals("Layar utama")) return;
         final int myIdx = contents.size();
         boolean open = openCust == myIdx;
         LinearLayout card = card();
@@ -3599,7 +3611,7 @@ public class MainActivity extends Activity {
         LinearLayout col = vbox();
         col.setPadding(dp(16), dp(14), dp(16), dp(24));
         sv.addView(col);
-        col.addView(heading("Kustom"), lpm(MP, WC, 0, 0, 0, 12));
+        if (!custOnly) col.addView(heading("Kustom"), lpm(MP, WC, 0, 0, 0, 12));
         LinearLayout quick = hbox();
         TextView qm = pill("Menu cepat", false);
         qm.setOnClickListener(v -> showQuickMenu());
@@ -3607,7 +3619,7 @@ public class MainActivity extends Activity {
         qs.setOnClickListener(v -> showSettings());
         quick.addView(qm, lpm(WC, WC, 0, 0, 10, 0));
         quick.addView(qs, lp(WC, WC));
-        col.addView(quick, lpm(MP, WC, 0, 0, 0, 12));
+        if (!custOnly) col.addView(quick, lpm(MP, WC, 0, 0, 0, 12));
         final List<View> contents = new ArrayList<>();
         final List<TextView> chevs = new ArrayList<>();
 

@@ -2223,13 +2223,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 12, 13};
     private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFFFF8A65, 0xFF8BE28B};
     private static final String[] WS_KEY = {
-            "Suara, efek suara, tampilan, baterai, penyimpanan",
+            "Suara, efek suara, tampilan, baterai, penyimpanan, layar utama, intro",
             "Bluetooth, Wi-Fi, pencetak, gamepad",
-            "Tema, warna, wallpaper, ikon, bilah tugas, gaya desktop, widget jam, mode, LED, font, intro",
+            "Tema, warna, wallpaper, ikon, bilah tugas, gaya desktop, mode",
             "Aplikasi, game, rak, folder, browser, berkas",
             "Username, bahasa AQXO, Miru, profil",
             "Waktu, tanggal, zona, bahasa",
-            "Tur Miru dan panduan setiap mode",
+            "Tur Miru dan panduan Desktop",
             "Versi, pembaruan, fitur, privasi, pengembang"};
 
     private void wsClearSearch() {
@@ -2410,13 +2410,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     pane.addView(wsRow("Penyimpanan", String.format(java.util.Locale.US, "%.1f GB bebas dari %.1f GB", fr / 1e9, tot / 1e9), null, () -> sysPanel(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)));
                 } catch (Exception ignored) { }
                 pane.addView(wsRow("Tentang", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + " \u00B7 Android " + android.os.Build.VERSION.RELEASE, null, null));
+                pane.addView(u.tv("Layar utama dan intro", 14, u.text, true), u.lpm(-2, -2, 4, 14, 0, 6));
+                embed(pane, 6);
                 break;
             }
             case 1:
                 pane.addView(wsRow("Bluetooth", "Sambungkan perangkat", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)));
                 pane.addView(wsRow("Wi-Fi", "Jaringan nirkabel", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_WIFI_SETTINGS)));
                 pane.addView(wsRow("Pencetak & pemindai", "Pencetakan sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_PRINT_SETTINGS)));
-                pane.addView(wsRow("Gamepad & kontroler", "Dipakai di mode Konsol", null, null));
                 break;
             case 2: {
                 pane.addView(wsRow("Tema", host.themeNames()[host.themeIndex()], null, null));
@@ -2443,9 +2444,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 pane.addView(wsRow("Ikon di desktop", "Tambah, hapus. Geser dengan jari untuk mengatur", wsBtn("Atur"), () -> winPicker(true)));
                 pane.addView(wsRow("Ikon di bilah tugas", "Tahan ikon lalu geser untuk memindah", wsBtn("Atur"), () -> winPicker(false)));
                 embed(pane, 1);
-                pane.addView(u.tv("Tema, LED, font, jam, intro", 14, u.text, true), u.lpm(-2, -2, 4, 14, 0, 6));
-                View adv = host.advanced();
-                if (adv != null) pane.addView(adv, u.lpm(-1, -2, 4, 0, 4, 12));
                 break;
             }
             case 3:
