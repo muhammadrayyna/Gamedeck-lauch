@@ -256,6 +256,50 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     cv.drawLine(cx, cy + s * 0.3f, cx, cy - s * 0.3f, p);
                     cv.drawLine(cx + s * 0.25f, cy + s * 0.3f, cx + s * 0.25f, cy - s * 0.15f, p);
                     break;
+                case 21:
+                    cv.drawLine(cx - r * 0.95f, cy + r * 0.4f, cx, cy - r * 0.5f, p);
+                    cv.drawLine(cx, cy - r * 0.5f, cx + r * 0.95f, cy + r * 0.4f, p);
+                    break;
+                case 22: {
+                    android.graphics.Path a1 = new android.graphics.Path(), a2 = new android.graphics.Path();
+                    a1.addCircle(cx, cy, r * 1.1f, android.graphics.Path.Direction.CW);
+                    a2.addCircle(cx + r * 0.6f, cy - r * 0.4f, r * 0.9f, android.graphics.Path.Direction.CW);
+                    a1.op(a2, android.graphics.Path.Op.DIFFERENCE);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawPath(a1, p);
+                    break;
+                }
+                case 23: {
+                    float bw = s * 0.82f, bh = s * 0.42f;
+                    android.graphics.RectF br = new android.graphics.RectF(cx - bw / 2f, cy - bh / 2f, cx + bw / 2f - s * 0.06f, cy + bh / 2f);
+                    cv.drawRoundRect(br, s * 0.09f, s * 0.09f, p);
+                    cv.drawLine(cx + bw / 2f + s * 0.01f, cy - bh * 0.18f, cx + bw / 2f + s * 0.01f, cy + bh * 0.18f, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawRoundRect(new android.graphics.RectF(br.left + s * 0.07f, br.top + s * 0.07f, br.left + (br.width() - s * 0.07f) * 0.8f, br.bottom - s * 0.07f), s * 0.03f, s * 0.03f, p);
+                    break;
+                }
+                case 24: {
+                    android.graphics.Path b = new android.graphics.Path();
+                    android.graphics.RectF top = new android.graphics.RectF(cx - r * 0.8f, cy - r * 1.0f, cx + r * 0.8f, cy + r * 0.6f);
+                    b.moveTo(cx - r * 0.9f, cy + r * 0.55f);
+                    b.lineTo(cx - r * 0.8f, cy - r * 0.2f);
+                    b.arcTo(top, 180, 180);
+                    b.lineTo(cx + r * 0.9f, cy + r * 0.55f);
+                    b.close();
+                    cv.drawPath(b, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawCircle(cx, cy + r * 0.95f, s * 0.06f, p);
+                    break;
+                }
+                case 25: {
+                    cv.drawCircle(cx, cy, r * 0.55f, p);
+                    for (int i = 0; i < 8; i++) {
+                        double an = Math.PI / 4 * i;
+                        cv.drawLine(cx + (float) Math.cos(an) * r * 0.85f, cy + (float) Math.sin(an) * r * 0.85f,
+                                cx + (float) Math.cos(an) * r * 1.15f, cy + (float) Math.sin(an) * r * 1.15f, p);
+                    }
+                    break;
+                }
                 default:
                     cv.drawCircle(cx, cy, r * 1.05f, p);
                     cv.drawLine(cx, cy, cx, cy - r * 0.6f, p);
@@ -1249,7 +1293,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             try {
                 ParticleView pv = new ParticleView(getContext());
                 pv.setColor(u.accent);
-                try (java.io.InputStream ti = getContext().getAssets().open("tex/dots.png")) {
+                if (store.getb("bootGrid", false)) try (java.io.InputStream ti = getContext().getAssets().open("tex/dots.png")) {
                     pv.setTexture(BitmapFactory.decodeStream(ti));
                 } catch (Exception ignored) { }
                 bl.addView(pv, new LayoutParams(-1, -1));
@@ -1292,10 +1336,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         who.setLetterSpacing(0.04f);
         LinearLayout greet = u.vbox();
         greet.setGravity(Gravity.CENTER_HORIZONTAL);
-        greet.addView(hello);
-        greet.addView(who, u.lpm(-2, -2, 0, 2, 0, 0));
+        hello.setGravity(Gravity.CENTER);
+        who.setGravity(Gravity.CENTER);
+        greet.addView(hello, new LinearLayout.LayoutParams(-1, -2));
+        greet.addView(who, u.lpm(-1, -2, 0, 2, 0, 0));
         bl.addView(col, new LayoutParams(-2, -2, Gravity.CENTER));
-        bl.addView(greet, new LayoutParams(-2, -2, Gravity.CENTER));
+        bl.addView(greet, new LayoutParams(u.dp(320), -2, Gravity.CENTER));
         addView(bl, new LayoutParams(-1, -1));
         col.setAlpha(0f);
         CUR = this;
@@ -1486,8 +1532,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         line.setBackgroundColor(0x24FFFFFF);
         bar.addView(line, new FrameLayout.LayoutParams(-1, 1, Gravity.TOP));
 
-        TextView left = u.tv("\u25A6", 18, u.accent, true);
-        left.setGravity(Gravity.CENTER);
+        FrameLayout left = new FrameLayout(getContext());
+        left.addView(new GIcon(getContext(), 6, u.accent), new FrameLayout.LayoutParams(u.dp(22), u.dp(22), Gravity.CENTER));
         left.setOnClickListener(v -> { host.tick(); winWidgets(); });
         u.press(left);
         bar.addView(left, new FrameLayout.LayoutParams(u.dp(40), -1, Gravity.START | Gravity.CENTER_VERTICAL));
@@ -1508,9 +1554,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         TextView st = u.tv("\u2315   Cari", 12, u.muted, false);
         st.setGravity(Gravity.CENTER_VERTICAL);
         search.addView(st, new FrameLayout.LayoutParams(-2, -1, Gravity.START | Gravity.CENTER_VERTICAL));
-        TextView sun = u.tv("\u2600", 13, 0xFFFFB02E, true);
-        sun.setGravity(Gravity.CENTER);
-        search.addView(sun, new FrameLayout.LayoutParams(-2, -1, Gravity.END | Gravity.CENTER_VERTICAL));
+        search.addView(new GIcon(getContext(), 25, 0xFFFFB02E), new FrameLayout.LayoutParams(u.dp(18), u.dp(18), Gravity.END | Gravity.CENTER_VERTICAL));
         search.setPadding(u.dp(12), 0, u.dp(10), 0);
         search.setOnClickListener(v -> { host.tick(); toggleStart(); });
         u.press(search);
@@ -1522,29 +1566,26 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
         LinearLayout right = u.hbox();
         right.setGravity(Gravity.CENTER_VERTICAL);
-        TextView chev = trayIcon("\u2303", this::winHidden);
-        chev.setTextSize(14);
-        right.addView(chev, new LinearLayout.LayoutParams(u.dp(24), -1));
+        right.addView(trayGi(21, 16, 16, this::winHidden), new LinearLayout.LayoutParams(u.dp(28), -1));
         LinearLayout sys = u.hbox();
         sys.setGravity(Gravity.CENTER_VERTICAL);
         sys.setPadding(u.dp(6), 0, u.dp(6), 0);
-        sys.addView(u.tv("\u25D4", 12, u.text, false), u.lpm(-2, -2, 0, 0, 8, 0));
-        sys.addView(u.tv("\uD83D\uDD0A", 11, u.text, false), u.lpm(-2, -2, 0, 0, 8, 0));
-        sys.addView(u.tv("\u25AD", 13, u.text, false));
+        sys.addView(new GIcon(getContext(), 22, u.text), u.lpm(u.dp(14), u.dp(14), 0, 0, 8, 0));
+        sys.addView(new GIcon(getContext(), 10, u.text), u.lpm(u.dp(16), u.dp(16), 0, 0, 8, 0));
+        sys.addView(new GIcon(getContext(), 23, u.text), u.lpm(u.dp(22), u.dp(16), 0, 0, 0, 0));
         sys.setOnClickListener(v -> { host.tick(); winQuick(); });
         u.press(sys);
         right.addView(sys, u.lpm(-2, -1, 0, 0, 2, 0));
         LinearLayout clk = u.vbox();
         clk.setGravity(Gravity.END);
         clk.setPadding(u.dp(8), 0, u.dp(6), 0);
+        clk.setMinimumWidth(u.dp(76));
         clk.addView(clock("HH:mm", 11, u.text, false));
         clk.addView(clock("dd-MM-yyyy", 10, u.text, false));
         clk.setOnClickListener(v -> { host.tick(); winCalendar(); });
         u.press(clk);
         right.addView(clk, new LinearLayout.LayoutParams(-2, -1));
-        TextView bell = trayIcon("\uD83D\uDD14", this::winCalendar);
-        bell.setTextSize(11);
-        right.addView(bell, new LinearLayout.LayoutParams(u.dp(28), -1));
+        right.addView(trayGi(24, 16, 16, this::winCalendar), new LinearLayout.LayoutParams(u.dp(32), -1));
         View sd = new View(getContext());
         sd.setBackgroundColor(0x22FFFFFF);
         sd.setOnClickListener(v -> { host.tick(); minimizeAll(); });
@@ -2309,6 +2350,18 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (shown == 0) panel.addView(u.tv("Belum ada riwayat game.", 11, u.muted, false));
         else panel.addView(row);
         winFly(panel, 280, false, 0);
+    }
+
+    private View gi(int type, int color, int wdp, int hdp) {
+        return new GIcon(getContext(), type, color);
+    }
+
+    private View trayGi(int type, int wdp, int hdp, Runnable r) {
+        FrameLayout f = new FrameLayout(getContext());
+        f.addView(new GIcon(getContext(), type, u.text), new FrameLayout.LayoutParams(u.dp(wdp), u.dp(hdp), Gravity.CENTER));
+        f.setOnClickListener(v -> { host.tick(); r.run(); });
+        u.press(f);
+        return f;
     }
 
     private TextView trayIcon(String g, Runnable r) {

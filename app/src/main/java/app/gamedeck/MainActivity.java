@@ -3826,6 +3826,11 @@ public class MainActivity extends Activity {
             if (i == 0) sfx.play("ok");
             showTab(3);
         }));
+        s5.addView(label("Latar layar loading"), lpm(WC, WC, 0, 14, 0, 8));
+        s5.addView(segmented(new String[]{"Polos", "Pola kotak"}, store.getb("bootGrid", false) ? 1 : 0, i -> {
+            store.putb("bootGrid", i == 1);
+            refreshCustom();
+        }));
         custSection(col, contents, chevs, "▶", "Intro dan suara", (store.introOpen() == 2 ? "tanpa intro" : "intro hidup")
                 + "  ·  " + (store.sound() ? "suara hidup" : "suara mati"), s5);
 
