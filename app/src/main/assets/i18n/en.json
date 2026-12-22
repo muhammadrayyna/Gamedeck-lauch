@@ -1437,5 +1437,6 @@
  "Gambar panah mengikuti mouse, kursor bawaan disembunyikan": "An arrow follows the mouse; the default cursor is hidden",
  "Tanda klik": "Click marker",
  "Lingkaran muncul di titik yang diketuk atau diklik": "A circle appears where you tap or click",
- "Hapus foto dan pakai huruf awal nama": "Remove the photo and use the name initial"
+ "Hapus foto dan pakai huruf awal nama": "Remove the photo and use the name initial",
+ "Panah muncul; layar sentuh jadi touchpad: geser = gerakkan, ketuk = klik, tahan lalu geser = seret": "An arrow appears; the touchscreen becomes a touchpad: swipe = move, tap = click, hold then swipe = drag"
 }

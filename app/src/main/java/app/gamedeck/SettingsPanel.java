@@ -264,7 +264,7 @@ final class SettingsPanel extends FrameLayout {
             }
             sect("Mouse dan penunjuk");
             hint("Untuk Desktop yang dipakai dengan mouse atau ditampilkan ke monitor.");
-            add(toggleV("Kursor mouse", "Gambar panah mengikuti mouse, kursor bawaan disembunyikan", store.getb("ptrCursor", false), b -> store.putb("ptrCursor", b)));
+            add(toggleV("Kursor mouse", "Panah muncul; layar sentuh jadi touchpad: geser = gerakkan, ketuk = klik, tahan lalu geser = seret", store.getb("ptrCursor", false), b -> store.putb("ptrCursor", b)));
             add(toggleV("Tanda klik", "Lingkaran muncul di titik yang diketuk atau diklik", store.getb("ptrClick", false), b -> store.putb("ptrClick", b)));
             sect("Mode AQXO");
             hint("Hanya satu mode yang berjalan. Saat Konsol aktif, Desktop dimatikan total, begitu juga sebaliknya. Pilihan ini diingat saat AQXO dibuka lagi.");

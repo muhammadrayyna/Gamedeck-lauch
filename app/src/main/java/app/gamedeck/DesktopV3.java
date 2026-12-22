@@ -1721,30 +1721,30 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final class PointerLayer extends View {
         float cx, cy;
         boolean show;
-        final java.util.ArrayList<float[]> rip = new java.util.ArrayList<>();
+        final java.util.ArrayList<long[]> rip = new java.util.ArrayList<>();
         final android.graphics.Paint pa = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         PointerLayer(Context c) { super(c); setWillNotDraw(false); }
         @Override public boolean onTouchEvent(MotionEvent e) { return false; }
         @Override public boolean dispatchTouchEvent(MotionEvent e) { return false; }
         void ripple(float x, float y) {
-            rip.add(new float[]{x, y, System.currentTimeMillis()});
+            rip.add(new long[]{(long) x, (long) y, android.os.SystemClock.uptimeMillis()});
             postInvalidateOnAnimation();
         }
         @Override protected void onDraw(android.graphics.Canvas cv) {
-            long now = System.currentTimeMillis();
+            long now = android.os.SystemClock.uptimeMillis();
             for (int i = rip.size() - 1; i >= 0; i--) {
-                float[] r = rip.get(i);
+                long[] r = rip.get(i);
                 float t = (now - r[2]) / 480f;
                 if (t >= 1f) { rip.remove(i); continue; }
                 float rad = u.dp(8) + u.dp(26) * t;
                 int a = (int) (200 * (1f - t));
                 pa.setStyle(android.graphics.Paint.Style.FILL);
                 pa.setColor((a / 3 << 24) | (u.accent & 0xFFFFFF));
-                cv.drawCircle(r[0], r[1], rad, pa);
+                cv.drawCircle((float) r[0], (float) r[1], rad, pa);
                 pa.setStyle(android.graphics.Paint.Style.STROKE);
                 pa.setStrokeWidth(u.dp(2));
                 pa.setColor((a << 24) | (u.accent & 0xFFFFFF));
-                cv.drawCircle(r[0], r[1], rad, pa);
+                cv.drawCircle((float) r[0], (float) r[1], rad, pa);
             }
             if (!rip.isEmpty()) postInvalidateOnAnimation();
             if (show && store.getb("ptrCursor", false)) {
@@ -1783,8 +1783,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         setPointerIcon(on ? android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_NULL) : null);
         if (!on) { if (ptr != null && ptr.show) { ptr.show = false; ptr.invalidate(); } return; }
         PointerLayer p = ptr();
-        p.show = !hide;
-        p.cx = e.getX(); p.cy = e.getY();
+        p.show = true;
+        vx = e.getX(); vy = e.getY();
+        p.cx = vx; p.cy = vy;
         p.invalidate();
     }
 
@@ -1798,10 +1799,93 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return super.dispatchGenericMotionEvent(e);
     }
 
+    // ---- mode kursor: layar sentuh jadi touchpad (geser = gerakkan kursor, ketuk = klik, tahan lalu geser = seret)
+    private float vx = -1, vy = -1, vlx, vly, vTrav, sx, sy;
+    private long vDownT, sDown;
+    private boolean vHold;
+    private Runnable holdRun;
+    private final Runnable ptrPoll = new Runnable() {
+        @Override public void run() {
+            if (!isAttachedToWindow()) return;
+            boolean on = store.getb("ptrCursor", false);
+            if (on) {
+                if (vx < 0 && getWidth() > 0) { vx = getWidth() / 2f; vy = getHeight() / 2f; }
+                PointerLayer p = ptr();
+                if (!p.show) { p.cx = vx; p.cy = vy; p.show = true; p.invalidate(); }
+                if (getPointerIcon() == null) setPointerIcon(android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_NULL));
+            } else if (ptr != null && ptr.show) {
+                ptr.show = false; ptr.invalidate();
+                setPointerIcon(null);
+            }
+            postDelayed(this, 600);
+        }
+    };
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        removeCallbacks(ptrPoll);
+        post(ptrPoll);
+    }
+
+    private void synth(int action) {
+        long t = android.os.SystemClock.uptimeMillis();
+        if (action == MotionEvent.ACTION_DOWN) sDown = t;
+        MotionEvent m = MotionEvent.obtain(sDown, t, action, vx, vy, 0);
+        m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        dispatchPlain(m);
+        m.recycle();
+    }
+
+    private boolean virtualTouch(MotionEvent e) {
+        int a = e.getActionMasked();
+        PointerLayer p = ptr();
+        p.show = true;
+        if (vx < 0) { vx = getWidth() / 2f; vy = getHeight() / 2f; }
+        switch (a) {
+            case MotionEvent.ACTION_DOWN:
+                vlx = e.getX(); vly = e.getY(); vTrav = 0; vHold = false; vDownT = e.getEventTime();
+                removeCallbacks(holdRun);
+                holdRun = () -> { if (vTrav < u.dp(8)) { vHold = true; synth(MotionEvent.ACTION_DOWN); } };
+                postDelayed(holdRun, 450);
+                break;
+            case MotionEvent.ACTION_MOVE: {
+                float dx = (e.getX() - vlx) * 1.8f, dy = (e.getY() - vly) * 1.8f;
+                vTrav += Math.abs(e.getX() - vlx) + Math.abs(e.getY() - vly);
+                vlx = e.getX(); vly = e.getY();
+                vx = Math.max(0, Math.min(getWidth() - 1, vx + dx));
+                vy = Math.max(0, Math.min(getHeight() - 1, vy + dy));
+                p.cx = vx; p.cy = vy; p.invalidate();
+                if (vHold) synth(MotionEvent.ACTION_MOVE);
+                break;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(holdRun);
+                if (vHold) synth(MotionEvent.ACTION_UP);
+                else if (a == MotionEvent.ACTION_UP && vTrav < u.dp(8) && e.getEventTime() - vDownT < 450) {
+                    synth(MotionEvent.ACTION_DOWN);
+                    synth(MotionEvent.ACTION_UP);
+                    if (store.getb("ptrClick", false)) p.ripple(vx, vy);
+                }
+                vHold = false;
+                break;
+            default:
+                break;
+        }
+        return true;
+    }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (store.getb("ptrCursor", false) && e.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)
+                && e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE) return virtualTouch(e);
         if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) ptrMove(e, false);
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN && store.getb("ptrClick", false)) ptr().ripple(e.getX(), e.getY());
+        return dispatchPlain(e);
+    }
+
+    private boolean dispatchPlain(MotionEvent e) {
         if (barPeek && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             removeCallbacks(peekOff);
             postDelayed(peekOff, 6000);
