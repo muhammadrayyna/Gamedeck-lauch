@@ -2158,15 +2158,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void winHidden() {
         LinearLayout panel = u.hbox();
         panel.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
-        List<GameInfo> gl = new ArrayList<>(host.games());
-        Collections.sort(gl, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
-        for (int i = 0; i < Math.min(2, gl.size()); i++) {
-            final GameInfo g = gl.get(i);
-            View ic = dockIcon(g, 24);
-            ic.setOnClickListener(v -> { closeOverlay(); host.tick(); host.launch(g); });
-            panel.addView(ic, u.lpm(u.dp(30), u.dp(30), 0, 0, 6, 0));
-        }
-        panel.addView(flyBtn("\u263E", () -> { closeOverlay(); if (host.policyOk()) host.setDnd(!host.dnd()); else openSettings(); }), new LinearLayout.LayoutParams(u.dp(32), u.dp(30)));
+        View kc = dockIcon(10, 26);
+        kc.setOnClickListener(v -> { closeOverlay(); host.tick(); host.console(); });
+        panel.addView(kc, u.lpm(u.dp(30), u.dp(30), 0, 0, 0, 0));
         View mi = dockIcon(7, 26);
         mi.setOnClickListener(v -> { closeOverlay(); host.tick(); host.miru(); });
         panel.addView(mi, u.lpm(u.dp(30), u.dp(30), 6, 0, 0, 0));
