@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
     private static final int REQ_BANNER = 2003;
     private static final int REQ_BANNER_G = 2005;
     private static final int REQ_CHAR = 2006;
+    private static final int REQ_AVATAR = 2010;
     private static final int REQ_WALLV = 2007;
     private static final int MP = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WC = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -3183,6 +3184,8 @@ public class MainActivity extends Activity {
             saveGlobalImage(d.getData(), "banner_g.jpg", 1600, false);
         } else if (requestCode == REQ_CHAR && resultCode == RESULT_OK && d != null && d.getData() != null) {
             saveGlobalImage(d.getData(), "char.png", 700, true);
+        } else if (requestCode == REQ_AVATAR && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            saveAvatar(d.getData());
         } else if (requestCode == REQ_CON && resultCode == RESULT_OK && d != null && d.getData() != null) {
             saveConsoleMedia(d.getData());
         }
@@ -4028,7 +4031,43 @@ public class MainActivity extends Activity {
         return sv;
     }
 
+    /** foto profil: dipotong persegi dari tengah, 256 px */
+    private void saveAvatar(Uri uri) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            InputStream in = getContentResolver().openInputStream(uri);
+            BitmapFactory.decodeStream(in, null, o);
+            if (in != null) in.close();
+            int sm = 1;
+            while (o.outWidth / sm > 1024 || o.outHeight / sm > 1024) sm *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sm;
+            in = getContentResolver().openInputStream(uri);
+            Bitmap b = BitmapFactory.decodeStream(in, null, o2);
+            if (in != null) in.close();
+            if (b == null) throw new IOException("decode");
+            int side = Math.min(b.getWidth(), b.getHeight());
+            Bitmap sq = Bitmap.createBitmap(b, (b.getWidth() - side) / 2, (b.getHeight() - side) / 2, side, side);
+            sq = Bitmap.createScaledBitmap(sq, 256, 256, true);
+            FileOutputStream out = new FileOutputStream(store.img("avatar.png"));
+            sq.compress(Bitmap.CompressFormat.PNG, 100, out);
+            out.close();
+            if (v2 != null) v2.reload();
+            toast("Foto profil disimpan.");
+        } catch (Exception e) {
+            toast("Gambar tidak bisa dibaca.");
+        }
+    }
+
     private void pickImage(int kind) {
+        if (kind == 5) {
+            Intent a = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            a.addCategory(Intent.CATEGORY_OPENABLE);
+            a.setType("image/*");
+            startActivityForResult(a, REQ_AVATAR);
+            return;
+        }
         if (kind == 0) {
             pickWallPhoto();
             return;
@@ -4047,6 +4086,11 @@ public class MainActivity extends Activity {
     }
 
     private void removeImg(int kind) {
+        if (kind == 5) {
+            store.img("avatar.png").delete();
+            if (v2 != null) v2.reload();
+            return;
+        }
         if (kind == 3) {
             store.img("wallv.mp4").delete();
             store.puti("v2wall", 0);

@@ -1291,6 +1291,34 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
     }
 
+    /** foto profil bila ada, kalau tidak huruf awal nama; ketuk membuka pengaturan akun */
+    private View avatar(int dp, float sp, boolean tapOpens) {
+        FrameLayout f = new FrameLayout(getContext());
+        java.io.File af = store.img("avatar.png");
+        android.graphics.Bitmap bm = null;
+        if (af.exists()) { try { bm = BitmapFactory.decodeFile(af.getPath()); } catch (Exception ignored) { } }
+        if (bm != null) {
+            ImageView iv = new ImageView(getContext());
+            iv.setImageBitmap(bm);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            roundClip(iv, dp / 2f);
+            f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            int ac = u.accent;
+            double lum = (0.299 * ((ac >> 16) & 255) + 0.587 * ((ac >> 8) & 255) + 0.114 * (ac & 255)) / 255.0;
+            String nm = who();
+            TextView t = u.tv(new String(Character.toChars(nm.codePointAt(0))).toUpperCase(), sp, lum > 0.6 ? 0xFF05060A : 0xFFFFFFFF, true);
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(u.rr(ac, dp / 2f));
+            f.addView(t, new FrameLayout.LayoutParams(-1, -1));
+        }
+        if (tapOpens) {
+            f.setOnClickListener(v -> { host.tick(); closeOverlay(); wsCat = 4; openSettings(); });
+            u.press(f);
+        }
+        return f;
+    }
+
     private String who() {
         String n = NameGate.get(store);
         return n.isEmpty() ? "Pemain" : n;
@@ -1501,6 +1529,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         for (View v : chrome) v.bringToFront();
         overlay.bringToFront();
         if (bootLayer != null && bootLayer.getParent() == this) bootLayer.bringToFront();
+        if (ptr != null) ptr.bringToFront();
     }
 
     private String batteryText() {
@@ -1688,8 +1717,91 @@ final class DesktopV3 extends FrameLayout implements Shell {
         updateBar();
     }
 
+    // ---- penunjuk mouse dan tanda klik (opsional, diatur di Pengaturan)
+    private final class PointerLayer extends View {
+        float cx, cy;
+        boolean show;
+        final java.util.ArrayList<float[]> rip = new java.util.ArrayList<>();
+        final android.graphics.Paint pa = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        PointerLayer(Context c) { super(c); setWillNotDraw(false); }
+        @Override public boolean onTouchEvent(MotionEvent e) { return false; }
+        @Override public boolean dispatchTouchEvent(MotionEvent e) { return false; }
+        void ripple(float x, float y) {
+            rip.add(new float[]{x, y, System.currentTimeMillis()});
+            postInvalidateOnAnimation();
+        }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            long now = System.currentTimeMillis();
+            for (int i = rip.size() - 1; i >= 0; i--) {
+                float[] r = rip.get(i);
+                float t = (now - r[2]) / 480f;
+                if (t >= 1f) { rip.remove(i); continue; }
+                float rad = u.dp(8) + u.dp(26) * t;
+                int a = (int) (200 * (1f - t));
+                pa.setStyle(android.graphics.Paint.Style.FILL);
+                pa.setColor((a / 3 << 24) | (u.accent & 0xFFFFFF));
+                cv.drawCircle(r[0], r[1], rad, pa);
+                pa.setStyle(android.graphics.Paint.Style.STROKE);
+                pa.setStrokeWidth(u.dp(2));
+                pa.setColor((a << 24) | (u.accent & 0xFFFFFF));
+                cv.drawCircle(r[0], r[1], rad, pa);
+            }
+            if (!rip.isEmpty()) postInvalidateOnAnimation();
+            if (show && store.getb("ptrCursor", false)) {
+                float k = u.dp(1);
+                android.graphics.Path p = new android.graphics.Path();
+                p.moveTo(cx, cy);
+                p.lineTo(cx, cy + 18 * k);
+                p.lineTo(cx + 4.6f * k, cy + 14 * k);
+                p.lineTo(cx + 7.6f * k, cy + 21 * k);
+                p.lineTo(cx + 10.2f * k, cy + 19.8f * k);
+                p.lineTo(cx + 7.2f * k, cy + 13 * k);
+                p.lineTo(cx + 13 * k, cy + 13 * k);
+                p.close();
+                pa.setStyle(android.graphics.Paint.Style.FILL);
+                pa.setColor(0xFFFFFFFF);
+                cv.drawPath(p, pa);
+                pa.setStyle(android.graphics.Paint.Style.STROKE);
+                pa.setStrokeWidth(Math.max(1.5f, 1.3f * k));
+                pa.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                pa.setColor(0xFF000000);
+                cv.drawPath(p, pa);
+            }
+        }
+    }
+
+    private PointerLayer ptr;
+
+    private PointerLayer ptr() {
+        if (ptr == null) { ptr = new PointerLayer(getContext()); addView(ptr, new LayoutParams(-1, -1)); }
+        else if (indexOfChild(ptr) != getChildCount() - 1) ptr.bringToFront();
+        return ptr;
+    }
+
+    private void ptrMove(MotionEvent e, boolean hide) {
+        boolean on = store.getb("ptrCursor", false);
+        setPointerIcon(on ? android.view.PointerIcon.getSystemIcon(getContext(), android.view.PointerIcon.TYPE_NULL) : null);
+        if (!on) { if (ptr != null && ptr.show) { ptr.show = false; ptr.invalidate(); } return; }
+        PointerLayer p = ptr();
+        p.show = !hide;
+        p.cx = e.getX(); p.cy = e.getY();
+        p.invalidate();
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (e.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_HOVER_MOVE || a == MotionEvent.ACTION_HOVER_ENTER) ptrMove(e, false);
+            else if (a == MotionEvent.ACTION_HOVER_EXIT) ptrMove(e, true);
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) ptrMove(e, false);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && store.getb("ptrClick", false)) ptr().ripple(e.getX(), e.getY());
         if (barPeek && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             removeCallbacks(peekOff);
             postDelayed(peekOff, 6000);
@@ -1846,9 +1958,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         panel.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(4));
         LinearLayout head = u.hbox();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 10, 0xFF05060A, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 12));
+        View av = avatar(22, 10, true);
         head.addView(av, new LinearLayout.LayoutParams(u.dp(22), u.dp(22)));
         head.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
         panel.addView(head, u.lpm(-1, -2, 4, 0, 0, 3));
@@ -2449,9 +2559,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         side.setPadding(u.dp(12), u.dp(4), u.dp(8), u.dp(6));
         LinearLayout prof = u.hbox();
         prof.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 16, 0xFF05060A, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 22));
+        View av = avatar(44, 16, false);
         prof.addView(av, new LinearLayout.LayoutParams(u.dp(44), u.dp(44)));
         LinearLayout pn = u.vbox();
         pn.addView(u.tv(who(), 14, u.text, false));
@@ -2601,7 +2709,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 dt.addView(u.tv("Perangkat ini", 18, u.text, true));
                 dt.addView(u.tv(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL, 12, u.text, false), u.lpm(-2, -2, 0, 4, 0, 0));
                 dt.addView(u.tv("AQXO \u00B7 Android " + android.os.Build.VERSION.RELEASE, 11, u.muted, false), u.lpm(-2, -2, 0, 2, 0, 0));
-                dc.addView(dt, u.lpm(-2, -2, 16, 0, 0, 0));
+                LinearLayout.LayoutParams dtp = new LinearLayout.LayoutParams(0, -2, 1f);
+                dtp.leftMargin = u.dp(16);
+                dc.addView(dt, dtp);
                 pane.addView(dc, u.lpm(-1, -2, 4, 0, 0, 12));
                 android.widget.SeekBar sb = volumeBar();
                 pane.addView(wsRow("Suara", "Volume media", null, null));
@@ -2658,7 +2768,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 embed(pane, 2);
                 break;
             case 4:
-                pane.addView(wsRow(who(), "Akun lokal \u00B7 Administrator", null, null));
+                pane.addView(avatar(72, 26, false), u.lpm(u.dp(72), u.dp(72), 4, 4, 0, 10));
+                pane.addView(wsRow(who(), "Akun lokal \u00B7 Administrator", wsBtn("Ganti foto"), () -> host.pick(5)));
+                if (store.img("avatar.png").exists()) pane.addView(wsRow("Foto profil", "Hapus foto dan pakai huruf awal nama", wsBtn("Hapus"), () -> { host.removeImage(5); reload(); refresh.run(); }));
                 embed(pane, 0);
                 break;
             case 5:
@@ -3392,9 +3504,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
         LinearLayout foot = u.hbox();
         foot.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = u.tv("Q", 12, 0xFF05060A, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 14));
+        View av = avatar(26, 12, true);
         foot.addView(av, new LinearLayout.LayoutParams(u.dp(26), u.dp(26)));
         foot.addView(u.tv(who(), 12, u.text, true), u.lpm(-2, -2, 8, 0, 0, 0));
         foot.addView(new View(getContext()), u.lp(0, 1, 1f));
@@ -3619,9 +3729,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         bot.setGravity(Gravity.CENTER_VERTICAL);
         bot.setBackgroundColor(0x33000000);
         bot.setPadding(u.dp(22), u.dp(8), u.dp(14), u.dp(8));
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 12, 0xFF05060A, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 16));
+        View av = avatar(32, 12, true);
         bot.addView(av, new LinearLayout.LayoutParams(u.dp(32), u.dp(32)));
         bot.addView(u.tv(who(), 12, u.text, false), u.lpm(0, -2, 12, 0, 0, 0));
         ((LinearLayout.LayoutParams) bot.getChildAt(1).getLayoutParams()).weight = 1f;
@@ -4469,9 +4577,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, u.dp(30), 1f);
         sl.leftMargin = u.dp(16); sl.rightMargin = u.dp(12);
         top.addView(et, sl);
-        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 11, 0xFF05060A, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(u.rr(u.accent, 14));
+        View av = avatar(28, 11, true);
         top.addView(av, new LinearLayout.LayoutParams(u.dp(28), u.dp(28)));
         top.addView(u.tv(who(), 11, u.text, false), u.lpm(-2, -2, 8, 0, 0, 0));
         main.addView(top, u.lpm(-1, -2, 0, 0, 0, 6));

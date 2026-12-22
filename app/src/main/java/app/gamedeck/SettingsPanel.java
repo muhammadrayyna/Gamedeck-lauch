@@ -262,6 +262,10 @@ final class SettingsPanel extends FrameLayout {
             add(chipsV(new String[]{"Kiri", "Kanan"}, store.geti("deskWidgetPos", store.geti("osStyle", 0) == 1 ? 1 : 0) == 1 ? 0 : 1, i -> { store.puti("deskWidgetPos", i == 0 ? 1 : 0); host.rebuild(); }));
             add(chipsV(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskWidgetSize", 1), i -> { store.puti("deskWidgetSize", i); host.rebuild(); }));
             }
+            sect("Mouse dan penunjuk");
+            hint("Untuk Desktop yang dipakai dengan mouse atau ditampilkan ke monitor.");
+            add(toggleV("Kursor mouse", "Gambar panah mengikuti mouse, kursor bawaan disembunyikan", store.getb("ptrCursor", false), b -> store.putb("ptrCursor", b)));
+            add(toggleV("Tanda klik", "Lingkaran muncul di titik yang diketuk atau diklik", store.getb("ptrClick", false), b -> store.putb("ptrClick", b)));
             sect("Mode AQXO");
             hint("Hanya satu mode yang berjalan. Saat Konsol aktif, Desktop dimatikan total, begitu juga sebaliknya. Pilihan ini diingat saat AQXO dibuka lagi.");
             add(chipsV(new String[]{"Desktop", "Konsol"}, store.geti("startMode", 0), i -> {
