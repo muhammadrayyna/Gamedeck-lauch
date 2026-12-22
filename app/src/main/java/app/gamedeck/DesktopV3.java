@@ -4529,7 +4529,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
         LinearLayout colAll = u.vbox();
         colAll.addView(main, u.lp(-1, 0, 1f));
-        colAll.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         root.addView(colAll, u.lp(0, -1, 1f));
 
         final int bannerW = Math.max(180, Math.min(260, ((w.max ? winLayer.getWidth() : w.w) / u.dp(1) - 120) / 3));
@@ -4619,7 +4618,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             } else {
                 List<View> gc = new ArrayList<>();
                 for (GameInfo g : list) gc.add(libGameCard(g, 84));
-                content.addView(libRow(gc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
+                content.addView(libGrid(gc, 84, (w.max ? getWidth() : w.w) / u.dp(1) - 50 - 28), u.lpm(-1, -2, 0, 0, 0, 12));
             }
             if (libTab == 0) {
                 content.addView(libTitle("Rekomendasi game mobile", null), u.lpm(-1, -2, 0, 0, 0, 6));
@@ -4632,6 +4631,21 @@ final class DesktopV3 extends FrameLayout implements Shell {
         paintTabs[0].run();
         draw[0].run();
         return root;
+    }
+
+    /** kisi yang membungkus ke bawah, kolom mengikuti lebar jendela */
+    private View libGrid(List<View> items, int wDp, int availDp) {
+        int cols = Math.max(3, availDp / (wDp + 10));
+        LinearLayout col = u.vbox();
+        LinearLayout row = null;
+        for (int i = 0; i < items.size(); i++) {
+            if (i % cols == 0) {
+                row = u.hbox();
+                col.addView(row, u.lpm(-1, -2, 0, 0, 0, 10));
+            }
+            row.addView(items.get(i), u.lpm(-2, -2, 0, 0, 10, 0));
+        }
+        return col;
     }
 
     private View libRowW(List<View> items, int wDp, int hDp) { return libRowW(items, wDp, hDp, false); }
