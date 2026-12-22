@@ -998,9 +998,17 @@ final class DesktopV3 extends FrameLayout implements Shell {
         desk.addView(cols, lp);
         addWidget(cols.getChildCount());
         animateDesk = false;
+        desk.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { deskRx = ev.getRawX(); deskRy = ev.getRawY(); }
+            return false;
+        });
         desk.setOnLongClickListener(v -> {
-            if (style == WIN) { winDeskMenu(u.dp(40) + leftW, u.dp(40) + topH); return true; }
-            ctxMenu(u.dp(40) + leftW, u.dp(40) + topH, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…"},
+            int[] dl = new int[2];
+            getLocationOnScreen(dl);
+            int mx = (int) Math.max(u.dp(4), Math.min(getWidth() - u.dp(210), deskRx - dl[0]));
+            int my = (int) Math.max(u.dp(4), Math.min(getHeight() - botH - u.dp(250), deskRy - dl[1]));
+            if (style == WIN) { winDeskMenu(mx, my); return true; }
+            ctxMenu(mx, my, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…"},
                     new Runnable[]{host::addApps, () -> open(8), () -> open(9), this::reload, () -> open(4), this::styleMenu});
             return true;
         });
@@ -1721,6 +1729,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final class PointerLayer extends View {
         float cx, cy;
         boolean show;
+        android.graphics.RectF hot;
         final java.util.ArrayList<long[]> rip = new java.util.ArrayList<>();
         final android.graphics.Paint pa = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         PointerLayer(Context c) { super(c); setWillNotDraw(false); }
@@ -1747,6 +1756,15 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 cv.drawCircle((float) r[0], (float) r[1], rad, pa);
             }
             if (!rip.isEmpty()) postInvalidateOnAnimation();
+            if (show && hot != null && store.getb("ptrCursor", false)) {
+                pa.setStyle(android.graphics.Paint.Style.FILL);
+                pa.setColor(0x26FFFFFF);
+                cv.drawRoundRect(hot, u.dp(8), u.dp(8), pa);
+                pa.setStyle(android.graphics.Paint.Style.STROKE);
+                pa.setStrokeWidth(u.dp(2));
+                pa.setColor(0xDDFFFFFF);
+                cv.drawRoundRect(hot, u.dp(8), u.dp(8), pa);
+            }
             if (show && store.getb("ptrCursor", false)) {
                 float k = u.dp(1);
                 android.graphics.Path p = new android.graphics.Path();
@@ -1771,6 +1789,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private PointerLayer ptr;
+    private float deskRx, deskRy;
 
     private PointerLayer ptr() {
         if (ptr == null) { ptr = new PointerLayer(getContext()); addView(ptr, new LayoutParams(-1, -1)); }
@@ -1786,7 +1805,47 @@ final class DesktopV3 extends FrameLayout implements Shell {
         p.show = true;
         vx = e.getX(); vy = e.getY();
         p.cx = vx; p.cy = vy;
+        updateHot();
         p.invalidate();
+    }
+
+    // ---- sorot item yang ditunjuk kursor
+    private boolean hotBlocked;
+    private long hotT;
+
+    private void updateHot() {
+        if (ptr == null) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - hotT < 40) return;
+        hotT = now;
+        hotBlocked = false;
+        View v = hotHit(this, ptr.cx, ptr.cy);
+        if (v == null) { ptr.hot = null; return; }
+        int[] a = new int[2], b = new int[2];
+        v.getLocationInWindow(a);
+        getLocationInWindow(b);
+        float l = a[0] - b[0], t = a[1] - b[1];
+        ptr.hot = new android.graphics.RectF(l, t, l + v.getWidth(), t + v.getHeight());
+    }
+
+    private View hotHit(ViewGroup g, float x, float y) {
+        for (int i = g.getChildCount() - 1; i >= 0; i--) {
+            View c = g.getChildAt(i);
+            if (c == ptr || c.getVisibility() != VISIBLE || c.getAlpha() < 0.05f) continue;
+            float px = x + g.getScrollX() - c.getLeft() - c.getTranslationX();
+            float py = y + g.getScrollY() - c.getTop() - c.getTranslationY();
+            if (px < 0 || py < 0 || px >= c.getWidth() || py >= c.getHeight()) continue;
+            if (c instanceof ViewGroup) {
+                View r = hotHit((ViewGroup) c, px, py);
+                if (r != null || hotBlocked) return r;
+            }
+            if (c.isClickable() || c.isLongClickable()) {
+                boolean big = c.getWidth() > getWidth() * 0.6f || c.getHeight() > getHeight() * 0.6f;
+                if (big || c instanceof EditText) { hotBlocked = true; return null; }
+                return c;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -1828,13 +1887,37 @@ final class DesktopV3 extends FrameLayout implements Shell {
         post(ptrPoll);
     }
 
-    private void synth(int action) {
+    private void synth(int action) { synth(action, vx, vy); }
+
+    private void synth(int action, float x, float y) {
         long t = android.os.SystemClock.uptimeMillis();
         if (action == MotionEvent.ACTION_DOWN) sDown = t;
-        MotionEvent m = MotionEvent.obtain(sDown, t, action, vx, vy, 0);
+        int[] loc = new int[2];
+        getLocationOnScreen(loc);
+        MotionEvent m = MotionEvent.obtain(sDown, t, action, x + loc[0], y + loc[1], 0);
+        m.setLocation(x, y);
         m.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
         dispatchPlain(m);
         m.recycle();
+    }
+
+    /** klik kanan = tahan lama di titik kursor, supaya menu muncul di situ */
+    private void rightClick(final float x, final float y) {
+        vx = x; vy = y;
+        synth(MotionEvent.ACTION_DOWN, x, y);
+        postDelayed(() -> synth(MotionEvent.ACTION_UP, x, y), 750);
+        if (store.getb("ptrClick", false)) ptr().ripple(x, y);
+    }
+
+    private boolean vTwo, vScrollOn, vIgnore, vRightMouse;
+    private long vTwoT;
+    private float ax0, ay0, avx, avy;
+
+    private void avg(MotionEvent e) {
+        float sx0 = 0, sy0 = 0;
+        int n = e.getPointerCount();
+        for (int i = 0; i < n; i++) { sx0 += e.getX(i); sy0 += e.getY(i); }
+        avx = sx0 / n; avy = sy0 / n;
     }
 
     private boolean virtualTouch(MotionEvent e) {
@@ -1845,25 +1928,53 @@ final class DesktopV3 extends FrameLayout implements Shell {
         switch (a) {
             case MotionEvent.ACTION_DOWN:
                 vlx = e.getX(); vly = e.getY(); vTrav = 0; vHold = false; vDownT = e.getEventTime();
+                vTwo = false; vScrollOn = false; vIgnore = false;
                 removeCallbacks(holdRun);
-                holdRun = () -> { if (vTrav < u.dp(8)) { vHold = true; synth(MotionEvent.ACTION_DOWN); } };
+                holdRun = () -> { if (vTrav < u.dp(8) && !vTwo) { vHold = true; synth(MotionEvent.ACTION_DOWN); } };
                 postDelayed(holdRun, 450);
                 break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (e.getPointerCount() == 2 && !vTwo) {
+                    removeCallbacks(holdRun);
+                    if (vHold) { synth(MotionEvent.ACTION_UP); vHold = false; }
+                    vTwo = true; vScrollOn = false; vIgnore = true; vTwoT = e.getEventTime();
+                    avg(e);
+                    ax0 = avx; ay0 = avy;
+                }
+                break;
             case MotionEvent.ACTION_MOVE: {
+                if (vTwo) {
+                    avg(e);
+                    float dx = avx - ax0, dy = avy - ay0;
+                    if (!vScrollOn && Math.abs(dx) + Math.abs(dy) > u.dp(10)) { vScrollOn = true; synth(MotionEvent.ACTION_DOWN, vx, vy); }
+                    if (vScrollOn) synth(MotionEvent.ACTION_MOVE, vx + dx, vy + dy);
+                    break;
+                }
+                if (vIgnore) break;
                 float dx = (e.getX() - vlx) * 1.8f, dy = (e.getY() - vly) * 1.8f;
                 vTrav += Math.abs(e.getX() - vlx) + Math.abs(e.getY() - vly);
                 vlx = e.getX(); vly = e.getY();
                 vx = Math.max(0, Math.min(getWidth() - 1, vx + dx));
                 vy = Math.max(0, Math.min(getHeight() - 1, vy + dy));
-                p.cx = vx; p.cy = vy; p.invalidate();
+                p.cx = vx; p.cy = vy; updateHot(); p.invalidate();
                 if (vHold) synth(MotionEvent.ACTION_MOVE);
                 break;
             }
+            case MotionEvent.ACTION_POINTER_UP:
+                if (vTwo) {
+                    if (vScrollOn) synth(MotionEvent.ACTION_UP, vx + (avx - ax0), vy + (avy - ay0));
+                    else if (e.getEventTime() - vTwoT < 350) rightClick(vx, vy);
+                    vTwo = false; vScrollOn = false;
+                }
+                break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(holdRun);
-                if (vHold) synth(MotionEvent.ACTION_UP);
-                else if (a == MotionEvent.ACTION_UP && vTrav < u.dp(8) && e.getEventTime() - vDownT < 450) {
+                if (vTwo) {
+                    if (vScrollOn) synth(MotionEvent.ACTION_UP, vx + (avx - ax0), vy + (avy - ay0));
+                    vTwo = false; vScrollOn = false;
+                } else if (vHold) synth(MotionEvent.ACTION_UP);
+                else if (!vIgnore && a == MotionEvent.ACTION_UP && vTrav < u.dp(8) && e.getEventTime() - vDownT < 450) {
                     synth(MotionEvent.ACTION_DOWN);
                     synth(MotionEvent.ACTION_UP);
                     if (store.getb("ptrClick", false)) p.ripple(vx, vy);
@@ -1880,7 +1991,18 @@ final class DesktopV3 extends FrameLayout implements Shell {
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (store.getb("ptrCursor", false) && e.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)
                 && e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE) return virtualTouch(e);
-        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) ptrMove(e, false);
+        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) {
+            ptrMove(e, false);
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && (e.getButtonState() & MotionEvent.BUTTON_SECONDARY) != 0) {
+                vRightMouse = true;
+                rightClick(e.getX(), e.getY());
+                return true;
+            }
+            if (vRightMouse) {
+                if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) vRightMouse = false;
+                return true;
+            }
+        }
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN && store.getb("ptrClick", false)) ptr().ripple(e.getX(), e.getY());
         return dispatchPlain(e);
     }
