@@ -4046,7 +4046,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
             {"Wuthering Waves", "RPG aksi", "0xFF1E1B4B", "0xFF818CF8"},
             {"Pokemon GO", "Petualangan nyata", "0xFF15803D", "0xFF86EFAC"},
             {"Pokemon UNITE", "MOBA 5v5", "0xFF1D4ED8", "0xFFFDE047"},
-            {"Clash Royale", "Strategi kartu", "0xFF1E40AF", "0xFFFBBF24"},
             {"Candy Crush Saga", "Teka-teki", "0xFFBE185D", "0xFFFDA4AF"},
             {"Among Us", "Permainan sosial", "0xFF9F1239", "0xFF67E8F9"},
             {"Marvel Snap", "Kartu cepat", "0xFF581C87", "0xFFF0ABFC"},
