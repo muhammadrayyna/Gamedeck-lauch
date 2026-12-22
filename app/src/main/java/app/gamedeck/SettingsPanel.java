@@ -271,6 +271,7 @@ final class SettingsPanel extends FrameLayout {
             hint("Meniru tata letak sistem operasi populer, tanpa memakai logo atau ikon aslinya.");
             String[] sd = {"Bilah tugas, menu Start, ikon di tengah", "Menu atas, dock yang membesar, Launchpad", "Panel atas, dock kiri, Aktivitas", "Rak bawah, peluncur gelembung", "Bilah abu-abu bertepi timbul, gaya lawas"};
             for (int i = 0; i < DesktopV3.STYLES.length; i++) {
+                if (!DesktopV3.styleAllowed(i)) continue;
                 final int k = i;
                 LinearLayout r = choiceV("\u25A2", DesktopV3.STYLES[i], sd[i], store.geti("osStyle", 0) == i);
                 r.setOnClickListener(v -> {
@@ -343,7 +344,7 @@ final class SettingsPanel extends FrameLayout {
         pane.addView(Manual.accordion(getContext(), u, Manual.NEW), u.lpm(-1, -2, 0, 0, 0, 10));
         sect("Fitur");
         hint((embedded ? "" : "\u2022 Rak game dan beranda berkartu, dengan mode Jelajah, Handheld, Gamepad\n")
-                + "\u2022 Desktop PC: Windows, Mac, Ubuntu, Chromebook, dan klasik (tanpa logo aslinya)\n"
+                + "\u2022 Desktop PC: Windows dan Mac (tanpa logo aslinya)\n"
                 + "\u2022 Studio: tema, warna, latar foto atau video, banner, ikon\n"
                 + "\u2022 Browser dan Berkas bawaan, tanpa keluar dari AQXO\n"
                 + "\u2022 Miru: pendamping yang muncul sendiri dan bisa mengatur app lewat chat");

@@ -64,7 +64,7 @@ final class Bot {
             "Tahan aku saat sedang muncul untuk membuka chat ini.",
             "Di Studio kamu bisa memasang foto atau video sebagai latar.",
             "Ketik \"ganti tema\" di sini untuk mengubah warna app.",
-            "Ganti gaya Desktop (Windows, Mac, Ubuntu, Chromebook, klasik) di Pengaturan > Tampilan.",
+            "Ganti gaya Desktop (Windows atau Mac) di Pengaturan > Personalisasi.",
             "Browser dan Berkas ada di desktop. Ketik \"browser\" atau \"berkas\" di sini juga bisa.",
             "Menu \u2261 di pojok atas punya pintasan cepat, termasuk Tambah aplikasi.",
             "Ketik \"ingatkan 10 menit istirahat\" dan aku akan muncul mengingatkanmu.",
@@ -261,7 +261,7 @@ final class Bot {
     private static final String[] TOUR_DESK = {
             "Selamat datang di mode Desktop! \uD83D\uDDA5\n\nTur ini ${n} langkah singkat. Ketuk Lanjut kapan saja.\n\nDesktop adalah beranda bergaya komputer. Ikon di sana membuka game dan halaman aplikasi.",
             "HALAMAN bawaan:\n\u2022 Pustaka: semua game\n\u2022 Statistik: kebiasaan main\n\u2022 Fokus: tanpa gangguan\n\u2022 Studio: tampilan\n\u2022 Album: foto\n\u2022 Pengaturan\n\u2022 Browser dan Berkas\n\nMenu \u2261 di pojok atas punya pintasan cepat.",
-            "GAYA DESKTOP (Pengaturan > Tampilan):\n\u2022 Windows\n\u2022 Mac\n\u2022 Ubuntu\n\u2022 Chromebook\n\u2022 Klasik\n\nCoba ketik di sini: gaya mac",
+            "GAYA DESKTOP (Pengaturan > Personalisasi):\n\u2022 Windows\n\u2022 Mac\n\nCoba ketik di sini: gaya mac",
             "STUDIO mengatur penampilan:\n\u2022 Latar: polos, warna, aurora, foto, video\n\u2022 Desktop: gaya dan ikon\n\u2022 Karakter: Miru atau foto sendiri\n\u2022 Tema",
             "PENGATURAN berisi:\n\u2022 Username\n\u2022 Miru\n\u2022 Widget jam\n\u2022 Rak aplikasi\n\u2022 Alat bawaan\n\u2022 Suara\n\nAda juga Panduan manual lengkap di sana.",
             "AKU, MIRU, muncul sebagai bubble untuk menyapa dan memberi saran.\n\u2022 Atur seberapa sering: Pengaturan > Akun dan Miru\n\u2022 Tahan aku saat muncul untuk membuka chat ini",
@@ -290,7 +290,7 @@ final class Bot {
 
     private static final String[][] TOPIC_DESK = {
             {"studio", "Studio mengatur penampilan: Latar (polos, warna, aurora, foto, video), Desktop (gaya dan ikon), Karakter (Miru atau foto sendiri), dan Tema. Buka lewat ikon Studio atau ketik \"buka studio\"."},
-            {"gaya|windows|mac|ubuntu|chromebook|klasik", "Gaya desktop meniru tata letak sistem populer tanpa logo aslinya: Windows (bilah tugas), Mac (menu atas dan dock), Ubuntu (panel dan dock kiri), Chromebook (rak bawah), Klasik (gaya lawas). Ganti di Pengaturan > Gaya desktop."},
+            {"gaya|windows|mac|ubuntu|chromebook|klasik", "Gaya desktop meniru tata letak sistem populer tanpa logo aslinya: Windows (bilah tugas) dan Mac (menu atas dan dock). Ganti di Pengaturan > Gaya desktop."},
             {"widget", "Widget jam adalah kotak jam, tanggal, sapaan, dan baterai di sudut desktop. Model, posisi, dan ukurannya diatur di Pengaturan > Widget jam."},
             {"fokus", "Fokus membisukan gangguan saat main. Butuh izin Jangan ganggu; app akan memintanya saat pertama dinyalakan."},
             {"statistik", "Statistik menampilkan kebiasaan mainmu, seperti game yang sering dibuka dan waktu terakhir main."},

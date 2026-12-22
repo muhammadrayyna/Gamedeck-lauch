@@ -38,6 +38,8 @@ import java.util.List;
 final class DesktopV3 extends FrameLayout implements Shell {
     static final int WIN = 0, MAC = 1, UBU = 2, CHR = 3, CLS = 4;
     static final String[] STYLES = {"Windows", "Mac", "Ubuntu", "Chromebook", "Klasik"};
+    /** hanya Windows dan Mac yang ditawarkan; gaya lain disimpan di kode tetapi tidak bisa dipilih */
+    static boolean styleAllowed(int i) { return i == 0 || i == 1; }
     private static final String[] TITLES = {"Desktop", "Pustaka", "Statistik", "Fokus", "Studio", "Album", "Pengaturan", "Miru", "Browser", "Berkas", "Konsol"};
     private static final String[] GLYPH = {"⌂", "▦", "▲", "◎", "✦", "▣", "⚙", "♥", "◍", "▤", "◈"};
     private static final int[][] STYLE_WALL = {
@@ -110,7 +112,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     /** ikon garis buatan sendiri (digambar dengan kanvas, tanpa font) */
-    private final class GIcon extends View {
+    static final class GIcon extends View {
         private final int type, color;
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         GIcon(Context c, int type, int color) { super(c); this.type = type; this.color = color; }
@@ -256,6 +258,48 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     cv.drawLine(cx, cy + s * 0.3f, cx, cy - s * 0.3f, p);
                     cv.drawLine(cx + s * 0.25f, cy + s * 0.3f, cx + s * 0.25f, cy - s * 0.15f, p);
                     break;
+                case 26:
+                    cv.drawLine(cx, cy + r * 0.9f, cx, cy - r * 0.9f, p);
+                    cv.drawLine(cx - r * 0.7f, cy - r * 0.2f, cx, cy - r * 0.9f, p);
+                    cv.drawLine(cx + r * 0.7f, cy - r * 0.2f, cx, cy - r * 0.9f, p);
+                    break;
+                case 27:
+                    cv.drawLine(cx + r * 0.4f, cy - r * 0.95f, cx - r * 0.5f, cy, p);
+                    cv.drawLine(cx - r * 0.5f, cy, cx + r * 0.4f, cy + r * 0.95f, p);
+                    break;
+                case 28:
+                    cv.drawLine(cx - r * 0.4f, cy - r * 0.95f, cx + r * 0.5f, cy, p);
+                    cv.drawLine(cx + r * 0.5f, cy, cx - r * 0.4f, cy + r * 0.95f, p);
+                    break;
+                case 29:
+                    cv.drawLine(cx, cy - r * 0.9f, cx, cy + r * 0.45f, p);
+                    cv.drawLine(cx - r * 0.65f, cy - r * 0.2f, cx, cy + r * 0.45f, p);
+                    cv.drawLine(cx + r * 0.65f, cy - r * 0.2f, cx, cy + r * 0.45f, p);
+                    cv.drawLine(cx - r * 0.9f, cy + r * 0.95f, cx + r * 0.9f, cy + r * 0.95f, p);
+                    break;
+                case 31: {
+                    android.graphics.RectF ir = new android.graphics.RectF(cx - r * 1.0f, cy - r * 0.8f, cx + r * 1.0f, cy + r * 0.8f);
+                    cv.drawRoundRect(ir, s * 0.08f, s * 0.08f, p);
+                    cv.drawLine(cx - r * 0.9f, cy + r * 0.6f, cx - r * 0.2f, cy - r * 0.1f, p);
+                    cv.drawLine(cx - r * 0.2f, cy - r * 0.1f, cx + r * 0.9f, cy + r * 0.7f, p);
+                    cv.drawCircle(cx + r * 0.45f, cy - r * 0.35f, s * 0.05f, p);
+                    break;
+                }
+                case 32:
+                    cv.drawLine(cx + r * 0.45f, cy - r * 0.9f, cx + r * 0.45f, cy + r * 0.55f, p);
+                    cv.drawLine(cx + r * 0.45f, cy - r * 0.9f, cx - r * 0.5f, cy - r * 0.6f, p);
+                    cv.drawLine(cx - r * 0.5f, cy - r * 0.6f, cx - r * 0.5f, cy + r * 0.75f, p);
+                    cv.drawCircle(cx + r * 0.2f, cy + r * 0.6f, r * 0.3f, p);
+                    cv.drawCircle(cx - r * 0.75f, cy + r * 0.8f, r * 0.3f, p);
+                    break;
+                case 33: {
+                    android.graphics.RectF dr = new android.graphics.RectF(cx - r * 1.1f, cy - r * 0.55f, cx + r * 1.1f, cy + r * 0.55f);
+                    cv.drawRoundRect(dr, s * 0.1f, s * 0.1f, p);
+                    cv.drawLine(cx - r * 0.8f, cy + r * 0.2f, cx + r * 0.3f, cy + r * 0.2f, p);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawCircle(cx + r * 0.7f, cy + r * 0.2f, s * 0.05f, p);
+                    break;
+                }
                 case 21:
                     cv.drawLine(cx - r * 0.95f, cy + r * 0.4f, cx, cy - r * 0.5f, p);
                     cv.drawLine(cx, cy - r * 0.5f, cx + r * 0.95f, cy + r * 0.4f, p);
@@ -347,7 +391,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         this.u = ui;
         this.store = store;
         this.host = host;
-        this.style = Math.max(0, Math.min(STYLES.length - 1, store.geti("osStyle", 0)));
+        int st0 = Math.max(0, Math.min(STYLES.length - 1, store.geti("osStyle", 0)));
+        if (!styleAllowed(st0)) { st0 = 0; store.puti("osStyle", 0); }
+        this.style = st0;
         setBackgroundColor(ui.bg);
         setClipChildren(false);
 
@@ -1168,13 +1214,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void styleMenu() {
-        String[] names = new String[STYLES.length];
-        Runnable[] acts = new Runnable[STYLES.length];
-        for (int i = 0; i < STYLES.length; i++) {
-            final int k = i;
-            names[i] = (i == style ? "✓  " : "     ") + "Gaya " + STYLES[i];
-            acts[i] = () -> setStyle(k);
-        }
+        String[] names = {(style == 0 ? "✓  " : "     ") + "Gaya " + STYLES[0], (style == 1 ? "✓  " : "     ") + "Gaya " + STYLES[1]};
+        Runnable[] acts = {() -> setStyle(0), () -> setStyle(1)};
         ctxMenu(u.dp(60) + leftW, u.dp(30) + topH, names, acts);
     }
 
@@ -4442,7 +4483,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         opt.addView(chipHost, u.lp(0, -2, 1f));
         final LinearLayout viewBtns = u.hbox();
         opt.addView(viewBtns);
-        main.addView(opt, u.lpm(-1, -2, 0, 0, 0, 8));
+        main.addView(opt, u.lpm(-1, -2, 0, 0, 0, 6));
 
         final LinearLayout content = u.vbox();
         ScrollView sv = new ScrollView(getContext());
@@ -4459,7 +4500,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(0x33000000);
-        bar.setPadding(u.dp(14), u.dp(5), u.dp(14), u.dp(5));
+        bar.setPadding(u.dp(14), u.dp(5), u.dp(14), u.dp(14));
         if (lastG != null) {
             bar.addView(dockIcon(lastG, 28), new LinearLayout.LayoutParams(u.dp(28), u.dp(28)));
             LinearLayout bt = u.vbox();
@@ -4519,7 +4560,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 c.setBackground(u.rr(i == libSort ? u.accent : 0x22FFFFFF, 8));
                 c.setOnClickListener(v -> { host.tick(); libSort = k; paintTabs[0].run(); draw[0].run(); });
                 u.press(c);
-                chipHost.addView(c, u.lpm(-2, u.dp(34), 0, 0, 8, 0));
+                chipHost.addView(c, u.lpm(-2, u.dp(30), 0, 0, 8, 0));
             }
             viewBtns.removeAllViews();
             for (int i = 0; i < 2; i++) {
@@ -4528,7 +4569,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 vb.setBackground(u.rr(libList == list ? 0x33FFFFFF : 0x00000000, 6));
                 vb.addView(new GIcon(getContext(), list ? 17 : 6, libList == list ? u.text : u.muted), new FrameLayout.LayoutParams(u.dp(16), u.dp(16), Gravity.CENTER));
                 vb.setOnClickListener(v -> { host.tick(); libList = list; paintTabs[0].run(); draw[0].run(); });
-                viewBtns.addView(vb, u.lpm(u.dp(38), u.dp(34), 0, 0, 4, 0));
+                viewBtns.addView(vb, u.lpm(u.dp(36), u.dp(30), 0, 0, 4, 0));
             }
         };
         draw[0] = () -> {
@@ -4548,7 +4589,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 content.addView(libTitle("Rekomendasi game mobile", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> bn = new ArrayList<>();
                 for (int i = 0; i < 8; i++) bn.add(libPromoBanner(PROMO[i]));
-                content.addView(libRowW(bn, bannerW, 104, true), u.lpm(-1, -2, 0, 0, 0, 12));
+                content.addView(libRowW(bn, bannerW, 92, true), u.lpm(-1, -2, 0, 0, 0, 12));
                 content.addView(libTitle("Lainnya untuk dicoba", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> pc = new ArrayList<>();
                 for (int i = 8; i < PROMO.length; i++) pc.add(libPromoCard(PROMO[i], 84));
@@ -4569,7 +4610,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     content.addView(libTitle("Terakhir dimainkan", null), u.lpm(-1, -2, 0, 0, 0, 6));
                     List<View> bn = new ArrayList<>();
                     for (int i = 0; i < Math.min(4, rec.size()); i++) bn.add(libBanner(rec.get(i)));
-                    content.addView(libRowW(bn, bannerW, 104), u.lpm(-1, -2, 0, 0, 0, 12));
+                    content.addView(libRowW(bn, bannerW, 92), u.lpm(-1, -2, 0, 0, 0, 12));
                 }
             }
             content.addView(libTitle(libTab == 1 ? "Aplikasi" : libTab == 2 ? "Favorit" : "Game kamu", list.size() + ""), u.lpm(-1, -2, 0, 0, 0, 6));
@@ -4584,7 +4625,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 content.addView(libTitle("Rekomendasi game mobile", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> pc = new ArrayList<>();
                 for (int i = 0; i < 10; i++) pc.add(libPromoBanner(PROMO[i]));
-                content.addView(libRowW(pc, bannerW, 104, true), u.lpm(-1, -2, 0, 0, 0, 12));
+                content.addView(libRowW(pc, bannerW, 92, true), u.lpm(-1, -2, 0, 0, 0, 12));
             }
         };
         onType(et, () -> { libQuery = et.getText().toString(); draw[0].run(); });

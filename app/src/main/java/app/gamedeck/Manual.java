@@ -10,7 +10,7 @@ final class Manual {
     private Manual() { }
 
     static final String[][] NEW = {
-            {"Mode Konsol dan Desktop", "\u2022 Pilih mode saat pertama membuka AQXO.\n\u2022 Konsol: rak layar penuh, banner video, 30 warna tema, kategori, dan favorit.\n\u2022 Desktop: lima gaya (Windows, Mac, Ubuntu, Chromebook, Klasik)."},
+            {"Mode Konsol dan Desktop", "\u2022 Pilih mode saat pertama membuka AQXO.\n\u2022 Konsol: rak layar penuh, banner video, 30 warna tema, kategori, dan favorit.\n\u2022 Desktop: dua gaya (Windows dan Mac)."},
             {"95 pencapaian", "\u2022 Dari yang mudah sampai yang butuh berbulan-bulan.\n\u2022 Buka lewat \u2605 di Konsol."},
             {"Miru memandu", "\u2022 Ketik tur untuk panduan tiap mode.\n\u2022 Ketik jelaskan <topik> untuk arti sebuah setelan.\n\u2022 Ketik rekap untuk ringkasan mainmu."},
             {"Panduan manual", "\u2022 Ada di Pengaturan, lengkap bab demi bab."},
@@ -34,7 +34,7 @@ final class Manual {
     static final String[][] DESK = {
             {"Memulai", "\u2022 Desktop adalah beranda bergaya komputer.\n\u2022 Ikon membuka game dan halaman aplikasi.\n\u2022 Menu \u2261 di pojok atas berisi pintasan cepat, termasuk Tambah aplikasi."},
             {"Halaman bawaan", "\u2022 Pustaka: semua game\n\u2022 Statistik: kebiasaan main\n\u2022 Fokus: mode tanpa gangguan (butuh izin Jangan ganggu)\n\u2022 Studio: tampilan\n\u2022 Album: foto\n\u2022 Browser dan Berkas"},
-            {"Gaya desktop", "\u2022 Windows, Mac, Ubuntu, Chromebook, atau Klasik.\n\u2022 Mengubah tata letak: bilah tugas, dock, panel, atau rak.\n\u2022 Ganti di Pengaturan > Tampilan > Gaya desktop."},
+            {"Gaya desktop", "\u2022 Windows atau Mac.\n\u2022 Mengubah tata letak: bilah tugas, dock, panel, atau rak.\n\u2022 Ganti di Pengaturan > Tampilan > Gaya desktop."},
             {"Studio", "\u2022 Latar: polos, warna, aurora, foto, video.\n\u2022 Desktop: gaya dan ikon.\n\u2022 Karakter: Miru atau foto sendiri.\n\u2022 Tema: tiap tema punya pengaturannya sendiri."},
             {"Widget jam", "\u2022 Kotak jam, tanggal, sapaan, dan baterai di sudut desktop.\n\u2022 Model, posisi, dan ukuran diatur di Pengaturan > Tampilan."},
             {"Rak aplikasi", "\u2022 Pilih aplikasi terpasang yang tampil di beranda dan desktop.\n\u2022 Pengaturan > Aplikasi dan alat > Tambah aplikasi ke rak."},

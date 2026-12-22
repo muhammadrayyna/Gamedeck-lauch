@@ -59,10 +59,10 @@ final class WinExplorer extends FrameLayout {
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(0, 0, 0, u.dp(4));
-        bar.addView(tool("\u2039", () -> go(back, fwd)), u.lpm(u.dp(28), u.dp(28), 0, 0, 2, 0));
-        bar.addView(tool("\u203A", () -> go(fwd, back)), u.lpm(u.dp(28), u.dp(28), 0, 0, 2, 0));
-        bar.addView(tool("\u2191", this::up), u.lpm(u.dp(28), u.dp(28), 0, 0, 2, 0));
-        bar.addView(tool("\u21BB", this::render), u.lpm(u.dp(28), u.dp(28), 0, 0, 6, 0));
+        bar.addView(tool(27, () -> go(back, fwd)), u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
+        bar.addView(tool(28, () -> go(fwd, back)), u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
+        bar.addView(tool(26, this::up), u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
+        bar.addView(tool(1, this::render), u.lpm(u.dp(34), u.dp(34), 0, 0, 8, 0));
         crumb = u.tv("Beranda", 11, u.text, false);
         crumb.setSingleLine(true);
         crumb.setEllipsize(TextUtils.TruncateAt.START);
@@ -102,6 +102,17 @@ final class WinExplorer extends FrameLayout {
         addView(col, new LayoutParams(-1, -1));
         render();
     }
+
+    private View tool(int type, Runnable r) {
+        FrameLayout f = new FrameLayout(c);
+        f.addView(new DesktopV3.GIcon(c, type, u.text), new FrameLayout.LayoutParams(u.dp(18), u.dp(18), Gravity.CENTER));
+        f.setBackground(u.rr(0x14FFFFFF, 8));
+        f.setOnClickListener(v -> r.run());
+        u.press(f);
+        return f;
+    }
+
+    private static final int[] QI = {29, 17, 31, 32, 16};
 
     private TextView tool(String g, Runnable r) {
         TextView t = u.tv(g, 15, u.text, true);
@@ -172,24 +183,24 @@ final class WinExplorer extends FrameLayout {
 
     private void sidebar() {
         side.removeAllViews();
-        side.addView(sideItem("\u2302", "Beranda", cur == null, () -> nav(null)));
+        side.addView(sideItem(14, "Beranda", cur == null, () -> nav(null)));
         for (int i = 0; i < QUICK.length; i++) {
             final File f = quick(i);
-            side.addView(sideItem(QUICK[i][2], QUICK[i][0], f.equals(cur), () -> nav(f)));
+            side.addView(sideItem(QI[i], QUICK[i][0], f.equals(cur), () -> nav(f)));
         }
         View sep = new View(c);
         sep.setBackgroundColor(0x22FFFFFF);
         side.addView(sep, u.lpm(-1, 1, 4, 6, 4, 6));
         final File root = Environment.getExternalStorageDirectory();
-        side.addView(sideItem("\u25A3", "PC Ini", root.equals(cur), () -> nav(root)));
+        side.addView(sideItem(3, "PC Ini", root.equals(cur), () -> nav(root)));
     }
 
-    private View sideItem(String g, String label, boolean on, final Runnable r) {
+    private View sideItem(int type, String label, boolean on, final Runnable r) {
         LinearLayout h = u.hbox();
         h.setGravity(Gravity.CENTER_VERTICAL);
-        h.setPadding(u.dp(8), u.dp(7), u.dp(6), u.dp(7));
-        if (on) h.setBackground(u.rr(0x22FFFFFF, 6));
-        h.addView(u.tv(g, 12, u.accent, true), u.lpm(u.dp(18), -2, 0, 0, 6, 0));
+        h.setPadding(u.dp(10), u.dp(9), u.dp(6), u.dp(9));
+        if (on) h.setBackground(u.rr(0x22FFFFFF, 8));
+        h.addView(new DesktopV3.GIcon(c, type, u.accent), u.lpm(u.dp(18), u.dp(18), 0, 0, 10, 0));
         TextView t = u.tv(label, 11, u.text, on);
         t.setSingleLine(true);
         h.addView(t);
@@ -237,7 +248,7 @@ final class WinExplorer extends FrameLayout {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(u.dp(10), u.dp(10), u.dp(10), u.dp(10));
         card.setBackground(u.rr(0x14FFFFFF, 8));
-        card.addView(u.tv("\u25A3", 26, u.accent, true), u.lpm(-2, -2, 0, 0, 10, 0));
+        card.addView(new DesktopV3.GIcon(c, 33, u.accent), u.lpm(u.dp(34), u.dp(34), 0, 0, 12, 0));
         LinearLayout tx = u.vbox();
         tx.addView(u.tv("Penyimpanan internal", 12, u.text, true));
         try {
