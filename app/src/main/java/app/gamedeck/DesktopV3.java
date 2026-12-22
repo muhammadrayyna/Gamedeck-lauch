@@ -2214,31 +2214,23 @@ final class DesktopV3 extends FrameLayout implements Shell {
     // ---- Jendela Pengaturan gaya Windows
     private boolean winAllApps;
     private int wsCat = 0;
-    private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Pembaruan AQXO",
-            "Miru dan bahasa", "Tampilan lanjutan", "Aplikasi dan alat", "Suara dan layar", "Tema, LED, font", "Panduan", "Tentang"};
+    private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Panduan", "Tentang & pembaruan"};
     private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB"};
 
     private String wsQuery = "";
     private Runnable wsRefresh;
     private EditText wsSearchEt;
-    private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 9, 7, 3, 6, 10, 11, 12, 13};
-    private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFF8BE28B,
-            0xFFFF7BAC, 0xFF4FC3F7, 0xFF6EA8FF, 0xFFB38CFF, 0xFFFFC857, 0xFFFF8A65, 0xFF9AA5B8};
+    private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 12, 13};
+    private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFFFF8A65, 0xFF8BE28B};
     private static final String[] WS_KEY = {
-            "Suara, tampilan, baterai, penyimpanan, tentang",
+            "Suara, efek suara, tampilan, baterai, penyimpanan",
             "Bluetooth, Wi-Fi, pencetak, gamepad",
-            "Tema, warna, wallpaper, ikon, bilah tugas, gaya desktop",
-            "Aplikasi dan game",
-            "Profil dan akun",
-            "Waktu, tanggal, bahasa",
-            "Pembaruan dan versi",
-            "Username, bahasa AQXO, pengaturan Miru",
-            "Widget jam, mode AQXO, gaya desktop",
-            "Rak aplikasi, browser dan berkas bawaan",
-            "Efek suara menu",
-            "Tema, LED, font, jam, intro",
-            "Tur dan panduan setiap bagian",
-            "Versi, fitur, privasi, pengembang"};
+            "Tema, warna, wallpaper, ikon, bilah tugas, gaya desktop, widget jam, mode, LED, font, intro",
+            "Aplikasi, game, rak, folder, browser, berkas",
+            "Username, bahasa AQXO, Miru, profil",
+            "Waktu, tanggal, zona, bahasa",
+            "Tur Miru dan panduan setiap mode",
+            "Versi, pembaruan, fitur, privasi, pengembang"};
 
     private void wsClearSearch() {
         wsQuery = "";
@@ -2408,6 +2400,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 android.widget.SeekBar sb = volumeBar();
                 pane.addView(wsRow("Suara", "Volume media", null, null));
                 pane.addView(sb, u.lpm(-1, -2, 8, 0, 8, 6));
+                embed(pane, 3);
                 pane.addView(wsRow("Tampilan", "Resolusi, kecerahan, orientasi (pengaturan sistem)", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DISPLAY_SETTINGS)));
                 String bt = batteryText();
                 pane.addView(wsRow("Baterai", bt.isEmpty() ? "Tidak diketahui" : bt, null, () -> sysPanel(Intent.ACTION_POWER_USAGE_SUMMARY)));
@@ -2449,44 +2442,43 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 pane.addView(u.slider("", 30, 100, store.geti("barAlpha", 100), "%", v -> { store.puti("barAlpha", v); applyBarAlpha(); }), u.lpm(-1, -2, 8, 0, 8, 4));
                 pane.addView(wsRow("Ikon di desktop", "Tambah, hapus. Geser dengan jari untuk mengatur", wsBtn("Atur"), () -> winPicker(true)));
                 pane.addView(wsRow("Ikon di bilah tugas", "Tahan ikon lalu geser untuk memindah", wsBtn("Atur"), () -> winPicker(false)));
-                pane.addView(wsRow("Gaya desktop", "Windows, Mac, Ubuntu, Chromebook, Klasik", wsBtn("Ganti"), this::styleMenu));
+                embed(pane, 1);
+                pane.addView(u.tv("Tema, LED, font, jam, intro", 14, u.text, true), u.lpm(-2, -2, 4, 14, 0, 6));
+                View adv = host.advanced();
+                if (adv != null) pane.addView(adv, u.lpm(-1, -2, 4, 0, 4, 12));
                 break;
             }
             case 3:
-                pane.addView(wsRow("Tambah aplikasi", "Pilih aplikasi untuk ditampilkan di desktop", wsBtn("Tambah"), host::addApps));
                 pane.addView(wsRow("Folder game", "Atur folder yang dipindai", wsBtn("Pilih"), host::pickFolder));
                 pane.addView(wsRow("Aplikasi terpasang", "Kelola aplikasi di sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_APPLICATION_SETTINGS)));
+                embed(pane, 2);
                 break;
             case 4:
                 pane.addView(wsRow(who(), "Akun lokal \u00B7 Administrator", null, null));
-                pane.addView(wsRow("Info Anda", "Nama dan foto profil", wsBtn("Ubah"), () -> { wsCat = 7; refresh.run(); }));
+                embed(pane, 0);
                 break;
             case 5:
                 pane.addView(wsRow("Tanggal & waktu", new java.text.SimpleDateFormat("EEEE, d MMMM yyyy \u00B7 HH:mm", new java.util.Locale("id", "ID")).format(new java.util.Date()), wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_DATE_SETTINGS)));
                 pane.addView(wsRow("Zona waktu", java.util.TimeZone.getDefault().getID(), null, null));
                 pane.addView(wsRow("Bahasa & wilayah", "Bahasa tampilan sistem", wsBtn("Buka"), () -> sysPanel(android.provider.Settings.ACTION_LOCALE_SETTINGS)));
-                pane.addView(wsRow("Bahasa AQXO", "Indonesia / English", wsBtn("Buka"), () -> { wsCat = 7; refresh.run(); }));
+                pane.addView(wsRow("Bahasa AQXO", "Indonesia / English, diatur di Akun", wsBtn("Buka"), () -> { wsCat = 4; refresh.run(); }));
                 break;
-            case 7: case 8: case 9: case 10: case 12: case 13: {
-                int sc = wsCat == 7 ? 0 : wsCat == 8 ? 1 : wsCat == 9 ? 2 : wsCat == 10 ? 3 : wsCat == 12 ? 4 : 5;
-                View sp = host.settingsPane(sc, this, () -> { Win sw = find(6); if (sw != null) close(sw); });
-                if (sp != null) pane.addView(sp, u.lpm(-1, -2, 4, 0, 4, 12));
+            case 6:
+                embed(pane, 4);
                 break;
-            }
-            case 11: {
-                View adv = host.advanced();
-                if (adv != null) pane.addView(adv, u.lpm(-1, -2, 4, 0, 4, 12));
-                break;
-            }
             default: {
-                String ver = "?";
-                try { ver = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { }
-                pane.addView(wsRow("AQXO versi " + ver, "oleh Ryn0", null, null));
-                                pane.addView(wsRow("Unduh versi terbaru", "Buka halaman rilis di browser", wsBtn("Buka"), () -> {
+                embed(pane, 5);
+                pane.addView(wsRow("Unduh versi terbaru", "Buka halaman rilis di browser", wsBtn("Buka"), () -> {
                     try { Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/muhammadrayyna/Gamedeck-lauch/releases")); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); } catch (Exception e) { toast("Tidak bisa membuka browser"); }
                 }));
             }
         }
+    }
+
+    /** menanam isi kategori dari layar Pengaturan lama ke jendela, tanpa menutup jendela */
+    private void embed(LinearLayout pane, int cat) {
+        View sp = host.settingsPane(cat, this, null);
+        if (sp != null) pane.addView(sp, u.lpm(-1, -2, 4, 0, 4, 12));
     }
 
     private void wsWall(LinearLayout pane, final Runnable refresh) {

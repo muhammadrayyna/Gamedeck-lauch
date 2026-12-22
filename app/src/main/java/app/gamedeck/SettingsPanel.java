@@ -1,6 +1,7 @@
 package app.gamedeck;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -129,14 +130,94 @@ final class SettingsPanel extends FrameLayout {
         }
     }
 
+    // ---- gaya Windows untuk isi yang ditanam di jendela Pengaturan desktop
+    private View chipsV(String[] names, int sel, final java.util.function.IntConsumer cb) {
+        if (!embedded) return u.chips(names, sel, cb);
+        final LinearLayout h = u.hbox();
+        final int[] cur = {sel};
+        final Runnable paint = () -> {
+            for (int i = 0; i < h.getChildCount(); i++) {
+                TextView t = (TextView) h.getChildAt(i);
+                boolean on = i == cur[0];
+                t.setTextColor(on ? 0xFF05060A : u.text);
+                t.setBackground(u.rr(on ? u.accent : 0x22FFFFFF, 8));
+            }
+        };
+        for (int i = 0; i < names.length; i++) {
+            final int k = i;
+            TextView t = u.tv(names[i], 11, u.text, true);
+            t.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
+            t.setOnClickListener(v -> { cur[0] = k; paint.run(); cb.accept(k); });
+            u.press(t);
+            h.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
+        }
+        paint.run();
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(h);
+        return hs;
+    }
+
+    private LinearLayout card(String title, String sub) {
+        LinearLayout row = u.hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(u.dp(14), u.dp(11), u.dp(14), u.dp(11));
+        row.setBackground(u.rr(0x16FFFFFF, 8));
+        LinearLayout tx = u.vbox();
+        tx.addView(u.tv(title, 13, u.text, false));
+        if (sub != null) tx.addView(u.tv(sub, 11, u.muted, false));
+        row.addView(tx, u.lp(0, -2, 1f));
+        return row;
+    }
+
+    private LinearLayout toggleV(String title, String sub, boolean on, final java.util.function.Consumer<Boolean> cb) {
+        if (!embedded) return u.toggle(title, sub, on, cb);
+        final boolean[] st = {on};
+        LinearLayout row = card(title, sub);
+        final FrameLayout track = new FrameLayout(getContext());
+        final View knob = new View(getContext());
+        knob.setBackground(u.rr(0xFFFFFFFF, 8));
+        track.addView(knob, new FrameLayout.LayoutParams(u.dp(14), u.dp(14), Gravity.CENTER_VERTICAL));
+        final Runnable paint = () -> {
+            track.setBackground(u.rr(st[0] ? u.accent : 0x44FFFFFF, 11));
+            FrameLayout.LayoutParams kp = (FrameLayout.LayoutParams) knob.getLayoutParams();
+            kp.leftMargin = st[0] ? u.dp(23) : u.dp(4);
+            knob.setLayoutParams(kp);
+        };
+        paint.run();
+        row.addView(track, new LinearLayout.LayoutParams(u.dp(42), u.dp(22)));
+        row.setOnClickListener(v -> { st[0] = !st[0]; paint.run(); cb.accept(st[0]); });
+        u.press(row);
+        return row;
+    }
+
+    private LinearLayout choiceV(String glyph, String title, String sub, boolean on) {
+        if (!embedded) return u.choice(glyph, title, sub, on);
+        LinearLayout row = card(title, sub);
+        GradientDrawable g = u.rr(on ? (u.accent & 0xFFFFFF) | 0x26000000 : 0x16FFFFFF, 8);
+        if (on) g.setStroke(u.dp(1), u.accent);
+        row.setBackground(g);
+        row.addView(u.tv(on ? "\u25CF" : "\u25CB", 14, on ? u.accent : u.muted, true));
+        return u.press(row);
+    }
+
     private void add(View v) { pane.addView(v, u.lpm(-1, -2, 0, 0, 0, 8)); }
 
-    private void sect(String s) { pane.addView(u.tv(s.toUpperCase(), 11, u.accent, true), u.lpm(-2, -2, 2, 10, 0, 4)); }
+    private void sect(String s) {
+        if (embedded) pane.addView(u.tv(s, 14, u.text, true), u.lpm(-2, -2, 4, 12, 0, 6));
+        else pane.addView(u.tv(s.toUpperCase(), 11, u.accent, true), u.lpm(-2, -2, 2, 10, 0, 4));
+    }
 
     private void hint(String s) { pane.addView(u.tv(s, 11, u.muted, false), u.lpm(-1, -2, 2, 0, 0, 8)); }
 
     private TextView action(String label, boolean primary, final Runnable r) {
         TextView b = u.button(label, primary);
+        if (embedded) {
+            b.setTextSize(11);
+            b.setPadding(u.dp(14), u.dp(7), u.dp(14), u.dp(7));
+            b.setBackground(u.rr(primary ? u.accent : 0x22FFFFFF, 8));
+            b.setTextColor(primary ? 0xFF05060A : u.text);
+        }
         b.setOnClickListener(v -> r.run());
         pane.addView(b, u.lpm(-2, -2, 0, 0, 0, 8));
         return b;
@@ -147,7 +228,7 @@ final class SettingsPanel extends FrameLayout {
         sect("Language / Bahasa");
         hint("Bahasa tampilan dan Miru. Teks yang belum diterjemahkan tetap berbahasa Indonesia.");
         String lp = I18n.pref();
-        pane.addView(u.chips(new String[]{"Auto", "Indonesia", "English"}, lp.equals("id") ? 1 : lp.equals("en") ? 2 : 0, i -> {
+        pane.addView(chipsV(new String[]{"Auto", "Indonesia", "English"}, lp.equals("id") ? 1 : lp.equals("en") ? 2 : 0, i -> {
             store.puts("lang", i == 1 ? "id" : i == 2 ? "en" : "");
             I18n.setPref(store.gets("lang", ""));
             render();
@@ -162,9 +243,9 @@ final class SettingsPanel extends FrameLayout {
             if (gp != null) gp.addView(new NameGate(getContext(), u, store, true, x -> render()), new LayoutParams(-1, -1));
         });
         sect("Miru");
-        add(u.toggle("Miru muncul sebagai bubble", "Muncul dari samping atau bawah saat ada kabar", store.getb("popOn", true), b -> store.putb("popOn", b)));
+        add(toggleV("Miru muncul sebagai bubble", "Muncul dari samping atau bawah saat ada kabar", store.getb("popOn", true), b -> store.putb("popOn", b)));
         hint("Seberapa sering Miru muncul sendiri untuk sapaan dan saran (kabar penting seperti HP panas tetap muncul).");
-        pane.addView(u.chips(new String[]{"Jarang", "Normal", "Sering"}, store.geti("popFreq", 1), i -> store.puti("popFreq", i)), u.lpm(-1, -2, 0, 0, 0, 8));
+        pane.addView(chipsV(new String[]{"Jarang", "Normal", "Sering"}, store.geti("popFreq", 1), i -> store.puti("popFreq", i)), u.lpm(-1, -2, 0, 0, 0, 8));
         action("Tes Miru muncul", false, host::testMiru);
         action("Buka chat Miru", true, () -> { dismiss(); host.openMiru(); });
         hint("Di chat, Miru bisa mengatur app, membuka game, mengingatkanmu, bercanda, dan menjelaskan fitur. Ketik \"bantuan\".");
@@ -175,13 +256,13 @@ final class SettingsPanel extends FrameLayout {
         if (store.design() == 2) {
             sect("Widget jam");
             hint("Kotak jam, tanggal, sapaan, dan baterai di sudut desktop.");
-            add(u.toggle("Tampilkan widget", "Ketuk widget untuk membuka menu cepat", store.getb("deskWidget", true), b -> { store.putb("deskWidget", b); host.rebuild(); }));
-            add(u.chips(new String[]{"Kartu", "Digital + tanggal", "Analog", "Besar", "Minimal", "Sapaan"}, store.geti("deskWidgetModel", 0), i -> { store.puti("deskWidgetModel", i); host.rebuild(); }));
-            add(u.chips(new String[]{"Kiri", "Kanan"}, store.geti("deskWidgetPos", store.geti("osStyle", 0) == 1 ? 1 : 0) == 1 ? 0 : 1, i -> { store.puti("deskWidgetPos", i == 0 ? 1 : 0); host.rebuild(); }));
-            add(u.chips(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskWidgetSize", 1), i -> { store.puti("deskWidgetSize", i); host.rebuild(); }));
+            add(toggleV("Tampilkan widget", "Ketuk widget untuk membuka menu cepat", store.getb("deskWidget", true), b -> { store.putb("deskWidget", b); host.rebuild(); }));
+            add(chipsV(new String[]{"Kartu", "Digital + tanggal", "Analog", "Besar", "Minimal", "Sapaan"}, store.geti("deskWidgetModel", 0), i -> { store.puti("deskWidgetModel", i); host.rebuild(); }));
+            add(chipsV(new String[]{"Kiri", "Kanan"}, store.geti("deskWidgetPos", store.geti("osStyle", 0) == 1 ? 1 : 0) == 1 ? 0 : 1, i -> { store.puti("deskWidgetPos", i == 0 ? 1 : 0); host.rebuild(); }));
+            add(chipsV(new String[]{"Kecil", "Sedang", "Besar"}, store.geti("deskWidgetSize", 1), i -> { store.puti("deskWidgetSize", i); host.rebuild(); }));
             sect("Mode AQXO");
             hint("Hanya satu mode yang berjalan. Saat Konsol aktif, Desktop dimatikan total, begitu juga sebaliknya. Pilihan ini diingat saat AQXO dibuka lagi.");
-            add(u.chips(new String[]{"Desktop", "Konsol"}, store.geti("startMode", 0), i -> {
+            add(chipsV(new String[]{"Desktop", "Konsol"}, store.geti("startMode", 0), i -> {
                 if (i == 1) { dismiss(); host.conMode(1); }
             }));
             sect("Gaya desktop");
@@ -189,7 +270,7 @@ final class SettingsPanel extends FrameLayout {
             String[] sd = {"Bilah tugas, menu Start, ikon di tengah", "Menu atas, dock yang membesar, Launchpad", "Panel atas, dock kiri, Aktivitas", "Rak bawah, peluncur gelembung", "Bilah abu-abu bertepi timbul, gaya lawas"};
             for (int i = 0; i < DesktopV3.STYLES.length; i++) {
                 final int k = i;
-                LinearLayout r = u.choice("\u25A2", DesktopV3.STYLES[i], sd[i], store.geti("osStyle", 0) == i);
+                LinearLayout r = choiceV("\u25A2", DesktopV3.STYLES[i], sd[i], store.geti("osStyle", 0) == i);
                 r.setOnClickListener(v -> {
                     if (store.geti("osStyle", 0) == k) return;
                     store.puti("osStyle", k);
@@ -219,8 +300,8 @@ final class SettingsPanel extends FrameLayout {
 
     // ---------------------------------------------------------------- Suara dan layar
     private void soundScreen() {
-        sect("Suara");
-        add(u.toggle("Efek suara menu", "Bunyi saat menekan tombol", store.sound(), b -> {
+        if (!embedded) sect("Suara");
+        add(toggleV("Efek suara menu", "Bunyi saat menekan tombol", store.sound(), b -> {
             store.setSound(b);
             if (b) sfx.play("ok");
             host.changed();
