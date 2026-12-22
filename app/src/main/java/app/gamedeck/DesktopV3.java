@@ -104,7 +104,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         WinFrame(Context c) { super(c); }
         @Override
         public boolean onInterceptTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && win != null) focus(win);
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && win != null && win != focused) focus(win);
             return false;
         }
     }
@@ -4040,12 +4040,24 @@ final class DesktopV3 extends FrameLayout implements Shell {
             {"Minecraft", "Sandbox", "0xFF166534", "0xFFA3E635"},
             {"Roblox", "Dunia buatan pemain", "0xFF991B1B", "0xFFFB7185"},
             {"Subway Surfers", "Lari tanpa henti", "0xFF0E7490", "0xFF5EEAD4"},
-            {"Stumble Guys", "Pesta balapan", "0xFFC2410C", "0xFFFBBF24"}};
+            {"Stumble Guys", "Pesta balapan", "0xFFC2410C", "0xFFFBBF24"},
+            {"Honor of Kings", "MOBA 5v5", "0xFF7F1D1D", "0xFFFCA5A5"},
+            {"League of Legends: Wild Rift", "MOBA 5v5", "0xFF0C4A6E", "0xFF7DD3FC"},
+            {"Wuthering Waves", "RPG aksi", "0xFF1E1B4B", "0xFF818CF8"},
+            {"Pokemon GO", "Petualangan nyata", "0xFF15803D", "0xFF86EFAC"},
+            {"Pokemon UNITE", "MOBA 5v5", "0xFF1D4ED8", "0xFFFDE047"},
+            {"Clash Royale", "Strategi kartu", "0xFF1E40AF", "0xFFFBBF24"},
+            {"Candy Crush Saga", "Teka-teki", "0xFFBE185D", "0xFFFDA4AF"},
+            {"Among Us", "Permainan sosial", "0xFF9F1239", "0xFF67E8F9"},
+            {"Marvel Snap", "Kartu cepat", "0xFF581C87", "0xFFF0ABFC"},
+            {"Diablo Immortal", "RPG aksi", "0xFF450A0A", "0xFFF97316"},
+            {"EA SPORTS FC Mobile", "Sepak bola", "0xFF064E3B", "0xFF34D399"},
+            {"eFootball", "Sepak bola", "0xFF1E3A8A", "0xFF93C5FD"}};
 
     private static final java.util.Map<String, android.graphics.Bitmap> PROMO_BMP = new java.util.HashMap<>();
 
     static String promoSlug(String name) {
-        return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        return java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
     }
 
     /** sampul dari assets/promo/<nama-game>.png atau .jpg bila ada; kalau tidak, gambar gradasi buatan sendiri */
@@ -4208,12 +4220,15 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return c;
     }
 
-    private View libRow(List<View> items, int hDp) {
+    private View libRow(List<View> items, int hDp) { return libRow(items, hDp, false); }
+
+    private View libRow(List<View> items, int hDp, boolean auto) {
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout r = u.hbox();
         for (View v : items) r.addView(v, u.lpm(-2, hDp > 0 ? u.dp(hDp) : -2, 0, 0, 10, 0));
         hs.addView(r);
+        if (auto) autoScroll(hs, u.dp(94), 2600);
         return hs;
     }
 
@@ -4250,7 +4265,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             cell.addView(ic, new FrameLayout.LayoutParams(u.dp(20), u.dp(20), Gravity.CENTER));
             cell.setOnClickListener(v -> { host.tick(); if (it[1] == 0) { libTab = 0; libQuery = ""; fill(w); } else open(it[1]); });
             u.press(cell);
-            rail.addView(cell, u.lpm(u.dp(38), u.dp(38), 0, 0, 0, 4));
+            rail.addView(cell, u.lpm(u.dp(42), u.dp(42), 0, 0, 0, 4));
         }
         root.addView(rail, new LinearLayout.LayoutParams(u.dp(50), -1));
 
@@ -4314,9 +4329,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
             pb.addView(new GIcon(getContext(), 16, u.text), new FrameLayout.LayoutParams(u.dp(14), u.dp(14), Gravity.CENTER));
             pb.setOnClickListener(v -> { host.tick(); host.launch(lastG); });
             u.press(pb);
-            bar.addView(pb, new LinearLayout.LayoutParams(u.dp(30), u.dp(30)));
+            bar.addView(pb, new LinearLayout.LayoutParams(u.dp(36), u.dp(36)));
             TextView rnd = u.tv("Acak", 10, u.text, true);
-            rnd.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(5));
+            rnd.setPadding(u.dp(14), u.dp(9), u.dp(14), u.dp(9));
             rnd.setBackground(u.rr(0x22FFFFFF, 8));
             rnd.setOnClickListener(v -> { host.tick(); host.random(); });
             u.press(rnd);
@@ -4344,21 +4359,22 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 View ul = new View(getContext());
                 ul.setBackgroundColor(i == libTab ? u.accent : 0x00000000);
                 tb.addView(ul, u.lpm(-1, u.dp(2), 0, 4, 0, 0));
-                tb.setPadding(u.dp(2), u.dp(2), u.dp(2), 0);
+                tb.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(2));
                 tb.setOnClickListener(v -> { host.tick(); libTab = k; paintTabs[0].run(); draw[0].run(); });
                 u.press(tb);
-                tabRow.addView(tb, u.lpm(-2, -2, 0, 0, 16, 0));
+                tabRow.addView(tb, u.lpm(-2, -2, 0, 0, 2, 0));
             }
             chipHost.removeAllViews();
             String[] sn = {"Nama", "Terakhir dimainkan", "Paling sering"};
             for (int i = 0; i < sn.length; i++) {
                 final int k = i;
                 TextView c = u.tv(sn[i], 10, i == libSort ? 0xFF05060A : u.text, true);
-                c.setPadding(u.dp(10), u.dp(4), u.dp(10), u.dp(4));
+                c.setGravity(Gravity.CENTER);
+                c.setPadding(u.dp(14), 0, u.dp(14), 0);
                 c.setBackground(u.rr(i == libSort ? u.accent : 0x22FFFFFF, 8));
                 c.setOnClickListener(v -> { host.tick(); libSort = k; paintTabs[0].run(); draw[0].run(); });
                 u.press(c);
-                chipHost.addView(c, u.lpm(-2, -2, 0, 0, 6, 0));
+                chipHost.addView(c, u.lpm(-2, u.dp(34), 0, 0, 8, 0));
             }
             viewBtns.removeAllViews();
             for (int i = 0; i < 2; i++) {
@@ -4367,7 +4383,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 vb.setBackground(u.rr(libList == list ? 0x33FFFFFF : 0x00000000, 6));
                 vb.addView(new GIcon(getContext(), list ? 17 : 6, libList == list ? u.text : u.muted), new FrameLayout.LayoutParams(u.dp(16), u.dp(16), Gravity.CENTER));
                 vb.setOnClickListener(v -> { host.tick(); libList = list; paintTabs[0].run(); draw[0].run(); });
-                viewBtns.addView(vb, u.lpm(u.dp(28), u.dp(26), 0, 0, 4, 0));
+                viewBtns.addView(vb, u.lpm(u.dp(38), u.dp(34), 0, 0, 4, 0));
             }
         };
         draw[0] = () -> {
@@ -4386,12 +4402,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
             if (libTab == 3 && q.isEmpty()) {
                 content.addView(libTitle("Rekomendasi game mobile", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> bn = new ArrayList<>();
-                for (int i = 0; i < 4; i++) bn.add(libPromoBanner(PROMO[i]));
-                content.addView(libRowW(bn, bannerW, 104), u.lpm(-1, -2, 0, 0, 0, 12));
+                for (int i = 0; i < 8; i++) bn.add(libPromoBanner(PROMO[i]));
+                content.addView(libRowW(bn, bannerW, 104, true), u.lpm(-1, -2, 0, 0, 0, 12));
                 content.addView(libTitle("Lainnya untuk dicoba", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> pc = new ArrayList<>();
-                for (int i = 4; i < PROMO.length; i++) pc.add(libPromoCard(PROMO[i], 84));
-                content.addView(libRow(pc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
+                for (int i = 8; i < PROMO.length; i++) pc.add(libPromoCard(PROMO[i], 84));
+                content.addView(libRow(pc, 0, true), u.lpm(-1, -2, 0, 0, 0, 12));
                 content.addView(u.tv("Ketuk untuk membuka pencarian di Play Store.", 10, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 10));
                 return;
             }
@@ -4422,8 +4438,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             if (libTab == 0) {
                 content.addView(libTitle("Rekomendasi game mobile", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> pc = new ArrayList<>();
-                for (String[] pr : PROMO) pc.add(libPromoCard(pr, 84));
-                content.addView(libRow(pc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
+                for (int i = 0; i < 10; i++) pc.add(libPromoBanner(PROMO[i]));
+                content.addView(libRowW(pc, bannerW, 104, true), u.lpm(-1, -2, 0, 0, 0, 12));
             }
         };
         onType(et, () -> { libQuery = et.getText().toString(); draw[0].run(); });
@@ -4432,13 +4448,35 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return root;
     }
 
-    private View libRowW(List<View> items, int wDp, int hDp) {
+    private View libRowW(List<View> items, int wDp, int hDp) { return libRowW(items, wDp, hDp, false); }
+
+    private View libRowW(List<View> items, int wDp, int hDp, boolean auto) {
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout r = u.hbox();
         for (View v : items) r.addView(v, u.lpm(u.dp(wDp), u.dp(hDp), 0, 0, 10, 0));
         hs.addView(r);
+        if (auto) autoScroll(hs, u.dp(wDp + 10), 3200);
         return hs;
+    }
+
+    /** menggeser baris ke samping sendiri; berhenti sebentar bila disentuh, kembali ke awal di ujung */
+    private void autoScroll(final android.widget.HorizontalScrollView hs, final int step, final long period) {
+        final long[] pause = {0};
+        hs.setOnTouchListener((v, e) -> { pause[0] = System.currentTimeMillis() + 7000; return false; });
+        final Runnable[] tick = new Runnable[1];
+        tick[0] = () -> {
+            if (!hs.isAttachedToWindow()) return;
+            if (System.currentTimeMillis() >= pause[0] && hs.getChildCount() > 0) {
+                int max = hs.getChildAt(0).getWidth() - hs.getWidth();
+                if (max > 0) {
+                    int x = hs.getScrollX() + step;
+                    hs.smoothScrollTo(x > max + step / 2 || hs.getScrollX() >= max ? 0 : Math.min(x, max), 0);
+                }
+            }
+            hs.postDelayed(tick[0], period);
+        };
+        hs.postDelayed(tick[0], period);
     }
 
     private GradientDrawable circleStroke(int color) {
