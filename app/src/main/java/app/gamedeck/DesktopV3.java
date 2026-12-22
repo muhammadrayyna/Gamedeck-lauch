@@ -325,6 +325,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         winLayer = new FrameLayout(c);
         winLayer.setClipChildren(false);
         area.addView(winLayer, new LayoutParams(-1, -1));
+        getViewTreeObserver().addOnGlobalLayoutListener(this::refitMax);
 
         switch (style) {
             case MAC: topH = ui.dp(26); botH = ui.dp(54); break;
@@ -3754,6 +3755,20 @@ final class DesktopV3 extends FrameLayout implements Shell {
         t.setOnClickListener(v -> { host.tick(); r.run(); });
         u.press(t);
         return t;
+    }
+
+    /** jendela penuh dipasang ulang bila posisi/ukuran area berubah (mis. inset layar) */
+    private void refitMax() {
+        if (style != WIN || winLayer.getHeight() <= 0) return;
+        for (Win w : wins) {
+            if (!w.max || w.frame == null) continue;
+            LayoutParams cur = (LayoutParams) w.frame.getLayoutParams();
+            LayoutParams nw = frameParams(w);
+            if (cur.width != nw.width || cur.height != nw.height
+                    || cur.leftMargin != nw.leftMargin || cur.topMargin != nw.topMargin) {
+                w.frame.setLayoutParams(nw);
+            }
+        }
     }
 
     private LayoutParams frameParams(Win w) {
