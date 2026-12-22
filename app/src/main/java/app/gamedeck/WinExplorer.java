@@ -59,9 +59,12 @@ final class WinExplorer extends FrameLayout {
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(0, 0, 0, u.dp(4));
-        bar.addView(tool(27, () -> go(back, fwd)), u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
-        bar.addView(tool(28, () -> go(fwd, back)), u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
-        bar.addView(tool(26, this::up), u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
+        bBack = tool(27, () -> { if (back.isEmpty()) up(); else go(back, fwd); });
+        bFwd = tool(28, () -> go(fwd, back));
+        bUp = tool(26, this::up);
+        bar.addView(bBack, u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
+        bar.addView(bFwd, u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
+        bar.addView(bUp, u.lpm(u.dp(34), u.dp(34), 0, 0, 4, 0));
         bar.addView(tool(1, this::render), u.lpm(u.dp(34), u.dp(34), 0, 0, 8, 0));
         crumb = u.tv("Beranda", 11, u.text, false);
         crumb.setSingleLine(true);
@@ -110,6 +113,15 @@ final class WinExplorer extends FrameLayout {
         f.setOnClickListener(v -> r.run());
         u.press(f);
         return f;
+    }
+
+    private View bBack, bFwd, bUp;
+
+    private void navState() {
+        if (bBack == null) return;
+        bBack.setAlpha(back.isEmpty() && cur == null ? 0.35f : 1f);
+        bFwd.setAlpha(fwd.isEmpty() ? 0.35f : 1f);
+        bUp.setAlpha(cur == null ? 0.35f : 1f);
     }
 
     private static final int[] QI = {29, 17, 31, 32, 16};
@@ -211,6 +223,7 @@ final class WinExplorer extends FrameLayout {
     }
 
     private void render() {
+        navState();
         if (viewer != null) closeViewer();
         sidebar();
         content.removeAllViews();
