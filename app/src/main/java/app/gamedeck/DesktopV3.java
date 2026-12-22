@@ -3905,7 +3905,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void winMaxLook(Win w) {
         if (style != WIN || w.frame == null) return;
         WinFrame f = (WinFrame) w.frame;
-        f.setPadding(w.max ? insL : 0, w.max ? insT : 0, w.max ? insR : 0, 0);
         f.rad = w.max ? 0 : u.dp(winRadius());
         Drawable bg = f.getBackground();
         if (bg instanceof GradientDrawable) ((GradientDrawable) bg).setCornerRadius(f.rad);
@@ -4043,7 +4042,27 @@ final class DesktopV3 extends FrameLayout implements Shell {
             {"Subway Surfers", "Lari tanpa henti", "0xFF0E7490", "0xFF5EEAD4"},
             {"Stumble Guys", "Pesta balapan", "0xFFC2410C", "0xFFFBBF24"}};
 
-    private PromoDrawable promoArt(String[] pr) {
+    private static final java.util.Map<String, android.graphics.Bitmap> PROMO_BMP = new java.util.HashMap<>();
+
+    static String promoSlug(String name) {
+        return name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+    }
+
+    /** sampul dari assets/promo/<nama-game>.png atau .jpg bila ada; kalau tidak, gambar gradasi buatan sendiri */
+    private Drawable promoArt(String[] pr) {
+        String slug = promoSlug(pr[0]);
+        if (!PROMO_BMP.containsKey(slug)) {
+            android.graphics.Bitmap bm = null;
+            for (String ext : new String[]{".png", ".jpg", ".jpeg", ".webp"}) {
+                try (java.io.InputStream is = getContext().getAssets().open("promo/" + slug + ext)) {
+                    bm = BitmapFactory.decodeStream(is);
+                    if (bm != null) break;
+                } catch (Exception ignored) { }
+            }
+            PROMO_BMP.put(slug, bm);
+        }
+        android.graphics.Bitmap bm = PROMO_BMP.get(slug);
+        if (bm != null) return new android.graphics.drawable.BitmapDrawable(getResources(), bm);
         return new PromoDrawable(pr[0], (int) Long.parseLong(pr[2].substring(2), 16), (int) Long.parseLong(pr[3].substring(2), 16));
     }
 
@@ -4120,8 +4139,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         FrameLayout f = new FrameLayout(getContext());
         ImageView iv = new ImageView(getContext());
         iv.setImageDrawable(promoArt(pr));
-        iv.setScaleType(ImageView.ScaleType.FIT_XY);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        View psc = new View(getContext());
+        psc.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xCC000000, 0x00000000}));
+        f.addView(psc, new FrameLayout.LayoutParams(-1, u.dp(70), Gravity.BOTTOM));
         TextView t = u.tv(pr[0], 13, 0xFFFFFFFF, true);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
@@ -4139,12 +4161,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         bp.rightMargin = u.dp(10); bp.bottomMargin = u.dp(8);
         f.addView(b, bp);
-        TextView ad = u.tv("Iklan", 8, 0xFFFFFFFF, true);
-        ad.setPadding(u.dp(5), u.dp(1), u.dp(5), u.dp(1));
-        ad.setBackground(u.rr(0x88000000, 5));
-        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-        ap.leftMargin = u.dp(8); ap.topMargin = u.dp(8);
-        f.addView(ad, ap);
         roundClip(f, 10);
         f.setOnClickListener(v -> openPlay(pr[0]));
         u.press(f);
@@ -4176,14 +4192,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         FrameLayout f = new FrameLayout(getContext());
         ImageView iv = new ImageView(getContext());
         iv.setImageDrawable(promoArt(pr));
-        iv.setScaleType(ImageView.ScaleType.FIT_XY);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-        TextView ad = u.tv("Iklan", 8, 0xFFFFFFFF, true);
-        ad.setPadding(u.dp(5), u.dp(1), u.dp(5), u.dp(1));
-        ad.setBackground(u.rr(0x88000000, 5));
-        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-        ap.leftMargin = u.dp(5); ap.topMargin = u.dp(5);
-        f.addView(ad, ap);
         roundClip(f, 8);
         c.addView(f, new LinearLayout.LayoutParams(u.dp(wDp), u.dp(wDp * 5 / 4)));
         TextView t = u.tv(pr[0], 10.5f, u.text, true);
@@ -4374,11 +4384,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
             else if (libSort == 1) Collections.sort(list, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
             else Collections.sort(list, (a, b) -> Long.compare(store.launchCount(b.pkg), store.launchCount(a.pkg)));
             if (libTab == 3 && q.isEmpty()) {
-                content.addView(libTitle("Rekomendasi game mobile", "Iklan"), u.lpm(-1, -2, 0, 0, 0, 6));
+                content.addView(libTitle("Rekomendasi game mobile", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> bn = new ArrayList<>();
                 for (int i = 0; i < 4; i++) bn.add(libPromoBanner(PROMO[i]));
                 content.addView(libRowW(bn, bannerW, 104), u.lpm(-1, -2, 0, 0, 0, 12));
-                content.addView(libTitle("Lainnya untuk dicoba", "Iklan"), u.lpm(-1, -2, 0, 0, 0, 6));
+                content.addView(libTitle("Lainnya untuk dicoba", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> pc = new ArrayList<>();
                 for (int i = 4; i < PROMO.length; i++) pc.add(libPromoCard(PROMO[i], 84));
                 content.addView(libRow(pc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
@@ -4410,7 +4420,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 content.addView(libRow(gc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
             }
             if (libTab == 0) {
-                content.addView(libTitle("Rekomendasi game mobile", "Iklan"), u.lpm(-1, -2, 0, 0, 0, 6));
+                content.addView(libTitle("Rekomendasi game mobile", null), u.lpm(-1, -2, 0, 0, 0, 6));
                 List<View> pc = new ArrayList<>();
                 for (String[] pr : PROMO) pc.add(libPromoCard(pr, 84));
                 content.addView(libRow(pc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
