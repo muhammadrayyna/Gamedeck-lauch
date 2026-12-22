@@ -226,6 +226,36 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     p.setStyle(android.graphics.Paint.Style.FILL);
                     cv.drawCircle(cx, cy - s * 0.14f, s * 0.05f, p);
                     break;
+                case 14: {
+                    android.graphics.Path hp = new android.graphics.Path();
+                    hp.moveTo(cx - s * 0.32f, cy - s * 0.02f);
+                    hp.lineTo(cx, cy - s * 0.32f);
+                    hp.lineTo(cx + s * 0.32f, cy - s * 0.02f);
+                    hp.moveTo(cx - s * 0.22f, cy - s * 0.08f);
+                    hp.lineTo(cx - s * 0.22f, cy + s * 0.30f);
+                    hp.lineTo(cx + s * 0.22f, cy + s * 0.30f);
+                    hp.lineTo(cx + s * 0.22f, cy - s * 0.08f);
+                    cv.drawPath(hp, p);
+                    break;
+                }
+                case 16: {
+                    android.graphics.Path tp = new android.graphics.Path();
+                    tp.moveTo(cx - s * 0.18f, cy - s * 0.28f);
+                    tp.lineTo(cx + s * 0.30f, cy);
+                    tp.lineTo(cx - s * 0.18f, cy + s * 0.28f);
+                    tp.close();
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    cv.drawPath(tp, p);
+                    break;
+                }
+                case 17:
+                    for (int i = -1; i <= 1; i++) cv.drawLine(cx - s * 0.3f, cy + i * s * 0.2f, cx + s * 0.3f, cy + i * s * 0.2f, p);
+                    break;
+                case 20:
+                    cv.drawLine(cx - s * 0.25f, cy + s * 0.3f, cx - s * 0.25f, cy, p);
+                    cv.drawLine(cx, cy + s * 0.3f, cx, cy - s * 0.3f, p);
+                    cv.drawLine(cx + s * 0.25f, cy + s * 0.3f, cx + s * 0.25f, cy - s * 0.15f, p);
+                    break;
                 default:
                     cv.drawCircle(cx, cy, r * 1.05f, p);
                     cv.drawLine(cx, cy, cx, cy - r * 0.6f, p);
@@ -3808,7 +3838,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.body.removeAllViews();
         View v;
         switch (w.page) {
-            case 1: v = explorer(w); break;
+            case 1: v = style == WIN ? library(w) : explorer(w); break;
             case 2: v = host.page(1); break;
             case 3: v = host.page(2); break;
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
@@ -3968,6 +3998,445 @@ final class DesktopV3 extends FrameLayout implements Shell {
         onType(et, () -> { expQuery = et.getText().toString(); fill[0].run(); });
         fill[0].run();
         return root;
+    }
+
+    // ---------------------------------------------------------------- Pustaka gaya toko (Windows)
+
+    /** sampul buatan sendiri untuk rekomendasi: gradasi, bentuk lembut, dan huruf awal */
+    private final class PromoDrawable extends Drawable {
+        private final String ini;
+        private final int c1, c2;
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        PromoDrawable(String name, int c1, int c2) { this.ini = name.substring(0, 1).toUpperCase(); this.c1 = c1; this.c2 = c2; }
+        @Override public void draw(android.graphics.Canvas cv) {
+            android.graphics.Rect b = getBounds();
+            float w = b.width(), h = b.height();
+            p.setShader(new android.graphics.LinearGradient(b.left, b.top, b.right, b.bottom, c1, c2, android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRect(b, p);
+            p.setShader(null);
+            p.setColor(0x22FFFFFF);
+            cv.drawCircle(b.left + w * 0.85f, b.top + h * 0.2f, h * 0.45f, p);
+            p.setColor(0x16000000);
+            cv.drawCircle(b.left + w * 0.1f, b.top + h * 0.95f, h * 0.5f, p);
+            p.setColor(0x44FFFFFF);
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setFakeBoldText(true);
+            p.setTextSize(Math.min(w, h) * 0.8f);
+            cv.drawText(ini, b.left + w / 2f, b.top + h * 0.5f + p.getTextSize() * 0.34f, p);
+        }
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+    }
+
+    private static final String[][] PROMO = {
+            {"Mobile Legends: Bang Bang", "MOBA 5v5", "0xFF1E3A8A", "0xFF38BDF8"},
+            {"Free Fire", "Battle royale", "0xFFB45309", "0xFFFACC15"},
+            {"PUBG MOBILE", "Battle royale", "0xFF334155", "0xFF94A3B8"},
+            {"Call of Duty: Mobile", "Tembak-menembak", "0xFF14532D", "0xFF4ADE80"},
+            {"Genshin Impact", "RPG dunia terbuka", "0xFF6D28D9", "0xFF67E8F9"},
+            {"Honkai: Star Rail", "RPG giliran", "0xFF312E81", "0xFFC084FC"},
+            {"Clash of Clans", "Strategi", "0xFF9A3412", "0xFFFDBA74"},
+            {"Brawl Stars", "Aksi tim", "0xFF7E22CE", "0xFFF472B6"},
+            {"Minecraft", "Sandbox", "0xFF166534", "0xFFA3E635"},
+            {"Roblox", "Dunia buatan pemain", "0xFF991B1B", "0xFFFB7185"},
+            {"Subway Surfers", "Lari tanpa henti", "0xFF0E7490", "0xFF5EEAD4"},
+            {"Stumble Guys", "Pesta balapan", "0xFFC2410C", "0xFFFBBF24"}};
+
+    private PromoDrawable promoArt(String[] pr) {
+        return new PromoDrawable(pr[0], (int) Long.parseLong(pr[2].substring(2), 16), (int) Long.parseLong(pr[3].substring(2), 16));
+    }
+
+    private void openPlay(String name) {
+        host.tick();
+        String q = android.net.Uri.encode(name);
+        Context c = getContext();
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=" + q + "&c=apps"));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/search?q=" + q + "&c=apps"));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(i);
+            } catch (Exception e2) { toast("Tidak bisa membuka Play Store"); }
+        }
+    }
+
+    private int libTab = 0, libSort = 1;
+    private boolean libList = false;
+    private String libQuery = "";
+
+    private View libTitle(String t, String tag) {
+        LinearLayout h = u.hbox();
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.addView(u.tv(t, 13, u.text, true));
+        if (tag != null) {
+            TextView g = u.tv(tag, 9, u.muted, true);
+            g.setPadding(u.dp(6), u.dp(1), u.dp(6), u.dp(1));
+            g.setBackground(u.rr(0x22FFFFFF, 6));
+            h.addView(g, u.lpm(-2, -2, 8, 0, 0, 0));
+        }
+        return h;
+    }
+
+    private View libBanner(final GameInfo g) {
+        FrameLayout f = new FrameLayout(getContext());
+        ImageView iv = new ImageView(getContext());
+        Drawable bd = host.banner(g);
+        iv.setImageDrawable(bd != null ? bd : host.cover(g));
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackgroundColor(0xFF0B0C12);
+        f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        View sc = new View(getContext());
+        sc.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xCC000000, 0x00000000}));
+        f.addView(sc, new FrameLayout.LayoutParams(-1, u.dp(60), Gravity.BOTTOM));
+        TextView t = u.tv(g.label, 12, 0xFFFFFFFF, true);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        tp.leftMargin = u.dp(10); tp.bottomMargin = u.dp(22); tp.rightMargin = u.dp(70);
+        f.addView(t, tp);
+        long n = store.launchCount(g.pkg);
+        TextView s = u.tv(n > 0 ? "Dibuka " + n + " kali" : "Belum pernah dibuka", 10, 0xFFD0D5E2, false);
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        sp.leftMargin = u.dp(10); sp.bottomMargin = u.dp(8);
+        f.addView(s, sp);
+        TextView b = u.tv("Main", 10, 0xFF05060A, true);
+        b.setPadding(u.dp(10), u.dp(3), u.dp(10), u.dp(3));
+        b.setBackground(u.rr(u.accent, 6));
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        bp.rightMargin = u.dp(10); bp.bottomMargin = u.dp(8);
+        f.addView(b, bp);
+        roundClip(f, 10);
+        f.setOnClickListener(v -> { host.tick(); host.launch(g); });
+        f.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
+        u.press(f);
+        return f;
+    }
+
+    private View libPromoBanner(final String[] pr) {
+        FrameLayout f = new FrameLayout(getContext());
+        ImageView iv = new ImageView(getContext());
+        iv.setImageDrawable(promoArt(pr));
+        iv.setScaleType(ImageView.ScaleType.FIT_XY);
+        f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        TextView t = u.tv(pr[0], 13, 0xFFFFFFFF, true);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setShadowLayer(u.dp(3), 0, u.dp(1), 0x99000000);
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        tp.leftMargin = u.dp(10); tp.bottomMargin = u.dp(24); tp.rightMargin = u.dp(10);
+        f.addView(t, tp);
+        TextView s = u.tv(pr[1], 10, 0xFFEFF2FA, false);
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        sp.leftMargin = u.dp(10); sp.bottomMargin = u.dp(8);
+        f.addView(s, sp);
+        TextView b = u.tv("Play Store", 10, 0xFF05060A, true);
+        b.setPadding(u.dp(10), u.dp(3), u.dp(10), u.dp(3));
+        b.setBackground(u.rr(0xFFFFFFFF, 6));
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        bp.rightMargin = u.dp(10); bp.bottomMargin = u.dp(8);
+        f.addView(b, bp);
+        TextView ad = u.tv("Iklan", 8, 0xFFFFFFFF, true);
+        ad.setPadding(u.dp(5), u.dp(1), u.dp(5), u.dp(1));
+        ad.setBackground(u.rr(0x88000000, 5));
+        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        ap.leftMargin = u.dp(8); ap.topMargin = u.dp(8);
+        f.addView(ad, ap);
+        roundClip(f, 10);
+        f.setOnClickListener(v -> openPlay(pr[0]));
+        u.press(f);
+        return f;
+    }
+
+    private View libGameCard(final GameInfo g, int wDp) {
+        LinearLayout c = u.vbox();
+        ImageView iv = new ImageView(getContext());
+        iv.setImageDrawable(host.cover(g));
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(u.rr(0xFF0B0C12, 8));
+        roundClip(iv, 8);
+        c.addView(iv, new LinearLayout.LayoutParams(u.dp(wDp), u.dp(wDp * 5 / 4)));
+        TextView t = u.tv(g.label, 10.5f, u.text, true);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        c.addView(t, u.lpm(u.dp(wDp), -2, 0, 5, 0, 0));
+        long n = store.launchCount(g.pkg);
+        c.addView(u.tv(n > 0 ? n + "x dibuka" : "Baru", 9, u.muted, false), u.lpm(u.dp(wDp), -2, 0, 0, 0, 0));
+        c.setOnClickListener(v -> { host.tick(); host.launch(g); });
+        c.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
+        u.press(c);
+        return c;
+    }
+
+    private View libPromoCard(final String[] pr, int wDp) {
+        LinearLayout c = u.vbox();
+        FrameLayout f = new FrameLayout(getContext());
+        ImageView iv = new ImageView(getContext());
+        iv.setImageDrawable(promoArt(pr));
+        iv.setScaleType(ImageView.ScaleType.FIT_XY);
+        f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        TextView ad = u.tv("Iklan", 8, 0xFFFFFFFF, true);
+        ad.setPadding(u.dp(5), u.dp(1), u.dp(5), u.dp(1));
+        ad.setBackground(u.rr(0x88000000, 5));
+        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        ap.leftMargin = u.dp(5); ap.topMargin = u.dp(5);
+        f.addView(ad, ap);
+        roundClip(f, 8);
+        c.addView(f, new LinearLayout.LayoutParams(u.dp(wDp), u.dp(wDp * 5 / 4)));
+        TextView t = u.tv(pr[0], 10.5f, u.text, true);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        c.addView(t, u.lpm(u.dp(wDp), -2, 0, 5, 0, 0));
+        TextView s = u.tv(pr[1], 9, u.muted, false);
+        s.setSingleLine(true);
+        c.addView(s, u.lpm(u.dp(wDp), -2, 0, 0, 0, 0));
+        c.setOnClickListener(v -> openPlay(pr[0]));
+        u.press(c);
+        return c;
+    }
+
+    private View libRow(List<View> items, int hDp) {
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout r = u.hbox();
+        for (View v : items) r.addView(v, u.lpm(-2, hDp > 0 ? u.dp(hDp) : -2, 0, 0, 10, 0));
+        hs.addView(r);
+        return hs;
+    }
+
+    private View libListRow(final GameInfo g) {
+        LinearLayout r = u.hbox();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
+        r.setBackground(u.rr(0x14FFFFFF, 8));
+        r.addView(dockIcon(g, 34), new LinearLayout.LayoutParams(u.dp(34), u.dp(34)));
+        LinearLayout tx = u.vbox();
+        tx.addView(u.tv(g.label, 12, u.text, true));
+        long n = store.launchCount(g.pkg);
+        tx.addView(u.tv(n > 0 ? "Dibuka " + n + " kali" : "Belum pernah dibuka", 10, u.muted, false));
+        r.addView(tx, u.lpm(0, -2, 12, 0, 0, 0));
+        ((LinearLayout.LayoutParams) tx.getLayoutParams()).weight = 1f;
+        r.addView(u.tv("\u203A", 18, u.muted, false));
+        r.setOnClickListener(v -> { host.tick(); host.launch(g); });
+        r.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
+        u.press(r);
+        return r;
+    }
+
+    private View library(final Win w) {
+        final LinearLayout root = u.hbox();
+        // rel kiri
+        LinearLayout rail = u.vbox();
+        rail.setGravity(Gravity.CENTER_HORIZONTAL);
+        rail.setPadding(u.dp(6), u.dp(10), u.dp(6), u.dp(10));
+        rail.setBackgroundColor(0x26000000);
+        int[][] ri = {{14, 0}, {20, 2}, {8, 3}, {5, 5}, {11, 6}};
+        for (final int[] it : ri) {
+            View ic = new GIcon(getContext(), it[0], u.text);
+            FrameLayout cell = new FrameLayout(getContext());
+            cell.addView(ic, new FrameLayout.LayoutParams(u.dp(20), u.dp(20), Gravity.CENTER));
+            cell.setOnClickListener(v -> { host.tick(); if (it[1] == 0) { libTab = 0; libQuery = ""; fill(w); } else open(it[1]); });
+            u.press(cell);
+            rail.addView(cell, u.lpm(u.dp(38), u.dp(38), 0, 0, 0, 4));
+        }
+        root.addView(rail, new LinearLayout.LayoutParams(u.dp(50), -1));
+
+        LinearLayout main = u.vbox();
+        main.setPadding(u.dp(14), u.dp(6), u.dp(14), 0);
+        // tab atas + cari + profil
+        LinearLayout top = u.hbox();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        final String[] tabs = {"Game", "Aplikasi", "Favorit", "Jelajah"};
+        final LinearLayout tabRow = u.hbox();
+        top.addView(tabRow);
+        final EditText et = searchBox("Cari di Pustaka", 0x22FFFFFF, u.text, 14);
+        et.setTextSize(12);
+        et.setText(libQuery);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, u.dp(30), 1f);
+        sl.leftMargin = u.dp(16); sl.rightMargin = u.dp(12);
+        top.addView(et, sl);
+        TextView av = u.tv(who().substring(0, 1).toUpperCase(), 11, 0xFF05060A, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(u.rr(u.accent, 14));
+        top.addView(av, new LinearLayout.LayoutParams(u.dp(28), u.dp(28)));
+        top.addView(u.tv(who(), 11, u.text, false), u.lpm(-2, -2, 8, 0, 0, 0));
+        main.addView(top, u.lpm(-1, -2, 0, 0, 0, 6));
+        // chip urut + tampilan
+        LinearLayout opt = u.hbox();
+        opt.setGravity(Gravity.CENTER_VERTICAL);
+        opt.addView(u.tv("Urut:", 11, u.muted, false), u.lpm(-2, -2, 0, 0, 8, 0));
+        final LinearLayout chipHost = u.hbox();
+        opt.addView(chipHost, u.lp(0, -2, 1f));
+        final LinearLayout viewBtns = u.hbox();
+        opt.addView(viewBtns);
+        main.addView(opt, u.lpm(-1, -2, 0, 0, 0, 8));
+
+        final LinearLayout content = u.vbox();
+        ScrollView sv = new ScrollView(getContext());
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(content);
+        main.addView(sv, u.lp(-1, 0, 1f));
+
+        // bar bawah: game terakhir + tombol main
+        List<GameInfo> all = new ArrayList<>(deskGames());
+        GameInfo last = null;
+        for (GameInfo g : all) if (store.lastPlayed(g.pkg) > 0 && (last == null || store.lastPlayed(g.pkg) > store.lastPlayed(last.pkg))) last = g;
+        if (last == null && !all.isEmpty()) last = all.get(0);
+        final GameInfo lastG = last;
+        LinearLayout bar = u.hbox();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0x33000000);
+        bar.setPadding(u.dp(14), u.dp(5), u.dp(14), u.dp(5));
+        if (lastG != null) {
+            bar.addView(dockIcon(lastG, 28), new LinearLayout.LayoutParams(u.dp(28), u.dp(28)));
+            LinearLayout bt = u.vbox();
+            TextView bn = u.tv(lastG.label, 11, u.text, true);
+            bn.setSingleLine(true);
+            bn.setEllipsize(TextUtils.TruncateAt.END);
+            bt.addView(bn);
+            bt.addView(u.tv(store.lastPlayed(lastG.pkg) > 0 ? "Terakhir dimainkan" : "Siap dimainkan", 9, u.muted, false));
+            bar.addView(bt, u.lp(0, -2, 1f));
+            FrameLayout pb = new FrameLayout(getContext());
+            pb.setBackground(circleStroke(u.text));
+            pb.addView(new GIcon(getContext(), 16, u.text), new FrameLayout.LayoutParams(u.dp(14), u.dp(14), Gravity.CENTER));
+            pb.setOnClickListener(v -> { host.tick(); host.launch(lastG); });
+            u.press(pb);
+            bar.addView(pb, new LinearLayout.LayoutParams(u.dp(30), u.dp(30)));
+            TextView rnd = u.tv("Acak", 10, u.text, true);
+            rnd.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(5));
+            rnd.setBackground(u.rr(0x22FFFFFF, 8));
+            rnd.setOnClickListener(v -> { host.tick(); host.random(); });
+            u.press(rnd);
+            bar.addView(rnd, u.lpm(-2, -2, 12, 0, 0, 0));
+            View sp0 = new View(getContext());
+            bar.addView(sp0, new LinearLayout.LayoutParams(0, 1, 0f));
+        } else {
+            bar.addView(u.tv("Belum ada game di rak. Tambahkan lewat Pengaturan \u203A Aplikasi.", 10, u.muted, false));
+        }
+        LinearLayout colAll = u.vbox();
+        colAll.addView(main, u.lp(-1, 0, 1f));
+        colAll.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(colAll, u.lp(0, -1, 1f));
+
+        final int bannerW = Math.max(180, Math.min(260, ((w.max ? winLayer.getWidth() : w.w) / u.dp(1) - 120) / 3));
+        final Runnable[] draw = new Runnable[1];
+        final Runnable[] paintTabs = new Runnable[1];
+        paintTabs[0] = () -> {
+            tabRow.removeAllViews();
+            for (int i = 0; i < tabs.length; i++) {
+                final int k = i;
+                LinearLayout tb = u.vbox();
+                tb.setGravity(Gravity.CENTER_HORIZONTAL);
+                tb.addView(u.tv(tabs[i], 13, i == libTab ? u.text : u.muted, i == libTab), new LinearLayout.LayoutParams(-2, -2));
+                View ul = new View(getContext());
+                ul.setBackgroundColor(i == libTab ? u.accent : 0x00000000);
+                tb.addView(ul, u.lpm(-1, u.dp(2), 0, 4, 0, 0));
+                tb.setPadding(u.dp(2), u.dp(2), u.dp(2), 0);
+                tb.setOnClickListener(v -> { host.tick(); libTab = k; paintTabs[0].run(); draw[0].run(); });
+                u.press(tb);
+                tabRow.addView(tb, u.lpm(-2, -2, 0, 0, 16, 0));
+            }
+            chipHost.removeAllViews();
+            String[] sn = {"Nama", "Terakhir dimainkan", "Paling sering"};
+            for (int i = 0; i < sn.length; i++) {
+                final int k = i;
+                TextView c = u.tv(sn[i], 10, i == libSort ? 0xFF05060A : u.text, true);
+                c.setPadding(u.dp(10), u.dp(4), u.dp(10), u.dp(4));
+                c.setBackground(u.rr(i == libSort ? u.accent : 0x22FFFFFF, 8));
+                c.setOnClickListener(v -> { host.tick(); libSort = k; paintTabs[0].run(); draw[0].run(); });
+                u.press(c);
+                chipHost.addView(c, u.lpm(-2, -2, 0, 0, 6, 0));
+            }
+            viewBtns.removeAllViews();
+            for (int i = 0; i < 2; i++) {
+                final boolean list = i == 1;
+                FrameLayout vb = new FrameLayout(getContext());
+                vb.setBackground(u.rr(libList == list ? 0x33FFFFFF : 0x00000000, 6));
+                vb.addView(new GIcon(getContext(), list ? 17 : 6, libList == list ? u.text : u.muted), new FrameLayout.LayoutParams(u.dp(16), u.dp(16), Gravity.CENTER));
+                vb.setOnClickListener(v -> { host.tick(); libList = list; paintTabs[0].run(); draw[0].run(); });
+                viewBtns.addView(vb, u.lpm(u.dp(28), u.dp(26), 0, 0, 4, 0));
+            }
+        };
+        draw[0] = () -> {
+            content.removeAllViews();
+            final String q = libQuery.trim().toLowerCase();
+            List<GameInfo> src = new ArrayList<>();
+            if (libTab == 1) src.addAll(host.others());
+            else if (libTab == 2) { for (GameInfo g : deskGames()) if (host.favs().contains(g.pkg)) src.add(g); }
+            else if (libTab == 0 || !q.isEmpty()) src.addAll(deskGames());
+            if (!q.isEmpty()) { src.addAll(libTab == 0 ? host.others() : new ArrayList<GameInfo>()); }
+            List<GameInfo> list = new ArrayList<>();
+            for (GameInfo g : src) if (q.isEmpty() || g.label.toLowerCase().contains(q)) list.add(g);
+            if (libSort == 0) Collections.sort(list, (a, b) -> a.label.compareToIgnoreCase(b.label));
+            else if (libSort == 1) Collections.sort(list, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+            else Collections.sort(list, (a, b) -> Long.compare(store.launchCount(b.pkg), store.launchCount(a.pkg)));
+            if (libTab == 3 && q.isEmpty()) {
+                content.addView(libTitle("Rekomendasi game mobile", "Iklan"), u.lpm(-1, -2, 0, 0, 0, 6));
+                List<View> bn = new ArrayList<>();
+                for (int i = 0; i < 4; i++) bn.add(libPromoBanner(PROMO[i]));
+                content.addView(libRowW(bn, bannerW, 104), u.lpm(-1, -2, 0, 0, 0, 12));
+                content.addView(libTitle("Lainnya untuk dicoba", "Iklan"), u.lpm(-1, -2, 0, 0, 0, 6));
+                List<View> pc = new ArrayList<>();
+                for (int i = 4; i < PROMO.length; i++) pc.add(libPromoCard(PROMO[i], 84));
+                content.addView(libRow(pc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
+                content.addView(u.tv("Ketuk untuk membuka pencarian di Play Store.", 10, u.muted, false), u.lpm(-2, -2, 0, 0, 0, 10));
+                return;
+            }
+            if (libList || !q.isEmpty()) {
+                if (list.isEmpty()) content.addView(u.tv("Tidak ditemukan.", 12, u.muted, false), u.lpm(-2, -2, 2, 6, 0, 0));
+                for (GameInfo g : list) content.addView(libListRow(g), u.lpm(-1, -2, 0, 0, 0, 4));
+                return;
+            }
+            if (libTab == 0) {
+                List<GameInfo> rec = new ArrayList<>();
+                for (GameInfo g : deskGames()) if (store.lastPlayed(g.pkg) > 0) rec.add(g);
+                Collections.sort(rec, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+                if (!rec.isEmpty()) {
+                    content.addView(libTitle("Terakhir dimainkan", null), u.lpm(-1, -2, 0, 0, 0, 6));
+                    List<View> bn = new ArrayList<>();
+                    for (int i = 0; i < Math.min(4, rec.size()); i++) bn.add(libBanner(rec.get(i)));
+                    content.addView(libRowW(bn, bannerW, 104), u.lpm(-1, -2, 0, 0, 0, 12));
+                }
+            }
+            content.addView(libTitle(libTab == 1 ? "Aplikasi" : libTab == 2 ? "Favorit" : "Game kamu", list.size() + ""), u.lpm(-1, -2, 0, 0, 0, 6));
+            if (list.isEmpty()) {
+                content.addView(u.tv(libTab == 2 ? "Belum ada favorit. Tahan sebuah game lalu pilih favorit." : "Kosong.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 10));
+            } else {
+                List<View> gc = new ArrayList<>();
+                for (GameInfo g : list) gc.add(libGameCard(g, 84));
+                content.addView(libRow(gc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
+            }
+            if (libTab == 0) {
+                content.addView(libTitle("Rekomendasi game mobile", "Iklan"), u.lpm(-1, -2, 0, 0, 0, 6));
+                List<View> pc = new ArrayList<>();
+                for (String[] pr : PROMO) pc.add(libPromoCard(pr, 84));
+                content.addView(libRow(pc, 0), u.lpm(-1, -2, 0, 0, 0, 12));
+            }
+        };
+        onType(et, () -> { libQuery = et.getText().toString(); draw[0].run(); });
+        paintTabs[0].run();
+        draw[0].run();
+        return root;
+    }
+
+    private View libRowW(List<View> items, int wDp, int hDp) {
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout r = u.hbox();
+        for (View v : items) r.addView(v, u.lpm(u.dp(wDp), u.dp(hDp), 0, 0, 10, 0));
+        hs.addView(r);
+        return hs;
+    }
+
+    private GradientDrawable circleStroke(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(0x00000000);
+        g.setStroke(u.dp(1), color);
+        return g;
     }
 
     private StudioPage.Host studioHost() {
