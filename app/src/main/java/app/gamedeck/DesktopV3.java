@@ -1407,6 +1407,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             }
             w.frame.setElevation(u.dp(on ? 16 : 6));
         }
+        updateBar();
     }
 
     private void chromeFront() {
@@ -1554,7 +1555,83 @@ final class DesktopV3 extends FrameLayout implements Shell {
             winMenuAt(bl[0] + u.dp(180), bl[1], new String[]{"Tambah ke bilah…", "Atur ulang bilah"}, new Runnable[]{() -> winPicker(false), () -> { store.puts("winTaskList", DEF_BAR); winTasks(); }}, true);
             return true;
         });
+        winBarView = bar;
         addChrome(bar, gp(-1, u.dp(36), Gravity.BOTTOM));
+        buildBarHandle();
+    }
+
+    // ---- bilah tugas turun saat ada jendela layar penuh; tarik/ketuk pegangan di bawah untuk memunculkannya
+    private View winBarView, barHandle;
+    private boolean barPeek, barDown;
+    private final Runnable peekOff = () -> { barPeek = false; updateBar(); };
+
+    private boolean anyMaxVisible() {
+        if (style != WIN) return false;
+        for (Win w : wins) if (w.max && !w.min) return true;
+        return false;
+    }
+
+    private void buildBarHandle() {
+        FrameLayout hit = new FrameLayout(getContext());
+        View pill = new View(getContext());
+        pill.setBackground(u.rr(0x99FFFFFF, 3));
+        hit.addView(pill, new FrameLayout.LayoutParams(u.dp(64), u.dp(4), Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
+        ((FrameLayout.LayoutParams) pill.getLayoutParams()).bottomMargin = u.dp(4);
+        final float[] y0 = {0};
+        final boolean[] fired = {false};
+        hit.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: y0[0] = e.getRawY(); fired[0] = false; return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!fired[0] && y0[0] - e.getRawY() > u.dp(8)) { fired[0] = true; peekBar(); }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (!fired[0] && Math.abs(y0[0] - e.getRawY()) < u.dp(8)) peekBar();
+                    return true;
+                default: return true;
+            }
+        });
+        hit.setVisibility(GONE);
+        barHandle = hit;
+        LayoutParams lp = new LayoutParams(u.dp(180), u.dp(22), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = insB;
+        addView(hit, lp);
+    }
+
+    private void peekBar() {
+        host.tick();
+        barPeek = true;
+        removeCallbacks(peekOff);
+        postDelayed(peekOff, 6000);
+        updateBar();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (barPeek && e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            removeCallbacks(peekOff);
+            postDelayed(peekOff, 6000);
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private void updateBar() {
+        if (winBarView == null) return;
+        boolean fs = anyMaxVisible();
+        if (!fs) { barPeek = false; removeCallbacks(peekOff); }
+        boolean hide = fs && !barPeek;
+        if (hide != barDown || fs) {
+            barDown = hide;
+            winBarView.animate().translationY(hide ? u.dp(40) + insB : 0f).setDuration(220)
+                    .setInterpolator(EASE).start();
+        }
+        if (barHandle != null) {
+            barHandle.setVisibility(hide ? VISIBLE : GONE);
+            LayoutParams hl = (LayoutParams) barHandle.getLayoutParams();
+            if (hl.bottomMargin != insB) { hl.bottomMargin = insB; barHandle.setLayoutParams(hl); }
+            barHandle.bringToFront();
+        }
+        refitMax();
     }
 
     private void winTasks() {
@@ -3777,7 +3854,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             int[] a = new int[2], b = new int[2];
             getLocationInWindow(a);
             winLayer.getLocationInWindow(b);
-            lp = new LayoutParams(getWidth(), winLayer.getHeight() + (b[1] - a[1]));
+            lp = new LayoutParams(getWidth(), anyMaxVisible() ? getHeight() : winLayer.getHeight() + (b[1] - a[1]));
             lp.leftMargin = a[0] - b[0];
             lp.topMargin = a[1] - b[1];
         } else if (w.max) {
@@ -3914,6 +3991,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.frame.setLayoutParams(frameParams(w));
         winMaxLook(w);
         fill(w);
+        updateBar();
     }
 
     /** Windows: jendela penuh menutupi seluruh layar di atas bilah tugas; ukuran kecil bersudut bulat */
