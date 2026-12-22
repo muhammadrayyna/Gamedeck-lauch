@@ -1385,10 +1385,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         rg.setColor(0x00000000);
         rg.setStroke(u.dp(2), u.accent);
         ring.setBackground(rg);
-        logoBox.addView(ring, new FrameLayout.LayoutParams(u.dp(76), u.dp(76), Gravity.CENTER));
+        logoBox.addView(ring, new FrameLayout.LayoutParams(u.dp(88), u.dp(88), Gravity.CENTER));
         final View logo = brandLogo();
         logo.setElevation(u.dp(10));
-        logoBox.addView(logo, new FrameLayout.LayoutParams(u.dp(112), u.dp(72), Gravity.CENTER));
+        logoBox.addView(logo, new FrameLayout.LayoutParams(u.dp(60), u.dp(60), Gravity.CENTER));
         col.addView(logoBox, new LinearLayout.LayoutParams(u.dp(130), u.dp(130)));
         final TextView name = u.tv("AQXO", 22, fg, true);
         name.setLetterSpacing(0.9f);
