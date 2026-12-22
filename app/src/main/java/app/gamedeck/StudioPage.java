@@ -104,18 +104,24 @@ final class StudioPage extends LinearLayout {
     // ---------------------------------------------------------------- latar
     private void wall(LinearLayout col) {
         col.addView(u.sec("Jenis latar"));
-        col.addView(u.chips(new String[]{"Polos", "Warna", "Aurora", "Foto", "Video"}, store.geti("v2wall", 0), i -> {
+        col.addView(u.chips(new String[]{"Polos", "Warna", "Aurora", "Foto", "Video", "AQXO"}, store.geti("v2wall", 5), i -> {
             store.puti("v2wall", i);
             host.look();
             if (i == 3 && !host.hasImage(0)) host.pick(0);
             if (i == 4 && !host.hasImage(3)) host.pick(3);
             render();
         }));
-        int m = store.geti("v2wall", 0);
+        int m = store.geti("v2wall", 5);
         if (m == 1) {
             col.addView(u.sec("Pilih warna"));
             col.addView(u.chips(WALL_NAMES, store.geti("wallPreset", 0), i -> {
                 store.puti("wallPreset", i);
+                host.look();
+            }));
+        } else if (m == 5) {
+            col.addView(u.sec("Pilih latar AQXO"));
+            col.addView(u.chips(new String[]{"Gelombang", "Pusat"}, store.geti("aqxoWall", 0), i -> {
+                store.puti("aqxoWall", i);
                 host.look();
             }));
         } else if (m == 2) {

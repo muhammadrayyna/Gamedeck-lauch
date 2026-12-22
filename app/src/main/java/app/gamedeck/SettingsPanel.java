@@ -289,8 +289,8 @@ final class SettingsPanel extends FrameLayout {
         }
         if (embedded) return;
         sect("Latar dan Studio");
-        String[] wn = {"Polos", "Warna", "Aurora", "Foto", "Video"};
-        hint("Latar saat ini: " + wn[Math.max(0, Math.min(4, store.geti("v2wall", 0)))] + ". Foto, video, karakter, dan warna diatur di Studio.");
+        String[] wn = {"Polos", "Warna", "Aurora", "Foto", "Video", "AQXO"};
+        hint("Latar saat ini: " + wn[Math.max(0, Math.min(5, store.geti("v2wall", 5)))] + ". Foto, video, karakter, dan warna diatur di Studio.");
         action("Buka Studio  \u203A", true, () -> { dismiss(); host.openStudio(); });
     }
 

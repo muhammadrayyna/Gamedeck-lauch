@@ -35,7 +35,7 @@ public class Store {
             "ledSpeed", "ledSides", "ledSafe", "clockStyle", "theme", "fxMode", "barStyle", "barColor", "barGlyph",
             "barLogo", "btnStyle", "screenMode", "glass", "v2wall", "wallPreset", "bnMode", "bnDim", "navIcon",
             "navLabel", "navShape", "cardStyle", "cardSize", "cardRound", "kenburns", "charOn", "emoOn", "charKind",
-            "charName", "charSide", "charSize", "charTalk", "osStyle"));
+            "charName", "charSide", "charSize", "charTalk", "osStyle", "aqxoWall"));
 
     private int designRaw() {
         int d = raw.getInt("design", 1);

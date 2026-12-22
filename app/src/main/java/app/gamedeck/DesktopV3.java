@@ -504,7 +504,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void applyWall() {
         wallBox.removeAllViews();
-        int m = store.geti("v2wall", 0);
+        int m = store.geti("v2wall", 5);
         File wf = store.img("wall.jpg");
         if (m == 0 || m == 1) {
             int[] cols = m == 0 ? STYLE_WALL[style]
@@ -517,6 +517,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 glow.setAlpha(0.5f);
                 wallBox.addView(glow, new LayoutParams(-1, -1));
             }
+        } else if (m == 5) {
+            ImageView iv = new ImageView(getContext());
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            try (java.io.InputStream is = getContext().getAssets().open("wallpapers/aqxo" + (store.geti("aqxoWall", 0) == 1 ? 2 : 1) + ".jpg")) {
+                iv.setImageBitmap(BitmapFactory.decodeStream(is));
+            } catch (Exception ignored) { }
+            wallBox.addView(iv, new LayoutParams(-1, -1));
         } else if (m == 2) {
             wallBox.addView(new AuroraView(getContext(), u.bg, u.accent, 0xFF3A7BFF), new LayoutParams(-1, -1));
         } else if (m == 3 && wf.exists()) {
@@ -3015,14 +3022,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void wsWall(LinearLayout pane, final Runnable refresh) {
         pane.addView(wsRow("Latar belakang", null, null, null));
-        pane.addView(u.chips(new String[]{"Polos", "Warna", "Aurora", "Foto", "Video"}, store.geti("v2wall", 0), i -> {
+        pane.addView(u.chips(new String[]{"Polos", "Warna", "Aurora", "Foto", "Video", "AQXO"}, store.geti("v2wall", 5), i -> {
             store.puti("v2wall", i);
             applyWall();
             if (i == 3 && !studioHost().hasImage(0)) host.pick(0);
             if (i == 4 && !studioHost().hasImage(3)) host.pick(3);
             refresh.run();
         }), u.lpm(-1, -2, 6, 0, 0, 6));
-        int m = store.geti("v2wall", 0);
+        int m = store.geti("v2wall", 5);
         if (m == 1) {
             pane.addView(u.chips(StudioPage.WALL_NAMES, store.geti("wallPreset", 0), i -> { store.puti("wallPreset", i); applyWall(); }), u.lpm(-1, -2, 6, 0, 0, 8));
         } else if (m == 3 || m == 4) {
@@ -3041,6 +3048,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             pane.addView(r, u.lpm(-2, -2, 6, 0, 0, 6));
             int d0 = store.dim();
             pane.addView(wsChips(new String[]{"Terang", "Sedang", "Gelap"}, d0 < 20 ? 0 : d0 < 45 ? 1 : 2, i -> { store.setDim(new int[]{10, 30, 55}[i]); applyWall(); refresh.run(); }), u.lpm(-2, -2, 6, 0, 0, 8));
+        } else if (m == 5) {
+            pane.addView(wsChips(new String[]{"Gelombang", "Pusat"}, store.geti("aqxoWall", 0), i -> { store.puti("aqxoWall", i); applyWall(); }), u.lpm(-2, -2, 6, 0, 0, 8));
         } else if (m == 2) {
             pane.addView(u.tv("Cahaya bergerak pelan, mengikuti warna aksen.", 10, u.muted, false), u.lpm(-2, -2, 8, 0, 0, 8));
         }
