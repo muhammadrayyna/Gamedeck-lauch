@@ -1729,7 +1729,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final class PointerLayer extends View {
         float cx, cy;
         boolean show;
-        android.graphics.RectF hot;
+        View hotView;
+        final android.graphics.RectF hot = new android.graphics.RectF();
+        boolean hotOn;
         final java.util.ArrayList<long[]> rip = new java.util.ArrayList<>();
         final android.graphics.Paint pa = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         PointerLayer(Context c) { super(c); setWillNotDraw(false); }
@@ -1741,6 +1743,18 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
         @Override protected void onDraw(android.graphics.Canvas cv) {
             long now = android.os.SystemClock.uptimeMillis();
+            boolean booting = bootLayer != null && bootLayer.getParent() == DesktopV3.this;
+            hotOn = false;
+            if (!booting && show && hotView != null && hotView.isAttachedToWindow() && hotView.isShown()) {
+                int[] a = new int[2], b = new int[2];
+                hotView.getLocationInWindow(a);
+                getLocationInWindow(b);
+                float l = a[0] - b[0], t = a[1] - b[1];
+                hot.set(l, t, l + hotView.getWidth(), t + hotView.getHeight());
+                hotOn = true;
+                updateHot();
+                postInvalidateOnAnimation();
+            }
             for (int i = rip.size() - 1; i >= 0; i--) {
                 long[] r = rip.get(i);
                 float t = (now - r[2]) / 480f;
@@ -1756,7 +1770,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 cv.drawCircle((float) r[0], (float) r[1], rad, pa);
             }
             if (!rip.isEmpty()) postInvalidateOnAnimation();
-            if (show && hot != null && store.getb("ptrCursor", false)) {
+            if (hotOn && store.getb("ptrCursor", false)) {
                 pa.setStyle(android.graphics.Paint.Style.FILL);
                 pa.setColor(0x26FFFFFF);
                 cv.drawRoundRect(hot, u.dp(8), u.dp(8), pa);
@@ -1765,7 +1779,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 pa.setColor(0xDDFFFFFF);
                 cv.drawRoundRect(hot, u.dp(8), u.dp(8), pa);
             }
-            if (show && store.getb("ptrCursor", false)) {
+            if (show && !booting && store.getb("ptrCursor", false)) {
                 float k = u.dp(1);
                 android.graphics.Path p = new android.graphics.Path();
                 p.moveTo(cx, cy);
@@ -1816,16 +1830,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void updateHot() {
         if (ptr == null) return;
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - hotT < 40) return;
+        if (now - hotT < 120) return;
         hotT = now;
         hotBlocked = false;
-        View v = hotHit(this, ptr.cx, ptr.cy);
-        if (v == null) { ptr.hot = null; return; }
-        int[] a = new int[2], b = new int[2];
-        v.getLocationInWindow(a);
-        getLocationInWindow(b);
-        float l = a[0] - b[0], t = a[1] - b[1];
-        ptr.hot = new android.graphics.RectF(l, t, l + v.getWidth(), t + v.getHeight());
+        ptr.hotView = hotHit(this, ptr.cx, ptr.cy);
+        ptr.invalidate();
     }
 
     private View hotHit(ViewGroup g, float x, float y) {
@@ -1840,7 +1849,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 if (r != null || hotBlocked) return r;
             }
             if (c.isClickable() || c.isLongClickable()) {
-                boolean big = c.getWidth() > getWidth() * 0.6f || c.getHeight() > getHeight() * 0.6f;
+                boolean big = c.getWidth() > getWidth() * 0.6f || c.getHeight() > getHeight() * 0.6f
+                        || (long) c.getWidth() * c.getHeight() > (long) getWidth() * getHeight() * 0.3f;
                 if (big || c instanceof EditText) { hotBlocked = true; return null; }
                 return c;
             }
