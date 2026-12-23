@@ -233,7 +233,7 @@ final class SetupWizard extends FrameLayout {
                 head("\u25A3", "Pilih mode", "Pilih tampilan utama AQXO. Hanya satu mode yang berjalan, dan bisa diganti kapan saja di Pengaturan.");
                 final int cur = store.geti("startMode", 0);
                 LinearLayout row = u.hbox();
-                row.addView(modeCard(0, "Desktop", "Tampilan seperti komputer: ikon di layar, bilah menu, dan halaman aplikasi. Pilih gaya Windows, Mac, Ubuntu, Chromebook, atau Klasik.", cur == 0), u.lp(0, -2, 1f));
+                row.addView(modeCard(0, "Desktop", "Tampilan seperti komputer: ikon di layar, bilah menu, dan halaman aplikasi. Pilih gaya Windows atau Mac.", cur == 0), u.lp(0, -2, 1f));
                 LinearLayout.LayoutParams l2 = u.lp(0, -2, 1f);
                 l2.leftMargin = u.dp(12);
                 row.addView(modeCard(1, "Konsol", "Tampilan layar penuh ala konsol game: rak game, banner besar, warna tema, dan pencapaian. Nyaman dengan sentuhan maupun gamepad.", cur == 1), l2);
