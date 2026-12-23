@@ -1757,8 +1757,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 hotView.getLocationInWindow(a);
                 getLocationInWindow(b);
                 float l = a[0] - b[0], t = a[1] - b[1];
-                hot.set(l, t, l + hotView.getWidth(), t + hotView.getHeight());
-                hotOn = true;
+                android.graphics.Rect vis = new android.graphics.Rect();
+                hotView.getGlobalVisibleRect(vis);
+                int[] sc = new int[2];
+                getLocationOnScreen(sc);
+                hot.set(vis.left - sc[0], vis.top - sc[1], vis.right - sc[0], vis.bottom - sc[1]);
+                float pad = u.dp(6);
+                hotOn = vis.width() >= hotView.getWidth() * 0.6f && vis.height() >= hotView.getHeight() * 0.6f
+                        && cx >= hot.left - pad && cx <= hot.right + pad && cy >= hot.top - pad && cy <= hot.bottom + pad;
                 updateHot();
                 postInvalidateOnAnimation();
             }
@@ -1837,7 +1843,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void updateHot() {
         if (ptr == null) return;
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - hotT < 120) return;
+        if (now - hotT < 40) return;
         hotT = now;
         hotBlocked = false;
         ptr.hotView = hotHit(this, ptr.cx, ptr.cy);
@@ -1848,8 +1854,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
         for (int i = g.getChildCount() - 1; i >= 0; i--) {
             View c = g.getChildAt(i);
             if (c == ptr || c.getVisibility() != VISIBLE || c.getAlpha() < 0.05f) continue;
-            float px = x + g.getScrollX() - c.getLeft() - c.getTranslationX();
-            float py = y + g.getScrollY() - c.getTop() - c.getTranslationY();
+            float[] pt = {x + g.getScrollX() - c.getLeft(), y + g.getScrollY() - c.getTop()};
+            android.graphics.Matrix cm = c.getMatrix();
+            if (!cm.isIdentity()) {
+                android.graphics.Matrix inv = new android.graphics.Matrix();
+                if (cm.invert(inv)) inv.mapPoints(pt);
+            }
+            float px = pt[0], py = pt[1];
             if (px < 0 || py < 0 || px >= c.getWidth() || py >= c.getHeight()) continue;
             if (c instanceof ViewGroup) {
                 View r = hotHit((ViewGroup) c, px, py);
