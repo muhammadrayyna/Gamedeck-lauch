@@ -190,7 +190,7 @@ final class MiruPopup extends FrameLayout {
         cur = speaker(l);
         focus(l);
         cur.pose(l.e);
-        full = I18n.tr(l.t);
+        full = l.who != null ? I18n.trKeep(l.t) : I18n.tr(l.t);
         shown = 0;
         typing = true;
         setTyped(0);

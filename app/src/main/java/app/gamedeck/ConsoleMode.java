@@ -2958,7 +2958,7 @@ final class ConsoleMode extends FrameLayout {
         col.addView(Manual.accordion(getContext(), u, Manual.CON), u.lpm(-1, -2, 0, 8, 0, 4));
 
         col.addView(u.sec("Lainnya"));
-        col.addView(u.sec("Miru"));
+        col.addView(u.sec(Persona.name(store)));
         col.addView(sToggle("Miru muncul sebagai bubble", "Sama seperti di Desktop: muncul dari samping atau bawah", store.getb("popOn", true), b -> store.putb("popOn", b)),
                 u.lpm(-1, -2, 0, 4, 0, 0));
         col.addView(sToggle("Lewati pilih pengguna", "Langsung ke rak game", store.getb("con_skipuser", false), b -> store.putb("con_skipuser", b)),

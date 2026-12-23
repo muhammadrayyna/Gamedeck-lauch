@@ -242,7 +242,7 @@ final class SettingsPanel extends FrameLayout {
             ViewGroup gp = embedded ? gateHost : getParent() instanceof ViewGroup ? (ViewGroup) getParent() : null;
             if (gp != null) gp.addView(new NameGate(getContext(), u, store, true, x -> render()), new LayoutParams(-1, -1));
         });
-        sect("Miru");
+        sect(Persona.name(store));
         add(toggleV("Miru muncul sebagai bubble", "Muncul dari samping atau bawah saat ada kabar", store.getb("popOn", true), b -> store.putb("popOn", b)));
         hint("Seberapa sering Miru muncul sendiri untuk sapaan dan saran (kabar penting seperti HP panas tetap muncul).");
         pane.addView(chipsV(new String[]{"Jarang", "Normal", "Sering"}, store.geti("popFreq", 1), i -> store.puti("popFreq", i)), u.lpm(-1, -2, 0, 0, 0, 8));

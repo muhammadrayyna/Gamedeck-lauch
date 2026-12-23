@@ -518,16 +518,18 @@ public class MainActivity extends Activity {
             store.putb("whatsnew_2", true);
             store.puts("miruPending", "yang baru");
             store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
-            showPopup(MiruCue.of(MiruCue.L("AQXO sekarang versi 2.0! Ketuk aku, kuceritakan yang baru.", "senang")));
+            showPopup(MiruCue.of(MiruCue.L(Persona.nova(store) ? "AQXO sekarang versi 2.0. Ketuk aku… nanti kuceritakan yang baru." : "AQXO sekarang versi 2.0! Ketuk aku, kuceritakan yang baru.", "senang")));
             return true;
         }
         store.putb("whatsnew_2", true);
         store.putb(key, true);
         store.puts("miruPending", "tur");
         store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
-        showPopup(MiruCue.of(MiruCue.L(con
-                ? "Hai! Aku Miru. Baru pertama di mode Konsol? Ketuk aku, kupandu cara pakainya."
-                : "Hai! Aku Miru. Baru pertama di mode Desktop? Ketuk aku, kupandu cara pakainya.", "senang")));
+        final boolean nv = Persona.nova(store);
+        final String md = con ? "Konsol" : "Desktop";
+        showPopup(MiruCue.of(MiruCue.L(nv
+                ? "A-anu… halo. Aku Nova. Baru pertama di mode " + md + "? Ketuk aku, nanti kupandu pelan-pelan."
+                : "Hai! Aku Miru. Baru pertama di mode " + md + "? Ketuk aku, kupandu cara pakainya.", nv ? "malu" : "senang")));
         return true;
     }
 

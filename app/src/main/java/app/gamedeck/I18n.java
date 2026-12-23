@@ -37,6 +37,7 @@ final class I18n {
         appCtx = c.getApplicationContext();
         SharedPreferences sp = appCtx.getSharedPreferences("gamedeck", Context.MODE_PRIVATE);
         setPref(sp.getString("lang", ""));
+        Persona.novaMain = "nova".equals(sp.getString("mainChar", "miru"));
     }
 
     static String pref() { return pref; }
@@ -94,11 +95,19 @@ final class I18n {
 
     static CharSequence tr(CharSequence cs) {
         if (cs == null) return null;
-        if (!en || !(cs instanceof String)) return cs;
+        if (!(cs instanceof String)) return cs;
         return tr((String) cs);
     }
 
+    /** terjemahan tanpa penggantian nama karakter (dialog berdua, tiap pembicara menyebut dirinya sendiri) */
+    static String trKeep(String s) { return trCore(s); }
+
     static String tr(String s) {
+        if (s == null || s.length() == 0) return s;
+        return Persona.swap(trCore(s));
+    }
+
+    private static String trCore(String s) {
         if (!en || s == null || s.length() == 0) return s;
         String c = CACHE.get(s);
         if (c != null) return c;
