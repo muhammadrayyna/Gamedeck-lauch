@@ -293,7 +293,7 @@ public class MainActivity extends Activity {
             public void addApps() { pickGamesDialog(); }
             public void tool(int kind) { showTool(kind); }
             public void openMiru() { showMiru(); }
-            public void testMiru() { showPopup(MiruCue.demo()); }
+            public void testMiru() { host_popupTest(); }
         };
     }
 
@@ -448,7 +448,10 @@ public class MainActivity extends Activity {
             public void setAccent(int c) { store.setAccent(c); rebuildTheme(); }
             public void rebuild() { rebuildTheme(); }
             public void tick() { sfx.play("tick"); }
-            public void popupTest() { showPopup(MiruCue.demo()); }
+            public void popupTest() {
+                if (Persona.duo(store) && popTestN++ % 2 == 0) showPopup(Duet.random(new Random()));
+                else showPopup(MiruCue.demo(store));
+            }
             public void tool(int kind) { showTool(kind); }
             public void addApps() { pickGamesDialog(); }
             public void remind(int minutes, String text) { scheduleReminder(minutes, text); }
@@ -457,6 +460,12 @@ public class MainActivity extends Activity {
 
     // ---- Miru muncul sebagai bubble
     private MiruCue.Brain brain;
+    private int popTestN;
+
+    private void host_popupTest() {
+        if (Persona.duo(store) && popTestN++ % 2 == 0) showPopup(Duet.random(new Random()));
+        else showPopup(MiruCue.demo(store));
+    }
     private MiruPopup popup;
     private final android.os.Handler popHd = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable popTick = new Runnable() {
@@ -480,7 +489,15 @@ public class MainActivity extends Activity {
         String key = con ? "tour_con_offered" : "tour_desk_offered";
         if (store.getb(key, false)) {
             // pengguna lama: kabarkan fitur versi 2 sekali saja
-            if (store.getb("whatsnew_2", false)) return false;
+            if (store.getb("whatsnew_2", false)) {
+                // lalu perkenalan Nova berdua dengan Miru, sekali saja
+                if (store.getb("nova_intro", false) || !Persona.duo(store)) return false;
+                store.putb("nova_intro", true);
+                store.puts("miruPending", "yang baru");
+                store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
+                showPopup(Duet.intro());
+                return true;
+            }
             store.putb("whatsnew_2", true);
             store.puts("miruPending", "yang baru");
             store.puts("miruPendingAt", String.valueOf(System.currentTimeMillis()));
@@ -510,7 +527,8 @@ public class MainActivity extends Activity {
         if (outer == null || popup != null || lines == null || lines.isEmpty()) return;
         Random r = new Random();
         boolean right = r.nextInt(10) < 7;
-        final MiruPopup p = new MiruPopup(this, store, accent, right, r.nextBoolean(),
+        boolean duo = lines.get(0).who != null;
+        final MiruPopup p = new MiruPopup(this, store, accent, right, r.nextBoolean(), duo,
                 this::showMiru, () -> popup = null);
         popup = p;
         if (brain != null) brain.markShown();

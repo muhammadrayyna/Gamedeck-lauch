@@ -122,6 +122,7 @@ final class Bot {
             + "• ikon bulat / membulat / kotak\n"
             + "• jangan ganggu nyala / mati, baterai, jam\n"
             + "• muncul sekarang, muncul sering / jarang / mati\n"
+            + "• yang baru, mouse, siapa nova, jadikan nova / miru karakter utama, muncul berdua (nyala / mati)\n"
             + "• browser, berkas, tambah aplikasi\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
@@ -312,7 +313,7 @@ final class Bot {
         boolean con = store.geti("startMode", 0) == 1;
         return con
                 ? new String[]{"Tur Konsol", "Bantuan", "Jelaskan kategori", "Pencapaian", "Pustaka", "Acak game", "Tips", "Lelucon", "Tebak angka", "Pindah ke desktop"}
-                : new String[]{"Tur Desktop", "Bantuan", "Jelaskan studio", "Tentang app", "Tips", "Lelucon", "Tebak angka", "Acak game", "Ganti tema"};
+                : new String[]{"Tur Desktop", "Yang baru", "Bantuan", "Siapa Nova", "Jelaskan studio", "Tentang app", "Tips", "Lelucon", "Tebak angka", "Acak game", "Ganti tema"};
     }
 
     private String tourText() {
@@ -422,8 +423,16 @@ final class Bot {
     String reply(String raw) {
         String q0 = raw.toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
         if (I18n.isEn()) q0 = normEn(q0).replaceAll("\\s+", " ").trim();
+        String sp = Persona.special(store, q0, rnd, () -> later(() -> closer.run(host::rebuild)));
+        if (sp != null) return sp;
+        return Persona.voice(store, replyCore(raw), rnd);
+    }
+
+    private String replyCore(String raw) {
+        String q0 = raw.toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
+        if (I18n.isEn()) q0 = normEn(q0).replaceAll("\\s+", " ").trim();
         final String q = q0;
-        String nm = store.gets("charName", "Miru");
+        String nm = Persona.name(store);
 
         Achievements.chat(store);
         if (has(q, "rekap", "statistik saya", "ringkasan main")) return rekap();
@@ -507,7 +516,7 @@ final class Bot {
             store.puts("userName", n);
             return "Oke, mulai sekarang kupanggil kamu " + n + ".";
         }
-        if (has(q, "ganti nama", "namamu", "nama kamu", "panggil kamu")) {
+        if (!Persona.nova(store) && has(q, "ganti nama", "namamu", "nama kamu", "panggil kamu")) {
             String n = raw.replaceAll("(?i).*(jadi|namamu|nama kamu|panggil kamu)\\s*", "").trim();
             if (n.length() >= 1 && n.length() <= 14 && !n.equalsIgnoreCase(raw.trim())) {
                 store.puts("charName", n);

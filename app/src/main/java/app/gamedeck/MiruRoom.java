@@ -80,7 +80,7 @@ final class MiruRoom extends FrameLayout {
         addView(chipsH, clp);
 
         // atas: kembali
-        TextView back = ui.tv("‹  Miru", 14, ui.text, true);
+        TextView back = ui.tv("‹  " + Persona.name(store), 14, ui.text, true);
         back.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(6));
         back.setOnClickListener(v -> dismiss());
         addView(back, new LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
@@ -188,6 +188,10 @@ final class MiruRoom extends FrameLayout {
         int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         String un = NameGate.get(store);
         String c = un.isEmpty() ? "" : ", " + un;
+        if (Persona.nova(store)) {
+            String ng = h < 4 ? "K-kok belum tidur" + c + "… " : h < 11 ? "S-selamat pagi" + c + ". " : h < 15 ? "S-selamat siang" + c + ". " : h < 18 ? "S-selamat sore" + c + ". " : "S-selamat malam" + c + ". ";
+            return ng + "A-aku Nova. Aku bisa membukakan game, mengganti tema, mengingatkanmu, dan menjelaskan fitur serta pembaruan terbaru AQXO. Ketik \"yang baru\" atau \"bantuan\", ya.";
+        }
         String g = h < 4 ? "Kok belum tidur" + c + "? " : h < 11 ? "Selamat pagi" + c + "! " : h < 15 ? "Selamat siang" + c + "! " : h < 18 ? "Selamat sore" + c + "! " : "Selamat malam" + c + "! ";
         if (store.geti("startMode", 0) == 1)
             return g + "Aku " + store.gets("charName", "Miru") + ", pendamping Konsolmu. Aku bisa membuka game, mengacak pilihan, membuka Pustaka dan Pencapaian, serta mengatur tampilan Konsol. Ketik \"bantuan\" untuk daftar perintah.";

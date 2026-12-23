@@ -246,6 +246,9 @@ final class SettingsPanel extends FrameLayout {
         add(toggleV("Miru muncul sebagai bubble", "Muncul dari samping atau bawah saat ada kabar", store.getb("popOn", true), b -> store.putb("popOn", b)));
         hint("Seberapa sering Miru muncul sendiri untuk sapaan dan saran (kabar penting seperti HP panas tetap muncul).");
         pane.addView(chipsV(new String[]{"Jarang", "Normal", "Sering"}, store.geti("popFreq", 1), i -> store.puti("popFreq", i)), u.lpm(-1, -2, 0, 0, 0, 8));
+        pane.addView(chipsV(new String[]{"Karakter utama: Miru", "Karakter utama: Nova"}, Persona.nova(store) ? 1 : 0, i -> { Persona.setMain(store, i == 1); }), u.lpm(-1, -2, 0, 0, 0, 8));
+        hint("Karakter utama muncul di bubble dan chat; yang satunya sesekali muncul bersamanya. Berlaku setelah chat dibuka lagi.");
+        add(toggleV("Muncul berdua", "Miru dan Nova kadang muncul bersama dan mengobrol", Persona.duo(store), b -> store.putb("duoOn", b)));
         action("Tes Miru muncul", false, host::testMiru);
         action("Buka chat Miru", true, () -> { dismiss(); host.openMiru(); });
         hint("Di chat, Miru bisa mengatur app, membuka game, mengingatkanmu, bercanda, dan menjelaskan fitur. Ketik \"bantuan\".");

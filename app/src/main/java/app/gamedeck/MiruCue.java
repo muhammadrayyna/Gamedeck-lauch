@@ -20,15 +20,26 @@ final class MiruCue {
 
     static final class Line {
         final String t, e;
-        Line(String t, String e) { this.t = t; this.e = e; }
+        /** pembicara pada bubble berdua: "m" Miru, "n" Nova; null = karakter utama */
+        final String who;
+        Line(String t, String e) { this(t, e, null); }
+        Line(String t, String e, String who) { this.t = t; this.e = e; this.who = who; }
     }
 
     static Line L(String t, String e) { return new Line(t, e); }
 
+    static Line L(String t, String e, String who) { return new Line(t, e, who); }
+
     static List<Line> of(Line... l) { return new ArrayList<>(Arrays.asList(l)); }
 
     /** semua ekspresi berurutan, untuk uji coba */
-    static List<Line> demo() {
+    static List<Line> demo(Store st) {
+        if (Persona.nova(st)) return of(L("H-halo. Aku muncul seperti ini.", "idle"), L("Senang bertemu denganmu…", "senang"),
+                L("Kadang aku murung…", "sedih"), L("K-kadang aku kesal juga.", "marah"),
+                L("Kalau HP panas, aku kepanasan.", "kepanasan"), L("Kalau baterai tipis, aku lemas.", "lelah"),
+                L("A-astaga, kaget!", "kaget"), L("A-aku malu…", "malu"),
+                L("Kalau sudah larut, aku mengantuk.", "mengantuk"), L("Hmm, aku sedang berpikir.", "berpikir"),
+                L("Dan kalau menjelaskan sesuatu, aku begini.", "paham"));
         return of(L(I18n.t("Halo! Aku muncul seperti ini."), "idle"), L(I18n.t("Senang bertemu kamu!"), "senang"),
                 L(I18n.t("Kadang aku sedih…"), "sedih"), L(I18n.t("Kadang aku marah!"), "marah"),
                 L(I18n.t("Kalau HP panas, aku kepanasan."), "kepanasan"), L(I18n.t("Kalau baterai tipis, aku lemas."), "lelah"),
@@ -55,7 +66,9 @@ final class MiruCue {
             long now = System.currentTimeMillis();
             if (last > 0 && now - last > 3L * 24 * 3600 * 1000) {
                 long d = (now - last) / (24 * 3600 * 1000);
-                queue.add(of(L(I18n.t("Akhirnya kamu datang… ") + d + I18n.t(" hari tidak main."), "sedih"),
+                if (Persona.nova(s)) queue.add(of(L("A-akhirnya kamu datang… sudah " + d + " hari tidak main.", "sedih"),
+                        L("Aku sempat khawatir, tahu…", "malu")));
+                else queue.add(of(L(I18n.t("Akhirnya kamu datang… ") + d + I18n.t(" hari tidak main."), "sedih"),
                         L(I18n.t("Aku kangen, tahu."), "malu")));
             }
             pl("lastSeen", now);
@@ -81,7 +94,11 @@ final class MiruCue {
                 long mins = (System.currentTimeMillis() - gameStart) / 60000;
                 String g = gameLabel == null ? "game" : gameLabel;
                 gameStart = 0;
-                if (mins >= 60) {
+                if (Persona.nova(s) && mins >= 20) {
+                    queue.add(0, mins >= 60
+                            ? of(L("Kamu main " + g + " sudah " + mins + " menit…", "kaget"), L("Istirahat sebentar ya. Minum air dan lihat yang jauh.", "lelah"))
+                            : of(L(g + " seru? Sudah " + mins + " menit.", "senang"), L("L-lanjut, atau istirahat sebentar?", "berpikir")));
+                } else if (mins >= 60) {
                     queue.add(0, of(L(I18n.t("Kamu main ") + g + I18n.t(" sudah ") + mins + I18n.t(" menit!"), "kaget"),
                             L(I18n.t("Istirahat dulu, minum air, rilekskan mata."), "lelah")));
                 } else if (mins >= 20) {
@@ -119,6 +136,11 @@ final class MiruCue {
             if (temp >= 41 && now - gl("cdHeat") > 10 * 60000L) {
                 pl("cdHeat", now);
                 hotSeen = true;
+                if (Persona.nova(s)) {
+                    if (temp >= 45) return of(L("S-suhunya " + temp + "°C… ini terlalu panas.", "kaget"), L("Tutup game berat dulu, ya. Tolong.", "kepanasan"));
+                    return of(L("HP-mu " + temp + "°C" + c() + ". Agak panas…", "kepanasan"),
+                            L(pick(rnd, "Sebaiknya jangan sambil dicas dulu.", "Lepas casing dan hindari sinar matahari, mungkin membantu."), "berpikir"));
+                }
                 if (temp >= 45) return of(L(I18n.t("Astaga! HP-mu ") + temp + I18n.t("°C!"), "kaget"),
                         L(I18n.t("Panas sekali… tutup game berat dulu."), "kepanasan"));
                 return of(L(I18n.t("Hhh… HP-mu panas, ") + temp + I18n.t("°C") + c() + ".", "kepanasan"),
@@ -126,20 +148,30 @@ final class MiruCue {
             }
             if (hotSeen && temp <= 37) {
                 hotSeen = false;
+                if (Persona.nova(s)) return of(L("Sudah dingin lagi. Terima kasih" + c() + ".", "senang"));
                 return of(L(I18n.t("Fiuh, sudah adem lagi. Terima kasih") + c() + "!", "senang"));
             }
             if (pct <= 15 && !chg && now - gl("cdBat") > 20 * 60000L) {
                 pl("cdBat", now);
+                if (Persona.nova(s)) {
+                    if (pct <= 5) return of(L("B-baterainya " + pct + "%… hampir habis.", "sedih"), L("Tolong colok charger sekarang.", "lelah"));
+                    return of(L("Baterai tinggal " + pct + "%.", "lelah"), L("Sebaiknya dicas dulu…", "berpikir"));
+                }
                 if (pct <= 5) return of(L(I18n.t("Sedikit lagi aku mati… ") + pct + "%.", "sedih"), L(I18n.t("Tolong colok charger."), "lelah"));
                 return of(L(I18n.t("Baterainya tinggal ") + pct + I18n.t("%… aku lemas."), "lelah"), L(I18n.t("Colok charger dulu, yuk?"), "berpikir"));
             }
             if (plugChanged && now - gl("cdPlug") > 3 * 60000L) {
                 pl("cdPlug", now);
+                if (Persona.nova(s)) {
+                    if (chg) return of(L("Sedang mengisi daya. Syukurlah.", "senang"));
+                    if (pct < 30) return of(L("Eh, chargernya dicabut… baru " + pct + "%.", "kaget"));
+                }
                 if (chg) return of(L(I18n.t("Yey, lagi diisi daya! Sekarang boleh santai."), "senang"));
                 if (pct < 30) return of(L(I18n.t("Eh, chargernya dicabut! Baru ") + pct + "%.", "kaget"));
             }
             if (chg && pct >= 100 && now - gl("cdFull") > 60 * 60000L) {
                 pl("cdFull", now);
+                if (Persona.nova(s)) return of(L("Baterai sudah 100%. Boleh dicabut.", "senang"));
                 return of(L(I18n.t("Baterai penuh 100%! Boleh dicabut."), "senang"));
             }
             if (!queue.isEmpty()) return queue.remove(0);
@@ -150,6 +182,20 @@ final class MiruCue {
             String key = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date()) + "-" + slot;
             if (!key.equals(s.gets("popGreet", ""))) {
                 s.puts("popGreet", key);
+                if (Persona.duo(s) && rnd.nextInt(100) < 35) return Duet.greet(slot);
+                if (Persona.nova(s)) {
+                    switch (slot) {
+                        case 0: return rnd.nextBoolean()
+                                ? of(L("S-selamat pagi" + c() + ". Semoga hari ini lancar.", "senang"), L("Sudah sarapan?", "berpikir"))
+                                : of(L("Pagi" + c() + "… m-mau main sebentar sebelum sibuk?", "idle"));
+                        case 1: return rnd.nextBoolean()
+                                ? of(L("Sudah siang… jangan lupa makan siang.", "idle"), L("Setelah itu, main santai boleh.", "senang"))
+                                : of(L("S-siang" + c() + ". Jangan lupa minum air.", "senang"));
+                        case 2: return of(L("Sore" + c() + ". Waktu yang pas untuk rehat.", "idle"), L("M-mau main apa sore ini?", "berpikir"));
+                        case 3: return of(L("Selamat malam" + c() + ". Waktunya bersantai.", "senang"));
+                        default: return of(L("Sudah larut" + c() + "… kenapa belum tidur?", "mengantuk"), L("Besok bisa lelah kalau begadang…", "lelah"));
+                    }
+                }
                 switch (slot) {
                     case 0: return rnd.nextBoolean()
                             ? of(L(I18n.t("Selamat pagi") + c() + I18n.t("! Semangat hari ini ya."), "senang"), L(I18n.t("Sudah sarapan belum?"), "berpikir"))
@@ -168,7 +214,30 @@ final class MiruCue {
             return null;
         }
 
+        private List<Line> novaAmbient(List<GameInfo> games, int slot) {
+            GameInfo rg = games.isEmpty() ? null : games.get(rnd.nextInt(games.size()));
+            GameInfo fav = null, never = null;
+            long best = 0;
+            for (GameInfo g : games) {
+                long n = s.launchCount(g.pkg);
+                if (n > best) { best = n; fav = g; }
+                if (n == 0 && s.lastPlayed(g.pkg) <= 0 && (never == null || rnd.nextInt(3) == 0)) never = g;
+            }
+            List<List<Line>> pool = new ArrayList<>();
+            if (rg != null) pool.add(of(L("M-mungkin " + rg.label + " cocok untuk sekarang?", "berpikir")));
+            if (fav != null) pool.add(of(L(fav.label + " paling sering kamu buka: " + best + "x.", "paham"), L("Sepertinya itu favoritmu.", "senang")));
+            if (never != null) pool.add(of(L(never.label + " belum pernah dibuka sama sekali…", "sedih"), L("Mungkin coba sekali saja?", "malu")));
+            pool.add(of(L("E-eh… kamu sering mampir ya. A-aku senang.", "malu")));
+            pool.add(of(L("Ketik \"yang baru\" di chat, nanti kujelaskan perubahan terbaru AQXO.", "paham")));
+            pool.add(of(L("Mau ganti suasana? Ketik \"ganti tema\" di chat.", "idle")));
+            if (slot == 4) pool.add(of(L("Sudah larut… istirahat ya.", "mengantuk")));
+            if (games.size() >= 10) pool.add(of(L("Wah, ada " + games.size() + " game di rakmu. Banyak sekali.", "kaget")));
+            return pool.get(rnd.nextInt(pool.size()));
+        }
+
         private List<Line> ambient(List<GameInfo> games, int slot) {
+            if (Persona.duo(s) && rnd.nextInt(100) < 35) return Duet.random(rnd);
+            if (Persona.nova(s)) return novaAmbient(games, slot);
             GameInfo rg = games.isEmpty() ? null : games.get(rnd.nextInt(games.size()));
             GameInfo fav = null, never = null;
             long best = 0;

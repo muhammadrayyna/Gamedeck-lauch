@@ -84,17 +84,23 @@ final class Skins {
         return sb.length() == 0 ? d : sb.toString();
     }
 
+    /** folder aset skin Miru yang dipilih (tidak peduli siapa karakter utama) */
+    static String miruDir(Context c, Store store) {
+        String want = store.gets("charSkin", "");
+        if (want.equals("miru_gaun_merah")) { want = "miru_kimono_biru"; store.puts("charSkin", want); }
+        if (store.getb("skinDaily", false)) want = dailyId(c, store);
+        String dir = "emo";
+        for (Skin s : list(c)) if (s.id.equals(want)) dir = s.dir;
+        return dir;
+    }
+
     /** menerapkan pilihan skin dari penyimpanan, dan merapikan data lama (Nova, Kiko, Bolt, Pudding) */
     static void apply(Context c, Store store) {
         int kind = store.geti("charKind", 0);
         if (kind >= 1 && kind <= 3) { store.puti("charKind", 0); kind = 0; }
         String nm = store.gets("charName", "Miru");
         if (nm.equals("Nova") || nm.equals("Kiko") || nm.equals("Bolt") || nm.equals("Pudding")) store.puts("charName", "Miru");
-        String want = store.gets("charSkin", "");
-        if (want.equals("miru_gaun_merah")) { want = "miru_kimono_biru"; store.puts("charSkin", want); }
-        if (store.getb("skinDaily", false)) want = dailyId(c, store);
-        String dir = "emo";
-        for (Skin s : list(c)) if (s.id.equals(want)) dir = s.dir;
+        String dir = Persona.nova(store) ? Persona.NOVA_DIR : miruDir(c, store);
         if (!dir.equals(active)) {
             active = dir;
             PngAvatar.reset();

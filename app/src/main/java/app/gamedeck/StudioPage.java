@@ -248,12 +248,25 @@ final class StudioPage extends LinearLayout {
         int[] ps = prev.size(u.dp(64));
         prow.addView(prev.view(), u.lpm(ps[0], ps[1], 0, 0, 12, 0));
         LinearLayout side = u.vbox();
-        side.addView(u.tv(store.gets("charName", "Miru"), 15, u.text, true));
+        side.addView(u.tv(Persona.name(store), 15, u.text, true));
         side.addView(u.tv("Ketuk untuk menyapa", 11, u.muted, false));
         prev.setOnTapListener(() -> host.say(null));
         prow.addView(side);
         col.addView(prow, u.lpm(-1, -2, 0, 4, 0, 0));
 
+        col.addView(u.sec("Karakter utama"));
+        col.addView(u.chips(new String[]{"Miru", "Nova"}, Persona.nova(store) ? 1 : 0, i -> {
+            Persona.setMain(store, i == 1);
+            host.charChanged();
+            render();
+        }));
+        col.addView(u.tv(Persona.nova(store) ? "Nova: pintar dan pemalu, paling paham pembaruan AQXO. Miru muncul sesekali bersamanya." : "Miru: ceria dan suka menyapa. Nova (pintar, pemalu, paham pembaruan AQXO) muncul sesekali bersamanya.", 11, u.muted, false), u.lpm(-2, -2, 2, 4, 0, 0));
+        col.addView(u.toggle("Muncul berdua", "Miru dan Nova kadang muncul bersama dan saling mengobrol", Persona.duo(store), b -> store.putb("duoOn", b)), u.lpm(-1, -2, 0, 8, 0, 4));
+        if (Persona.nova(store)) {
+            col.addView(u.tv("Skin dan foto sendiri berlaku untuk Miru. Jadikan Miru karakter utama untuk mengubahnya.", 11, u.muted, false), u.lpm(-2, -2, 2, 6, 0, 6));
+            btn(col, "Coba bicara", true, () -> host.say(null));
+            return;
+        }
         col.addView(u.sec("Karakter"));
         final boolean own = store.geti("charKind", 0) == 4;
         col.addView(u.chips(new String[]{"Miru", "Foto sendiri"}, own ? 1 : 0, i -> {

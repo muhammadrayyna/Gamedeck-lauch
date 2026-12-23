@@ -24,7 +24,8 @@ import java.util.Set;
  * memakai idle. Gambar bernapas pelan dan berganti ekspresi dengan fade.
  */
 final class PngAvatar extends FrameLayout implements Avatar {
-    private static Set<String> HAVE;
+    private static final Map<String, Set<String>> HAVE = new HashMap<>();
+    private final String fixedDir;
     private static float ASPECT = 0f;
 
     private final Map<String, Bitmap> cache = new HashMap<>();
@@ -53,27 +54,37 @@ final class PngAvatar extends FrameLayout implements Avatar {
         }
     };
 
-    private static synchronized boolean has(Context c, String n) {
-        if (HAVE == null) {
-            HAVE = new HashSet<>();
+    private static synchronized boolean has(Context c, String dir, String n) {
+        Set<String> set = HAVE.get(dir);
+        if (set == null) {
+            set = new HashSet<>();
             try {
-                String[] l = c.getAssets().list(Skins.dir());
-                if (l != null) for (String f : l) if (f.endsWith(".png")) HAVE.add(f.substring(0, f.length() - 4));
+                String[] l = c.getAssets().list(dir);
+                if (l != null) for (String f : l) if (f.endsWith(".png")) set.add(f.substring(0, f.length() - 4));
             } catch (Exception ignored) { }
+            HAVE.put(dir, set);
         }
-        return HAVE.contains(n);
+        return set.contains(n);
     }
 
-    static boolean available(Context c) { return has(c, "idle"); }
+    private String dir() { return fixedDir != null ? fixedDir : Skins.dir(); }
+
+    private boolean hasF(String n) { return has(getContext(), dir(), n); }
+
+    static boolean available(Context c) { return has(c, Skins.dir(), "idle"); }
 
     /** dipanggil saat skin berganti: kosongkan cache gambar, daftar ekspresi, dan rasio */
     static synchronized void reset() {
-        HAVE = null;
+        synchronized (HAVE) { HAVE.clear(); }
         ASPECT = 0f;
     }
 
-    PngAvatar(Context c) {
+    PngAvatar(Context c) { this(c, null); }
+
+    /** dir tetap (mis. "nova") dipakai untuk karakter pendamping kedua di bubble berdua */
+    PngAvatar(Context c, String fixedDir) {
         super(c);
+        this.fixedDir = fixedDir;
         setClipChildren(false);
         setClickable(true);
         front = layer(c);
@@ -93,13 +104,13 @@ final class PngAvatar extends FrameLayout implements Avatar {
     private Bitmap load(String name) {
         Bitmap b = cache.get(name);
         if (b != null) return b;
-        try (InputStream is = getContext().getAssets().open(Skins.dir() + "/" + name + ".png")) {
+        try (InputStream is = getContext().getAssets().open(dir() + "/" + name + ".png")) {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeStream(is, null, o);
             int sm = 1;
             while (o.outHeight / sm > 2400) sm *= 2;
-            try (InputStream is2 = getContext().getAssets().open(Skins.dir() + "/" + name + ".png")) {
+            try (InputStream is2 = getContext().getAssets().open(dir() + "/" + name + ".png")) {
                 BitmapFactory.Options o2 = new BitmapFactory.Options();
                 o2.inSampleSize = sm;
                 b = BitmapFactory.decodeStream(is2, null, o2);
@@ -113,7 +124,7 @@ final class PngAvatar extends FrameLayout implements Avatar {
         if (e == null) return "idle";
         switch (e) {
             case "senang": case "sedih": case "marah": case "kepanasan": case "lelah":
-            case "kaget": case "malu": case "mengantuk": case "berpikir":
+            case "kaget": case "malu": case "mengantuk": case "berpikir": case "paham":
                 return e;
             default:
                 return "idle";
@@ -121,7 +132,13 @@ final class PngAvatar extends FrameLayout implements Avatar {
     }
 
     private void show(String name) {
-        if (!has(getContext(), name)) name = "idle";
+        if (!hasF(name)) {
+            // pengganti bila gambar ekspresi belum ada (mis. Nova belum punya sedih dan marah)
+            if (name.equals("sedih") && hasF("lelah")) name = "lelah";
+            else if (name.equals("marah") && hasF("kaget")) name = "kaget";
+            else if (name.equals("paham") && hasF("berpikir")) name = "berpikir";
+            else name = "idle";
+        }
         if (name.equals(cur)) return;
         Bitmap bm = load(name);
         if (bm == null) return;
@@ -228,7 +245,7 @@ final class PngAvatar extends FrameLayout implements Avatar {
     /** saat bicara: bergantian idle dan bicara.png (mulut terbuka) bila gambarnya ada */
     private final Runnable talkRun = new Runnable() {
         @Override public void run() {
-            if (!talking || !has(getContext(), "bicara") || !base.equals("idle")) return;
+            if (!talking || !hasF("bicara") || !base.equals("idle")) return;
             talkOpen = !talkOpen;
             Bitmap b = load(talkOpen ? "bicara" : "idle");
             if (b != null) front.setImageBitmap(b);
@@ -261,7 +278,7 @@ final class PngAvatar extends FrameLayout implements Avatar {
     public int[] size(int base) {
         if (ASPECT <= 0f) {
             ASPECT = 0.6f;
-            try (InputStream is = getContext().getAssets().open(Skins.dir() + "/idle.png")) {
+            try (InputStream is = getContext().getAssets().open(dir() + "/idle.png")) {
                 BitmapFactory.Options o = new BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
                 BitmapFactory.decodeStream(is, null, o);

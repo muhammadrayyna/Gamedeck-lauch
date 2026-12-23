@@ -25,6 +25,11 @@ import java.util.List;
 /** Miru muncul dari samping atau bawah, bicara dalam bubble beberapa kalimat, lalu pergi */
 final class MiruPopup extends FrameLayout {
     private final Avatar av;
+    private final Avatar av2;
+    private final boolean duo;
+    private final Store store;
+    private final int accent;
+    private final TextView nameTv;
     private final FrameLayout bubbleWrap;
     private final TextView txt;
     private final Handler hd = new Handler(Looper.getMainLooper());
@@ -32,13 +37,17 @@ final class MiruPopup extends FrameLayout {
     private final boolean right, fromBottom;
     private final Runnable onChat, onGone;
     private final int popW, popH;
+    private Avatar cur;
     private int idx = -1, shown, pokes;
     private long pokeAt;
     private String full = "";
     private boolean typing, ending, gone, openChat;
 
-    MiruPopup(Context c, Store store, int accent, boolean right, boolean fromBottom, Runnable onChat, Runnable onGone) {
+    MiruPopup(Context c, Store store, int accent, boolean right, boolean fromBottom, boolean duo, Runnable onChat, Runnable onGone) {
         super(c);
+        this.duo = duo;
+        this.store = store;
+        this.accent = accent;
         this.right = right;
         this.fromBottom = fromBottom;
         this.onChat = onChat;
@@ -50,12 +59,19 @@ final class MiruPopup extends FrameLayout {
 
         av = AvatarFactory.make(c, store, accent);
         if (av instanceof PngAvatar) ((PngAvatar) av).autoMood(false);
-        int[] sz = av.size((int) (sh * 0.60f / 1.45f));
+        int[] sz = av.size((int) (sh * 0.60f / 1.45f * (duo ? 0.82f : 1f)));
         int aw = sz[0], ah = sz[1];
-        int bw = Math.min((int) (250 * d), (int) (sw * 0.34f));
-        popW = bw + (int) (aw * 0.78f);
+        int bw = Math.min((int) (250 * d), (int) (sw * (duo ? 0.30f : 0.34f)));
+        popW = bw + (int) (aw * (duo ? 1.40f : 0.78f));
         popH = ah;
 
+        if (duo) {
+            av2 = AvatarFactory.makeOther(c, store);
+            LayoutParams blp2 = new LayoutParams(aw, ah, Gravity.BOTTOM | (right ? Gravity.END : Gravity.START));
+            blp2.bottomMargin = -(int) (ah * 0.10f);
+            if (right) blp2.setMarginEnd((int) (aw * 0.62f)); else blp2.setMarginStart((int) (aw * 0.62f));
+            addView(av2.view(), blp2);
+        } else av2 = null;
         LayoutParams alp = new LayoutParams(aw, ah, Gravity.BOTTOM | (right ? Gravity.END : Gravity.START));
         alp.bottomMargin = -(int) (ah * 0.10f);
         addView(av.view(), alp);
@@ -74,9 +90,8 @@ final class MiruPopup extends FrameLayout {
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView nm = new I18nTextView(c);
-        SpannableString ns = new SpannableString("● " + store.gets("charName", "Miru"));
-        ns.setSpan(new ForegroundColorSpan(accent), 0, 1, 0);
-        nm.setText(ns);
+        nameTv = nm;
+        setName(Persona.name(store), accent);
         nm.setTextColor(0xFF666677);
         nm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         nm.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -117,8 +132,38 @@ final class MiruPopup extends FrameLayout {
         wlp.topMargin = (int) (ah * 0.12f);
         addView(bubbleWrap, wlp);
 
-        av.setOnTapListener(this::poke);
+        final boolean mainNova = Persona.nova(store);
+        av.setOnTapListener(() -> poke(mainNova));
         av.setOnLongListener(() -> leave(true));
+        if (av2 != null) {
+            av2.setOnTapListener(() -> poke(!mainNova));
+            av2.setOnLongListener(() -> leave(true));
+        }
+    }
+
+    private void setName(String n, int col) {
+        SpannableString ns = new SpannableString("● " + n);
+        ns.setSpan(new ForegroundColorSpan(col), 0, 1, 0);
+        nameTv.setText(ns);
+    }
+
+    /** avatar yang sedang bicara pada baris ini; tanpa pembicara = karakter utama */
+    private Avatar speaker(MiruCue.Line l) {
+        if (!duo || l.who == null) return av;
+        boolean novaMain = Persona.nova(store);
+        boolean novaSays = l.who.equals("n");
+        return novaSays == novaMain ? av : av2;
+    }
+
+    private void focus(MiruCue.Line l) {
+        if (!duo) return;
+        Avatar sp = speaker(l);
+        Avatar other = sp == av ? av2 : av;
+        sp.view().animate().alpha(1f).setDuration(160).start();
+        other.view().animate().alpha(0.82f).setDuration(160).start();
+        other.pose("idle");
+        boolean novaSays = l.who != null ? l.who.equals("n") : Persona.nova(store);
+        setName(novaSays ? "Nova" : Persona.miruName(store), novaSays ? Persona.NOVA_COLOR : accent);
     }
 
     int width() { return popW; }
@@ -127,7 +172,8 @@ final class MiruPopup extends FrameLayout {
     void play(List<MiruCue.Line> ls) {
         lines.addAll(ls);
         if (lines.isEmpty()) { finish(); return; }
-        av.pose(lines.get(0).e);
+        speaker(lines.get(0)).pose(lines.get(0).e);
+        focus(lines.get(0));
         if (fromBottom) setTranslationY(popH * 1.05f);
         else setTranslationX((right ? 1 : -1) * popW * 1.1f);
         animate().translationX(0).translationY(0).setDuration(fromBottom ? 520 : 460)
@@ -141,7 +187,9 @@ final class MiruPopup extends FrameLayout {
         if (i >= lines.size()) { leave(false); return; }
         idx = i;
         MiruCue.Line l = lines.get(i);
-        av.pose(l.e);
+        cur = speaker(l);
+        focus(l);
+        cur.pose(l.e);
         full = I18n.tr(l.t);
         shown = 0;
         typing = true;
@@ -151,7 +199,7 @@ final class MiruPopup extends FrameLayout {
         bubbleWrap.setScaleX(0.88f);
         bubbleWrap.setScaleY(0.88f);
         bubbleWrap.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new OvershootInterpolator(1.4f)).start();
-        av.setTalking(true);
+        cur.setTalking(true);
         hd.postDelayed(typeRun, 240);
     }
 
@@ -179,7 +227,7 @@ final class MiruPopup extends FrameLayout {
 
     private void doneTyping() {
         typing = false;
-        av.setTalking(false);
+        cur.setTalking(false);
         hd.postDelayed(this::next, Math.max(2400, 1500 + 55L * full.length()));
     }
 
@@ -188,19 +236,15 @@ final class MiruPopup extends FrameLayout {
         showLine(idx + 1);
     }
 
-    private void poke() {
+    private void poke(boolean novaTapped) {
         if (gone || ending) return;
         long now = System.currentTimeMillis();
         pokes = now - pokeAt < 3000 ? pokes + 1 : 1;
         pokeAt = now;
-        av.bounce();
-        if (pokes >= 4) {
-            ending = true;
-            lines.add(idx + 1, MiruCue.L("Sudah! Jangan dipencet terus!", "marah"));
-        } else {
-            lines.add(idx + 1, pokes == 1 ? MiruCue.L("Eh… jangan disentuh, aku malu.", "malu")
-                    : MiruCue.L("Hihi, geli tahu.", "senang"));
-        }
+        (novaTapped == Persona.nova(store) ? av : (av2 != null ? av2 : av)).bounce();
+        if (pokes >= 4) ending = true;
+        MiruCue.Line pl = Persona.poke(novaTapped, Math.min(pokes, 4));
+        lines.add(idx + 1, duo ? pl : MiruCue.L(pl.t, pl.e));
         showLine(idx + 1);
     }
 
@@ -210,6 +254,7 @@ final class MiruPopup extends FrameLayout {
         openChat = chat;
         hd.removeCallbacksAndMessages(null);
         av.setTalking(false);
+        if (av2 != null) av2.setTalking(false);
         bubbleWrap.animate().alpha(0f).setDuration(150).start();
         ViewPropertyEnd();
     }
