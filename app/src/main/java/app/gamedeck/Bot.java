@@ -189,6 +189,10 @@ final class Bot {
     // ===== perintah berbahasa Inggris dipetakan ke kata kunci Indonesia =====
     private static final String[][] EN_ALIAS = {
             {"remind me (?:in )?(\\d+) ?(minutes|minute|mins|min|hours|hour|hrs|hr)(?: to| about| that)? ?(.*)", "#REMIND"},
+            {"who is nova", "siapa nova"}, {"who is miru", "siapa miru"}, {"main character", "karakter utama"}, {"make", "jadikan"},
+            {"switch to", "ganti ke"}, {"choose", "pilih"}, {"appear together", "muncul berdua"}, {"show together", "muncul berdua"},
+            {"profile photo", "foto profil"}, {"profile picture", "foto profil"}, {"aqxo wallpaper", "latar aqxo"}, {"loading screen", "layar loading"},
+            {"right click", "klik kanan"}, {"click marker", "tanda klik"}, {"cursor", "kursor"}, {"what changed", "apa yang berubah"}, {"what is new", "yang baru"}, {"updates", "update"},
             {"what'?s new", "yang baru"}, {"whats new", "yang baru"}, {"new features", "fitur baru"}, {"recap", "rekap"},
             {"my stats", "rekap"}, {"explain", "jelaskan"}, {"what is", "apa itu"}, {"what does", "apa itu"},
             {"restart tour", "ulang tur"}, {"end tour", "selesai tur"}, {"console tour", "tur konsol"}, {"desktop tour", "tur desktop"},

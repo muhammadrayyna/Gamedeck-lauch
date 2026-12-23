@@ -187,11 +187,11 @@ final class MiruCue {
                     switch (slot) {
                         case 0: return rnd.nextBoolean()
                                 ? of(L("S-selamat pagi" + c() + ". Semoga hari ini lancar.", "senang"), L("Sudah sarapan?", "berpikir"))
-                                : of(L("Pagi" + c() + "… m-mau main sebentar sebelum sibuk?", "idle"));
+                                : of(L("S-selamat pagi" + c() + "… m-mau main sebentar sebelum sibuk?", "idle"));
                         case 1: return rnd.nextBoolean()
                                 ? of(L("Sudah siang… jangan lupa makan siang.", "idle"), L("Setelah itu, main santai boleh.", "senang"))
-                                : of(L("S-siang" + c() + ". Jangan lupa minum air.", "senang"));
-                        case 2: return of(L("Sore" + c() + ". Waktu yang pas untuk rehat.", "idle"), L("M-mau main apa sore ini?", "berpikir"));
+                                : of(L("S-selamat siang" + c() + ". Jangan lupa minum air.", "senang"));
+                        case 2: return of(L("S-selamat sore" + c() + ". Waktu yang pas untuk rehat.", "idle"), L("M-mau main apa sore ini?", "berpikir"));
                         case 3: return of(L("Selamat malam" + c() + ". Waktunya bersantai.", "senang"));
                         default: return of(L("Sudah larut" + c() + "… kenapa belum tidur?", "mengantuk"), L("Besok bisa lelah kalau begadang…", "lelah"));
                     }
