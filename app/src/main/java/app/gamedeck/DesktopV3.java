@@ -1762,9 +1762,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 int[] sc = new int[2];
                 getLocationOnScreen(sc);
                 hot.set(vis.left - sc[0], vis.top - sc[1], vis.right - sc[0], vis.bottom - sc[1]);
-                float pad = u.dp(6);
-                hotOn = vis.width() >= hotView.getWidth() * 0.6f && vis.height() >= hotView.getHeight() * 0.6f
-                        && cx >= hot.left - pad && cx <= hot.right + pad && cy >= hot.top - pad && cy <= hot.bottom + pad;
+                hotOn = vis.width() > 0 && vis.height() > 0 && hot.contains(cx, cy);
                 updateHot();
                 postInvalidateOnAnimation();
             }
@@ -1850,25 +1848,26 @@ final class DesktopV3 extends FrameLayout implements Shell {
         ptr.invalidate();
     }
 
+    /** cari tombol di bawah kursor memakai posisi layar yang sebenarnya (sudah termasuk skala, geser, dan potongan induk) */
     private View hotHit(ViewGroup g, float x, float y) {
+        int[] sc = new int[2];
+        getLocationOnScreen(sc);
+        return hotHitS(g, Math.round(x + sc[0]), Math.round(y + sc[1]), new android.graphics.Rect());
+    }
+
+    private View hotHitS(ViewGroup g, int sx, int sy, android.graphics.Rect r) {
         for (int i = g.getChildCount() - 1; i >= 0; i--) {
             View c = g.getChildAt(i);
             if (c == ptr || c.getVisibility() != VISIBLE || c.getAlpha() < 0.05f) continue;
-            float[] pt = {x + g.getScrollX() - c.getLeft(), y + g.getScrollY() - c.getTop()};
-            android.graphics.Matrix cm = c.getMatrix();
-            if (!cm.isIdentity()) {
-                android.graphics.Matrix inv = new android.graphics.Matrix();
-                if (cm.invert(inv)) inv.mapPoints(pt);
-            }
-            float px = pt[0], py = pt[1];
-            if (px < 0 || py < 0 || px >= c.getWidth() || py >= c.getHeight()) continue;
+            if (!c.getGlobalVisibleRect(r) || !r.contains(sx, sy)) continue;
             if (c instanceof ViewGroup) {
-                View r = hotHit((ViewGroup) c, px, py);
-                if (r != null || hotBlocked) return r;
+                View h = hotHitS((ViewGroup) c, sx, sy, r);
+                if (h != null || hotBlocked) return h;
+                c.getGlobalVisibleRect(r);
             }
             if (c.isClickable() || c.isLongClickable()) {
-                boolean big = c.getWidth() > getWidth() * 0.6f || c.getHeight() > getHeight() * 0.6f
-                        || (long) c.getWidth() * c.getHeight() > (long) getWidth() * getHeight() * 0.3f;
+                boolean big = r.width() > getWidth() * 0.6f || r.height() > getHeight() * 0.6f
+                        || (long) r.width() * r.height() > (long) getWidth() * getHeight() * 0.3f;
                 if (big || c instanceof EditText) { hotBlocked = true; return null; }
                 return c;
             }
