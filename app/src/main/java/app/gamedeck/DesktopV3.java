@@ -1410,7 +1410,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         col.addView(track, new LinearLayout.LayoutParams(u.dp(190), u.dp(5)));
         final TextView msg = u.tv("Memuat sistem\u2026", 11, light ? 0xFF5F6368 : 0xFF9AA3B8, false);
         col.addView(msg, u.lpm(-2, -2, 0, 12, 0, 0));
-        TextView credit = u.tv("AQXO by Ryn0", 10, light ? 0xFF9AA0A6 : 0xFF6B7385, false);
+        TextView credit = u.tv("AQXO by RYN23", 10, light ? 0xFF9AA0A6 : 0xFF6B7385, false);
         credit.setLetterSpacing(0.2f);
         bootLayer.addView(credit, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         ((FrameLayout.LayoutParams) credit.getLayoutParams()).bottomMargin = u.dp(14);
@@ -3203,7 +3203,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         logo.setIncludeFontPadding(false);
         logo.setGravity(Gravity.CENTER);
         logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang AQXO", "Pengaturan…", "Mulai ulang"},
-                new Runnable[]{() -> toast("AQXO by Ryn0 \u00A9 2026"), host::settings, this::boot}));
+                new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), host::settings, this::boot}));
         topBarV.addView(logo, u.lpm(-2, -1, 0, 0, 10, 0));
         TextView appName = u.tv(focused != null && !focused.min ? TITLES[focused.page] : "AQXO", 12, 0xFFFFFFFF, true);
         appName.setIncludeFontPadding(false);

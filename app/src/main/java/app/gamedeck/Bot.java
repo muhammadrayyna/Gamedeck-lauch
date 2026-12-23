@@ -485,7 +485,7 @@ final class Bot {
                 ver = pi.versionName;
                 code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
             } catch (Exception ignored) { }
-            return "AQXO Launcher versi " + ver + " (build " + code + "). Peluncur game pribadi dengan rak game, Desktop PC, Studio, Browser dan Berkas bawaan, serta aku, Miru. Semua data tersimpan di perangkat ini; hanya Browser yang memakai internet. AQXO by Ryn0, \u00A9 2026, seluruh hak cipta dilindungi.";
+            return "AQXO Launcher versi " + ver + " (build " + code + "). Peluncur game pribadi dengan rak game, Desktop PC, Studio, Browser dan Berkas bawaan, serta aku, Miru. Semua data tersimpan di perangkat ini; hanya Browser yang memakai internet. AQXO by RYN23, \u00A9 2026, seluruh hak cipta dilindungi.";
         }
         if (has(q, "kamu siapa", "siapa kamu", "siapa namamu")) return "Aku " + nm + ", pendamping di AQXO. Aku bisa mengatur app, membuka game, mengingatkanmu, dan menemanimu ngobrol.";
         if (has(q, "apa kabar", "kabarmu")) return "Baik" + cu() + "! Terima kasih sudah bertanya. Kamu sendiri bagaimana?";

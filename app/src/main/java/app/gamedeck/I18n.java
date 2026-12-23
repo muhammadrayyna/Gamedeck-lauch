@@ -103,7 +103,7 @@ final class I18n {
         String c = CACHE.get(s);
         if (c != null) return c;
         if (!loaded) load();
-        String out = translate(s);
+        String out = translateNova(s);
         if (out.equals(s) && s.length() > 2 && s.equals(s.toUpperCase(Locale.ROOT)) && !s.equals(s.toLowerCase(Locale.ROOT))) {
             String cap = Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase(Locale.ROOT);
             String r = translate(cap);
@@ -112,6 +112,35 @@ final class I18n {
         if (CACHE.size() > 3000) CACHE.clear();
         CACHE.put(s, out);
         return out;
+    }
+
+    private static final String[] NV_ID = {"Um… ", "A-anu… ", "E-eh, "};
+    private static final String[] NV_EN = {"Um… ", "U-um… ", "E-eh, "};
+
+    /** jawaban Nova diubah gaya bicaranya (awalan gagap, "!" jadi "."): kembalikan ke bentuk kamus lebih dulu */
+    private static String translateNova(String s) {
+        if (dict.get(s) != null) return translate(s);
+        String pre = "", rest = s;
+        for (int i = 0; i < NV_ID.length; i++) {
+            if (s.startsWith(NV_ID[i])) { pre = NV_EN[i]; rest = s.substring(NV_ID[i].length()); break; }
+        }
+        if (pre.length() > 0 && dict.get(rest) != null) return pre + translate(rest);
+        if (rest.indexOf('.') >= 0 && rest.indexOf('!') < 0) {
+            String all = rest.replace('.', '!');
+            int k = rest.lastIndexOf('.');
+            String lastOnly = rest.substring(0, k) + "!" + rest.substring(k + 1);
+            String[] cand = {all, lastOnly};
+            for (String c : cand) {
+                String w = dict.get(c);
+                if (w != null) return pre + w.replace('!', '.');
+            }
+            for (String c : cand) {
+                String t = translate(c);
+                if (!t.equals(c)) return pre + t.replace('!', '.');
+            }
+        }
+        if (pre.length() > 0) return pre + translate(rest);
+        return translate(s);
     }
 
     private static String translate(String s) {

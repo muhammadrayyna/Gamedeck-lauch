@@ -1,6 +1,6 @@
 # AQXO Launcher
 
-Launcher game untuk Android buatan Ryn0. Satu aplikasi, dua tampilan: **Desktop** dan **Konsol**.
+Launcher game untuk Android buatan RYN23. Satu aplikasi, dua tampilan: **Desktop** dan **Konsol**.
 
 ## Fitur
 - **Mode Desktop**: gaya Windows, Mac, Ubuntu, Chromebook, atau Klasik (tanpa logo aslinya), widget jam, Studio (latar foto/video, karakter, tema), Pustaka, Statistik, Fokus, Album, Browser (Google), dan Berkas.
@@ -25,4 +25,4 @@ Daftar game, username, dan pengaturan hanya disimpan di perangkat. Tidak ada aku
 Otomatis lewat GitHub Actions (`./gradlew assembleDebug`).
 
 ## Lisensi
-AQXO by Ryn0. Seluruh hak cipta dilindungi, lihat `LICENSE`.
+AQXO by RYN23. Seluruh hak cipta dilindungi, lihat `LICENSE`.

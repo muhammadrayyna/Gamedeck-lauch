@@ -381,6 +381,23 @@ public class MainActivity extends Activity {
 
     /** beralih mode AQXO: 0 Desktop, 1 Konsol. Mode yang tidak aktif tidak dibuat dan tidak berjalan sama sekali. */
     private void setMode(int m) {
+        doSetMode(m);
+        if (store.introOpen() == 2) return;
+        try {
+            // video peralihan menutupi layar; mode baru disiapkan di bawahnya
+            final FrameLayout[] h = new FrameLayout[1];
+            final FrameLayout o = outer;
+            h[0] = playIntroVideo(R.raw.mode_switch, 7500, () -> {
+                final FrameLayout sp = h[0];
+                if (sp != null) sp.animate().alpha(0f).setDuration(380).withEndAction(() -> o.removeView(sp)).start();
+            });
+            final FrameLayout fl = h[0];
+            outer.post(fl::bringToFront);
+            outer.postDelayed(fl::bringToFront, 400);
+        } catch (Exception ignored) { }
+    }
+
+    private void doSetMode(int m) {
         store.puti("startMode", m);
         store.putb("conOpen", m == 1);
         autoConsoleDone = false;
