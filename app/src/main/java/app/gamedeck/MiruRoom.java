@@ -238,7 +238,7 @@ final class MiruRoom extends FrameLayout {
         if (eu != null) chv.emote(eu);
         String r = bot.reply(q);
         if (r == null) {
-            r = "Aku belum paham itu. Ketik \"bantuan\" untuk melihat perintah yang bisa kulakukan.";
+            r = Persona.nova(store) ? NovaVoice.UNKNOWN : "Aku belum paham itu. Ketik \"bantuan\" untuk melihat perintah yang bisa kulakukan.";
         } else {
             String er = EmotionEngine.fromText(r);
             if (er != null && eu == null) chv.emote(er);

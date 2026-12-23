@@ -56,6 +56,8 @@ final class Persona {
     static String voice(Store s, String r, Random rnd) {
         if (!nova(s) || r == null) return r;
         String o = r.replace("aku, Miru", "aku, Nova");
+        String own = NovaVoice.convert(o, rnd);
+        if (own != null) return own;
         if (o.length() > 170 || o.indexOf('\n') >= 0) return o;
         o = o.replace("!", ".");
         if (rnd.nextInt(100) < 35) o = pick(rnd, "Um… ", "A-anu… ", "E-eh, ") + o;

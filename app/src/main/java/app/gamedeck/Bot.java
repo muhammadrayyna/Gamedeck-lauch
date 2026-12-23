@@ -451,11 +451,16 @@ final class Bot {
         if (guess > 0 && q.matches("\\d{1,3}")) {
             int n = Integer.parseInt(q);
             tries++;
+            if (Persona.nova(store)) {
+                if (n == guess) { int t = tries; guess = 0; return NovaVoice.guessWin(n, t, cu()); }
+                if (tries >= 6) { int g0 = guess; guess = 0; return NovaVoice.guessLose(g0); }
+                return NovaVoice.guessHint(n < guess, 6 - tries);
+            }
             if (n == guess) { int t = tries; guess = 0; return "Benar! Angkanya " + n + ", kamu butuh " + t + " tebakan. Hebat" + cu() + "!"; }
             if (tries >= 6) { int g = guess; guess = 0; return "Kesempatan habis. Angkanya " + g + ". Main lagi? Ketik: tebak angka."; }
             return (n < guess ? "Terlalu kecil." : "Terlalu besar.") + " Coba lagi (sisa " + (6 - tries) + " kesempatan).";
         }
-        if (has(q, "tebak angka")) { guess = 1 + rnd.nextInt(20); tries = 0; return "Aku memikirkan angka 1 sampai 20. Tebak dalam 6 kali, ketik angkanya!"; }
+        if (has(q, "tebak angka")) { guess = 1 + rnd.nextInt(20); tries = 0; if (Persona.nova(store)) return NovaVoice.guessStart(); return "Aku memikirkan angka 1 sampai 20. Tebak dalam 6 kali, ketik angkanya!"; }
         if (has(q, "ingatkan")) {
             java.util.regex.Matcher rm = java.util.regex.Pattern.compile("(?i)ingatkan(?: aku)?\\s+(\\d{1,3})\\s*(menit|jam)?\\s*(?:lagi)?\\s*(?:untuk|buat|tentang)?\\s*(.*)").matcher(raw.trim());
             if (rm.find()) {
@@ -475,8 +480,8 @@ final class Bot {
             return on ? "Oke! Mulai sekarang skinku diacak setiap hari. Hari ini aku memakai skin " + Skins.labelOf(ctx, Skins.dailyId(ctx, store)) + "."
                     : "Skin acak harian dimatikan. Aku kembali memakai skin pilihanmu.";
         }
-        if (has(q, "lelucon", "bercanda", "jokes", "hibur", "lucu")) return JOKES[rnd.nextInt(JOKES.length)];
-        if (has(q, "tips", "saran", "trik")) return "Tips: " + TIPS[rnd.nextInt(TIPS.length)];
+        if (has(q, "lelucon", "bercanda", "jokes", "hibur", "lucu")) return Persona.nova(store) ? NovaVoice.joke(rnd) : JOKES[rnd.nextInt(JOKES.length)];
+        if (has(q, "tips", "saran", "trik")) return Persona.nova(store) ? NovaVoice.tip(rnd) : "Tips: " + TIPS[rnd.nextInt(TIPS.length)];
         if (has(q, "tentang", "versi", "info app", "apa itu qxo", "qxo itu")) {
             String ver = "1.0";
             long code = 0;
