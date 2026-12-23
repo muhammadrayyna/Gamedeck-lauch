@@ -1864,6 +1864,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 View h = hotHitS((ViewGroup) c, sx, sy, r);
                 if (h != null || hotBlocked) return h;
                 c.getGlobalVisibleRect(r);
+                // jendela (atau panel berlatar) yang menutupi titik ini: isi di bawahnya tidak boleh disorot
+                if (c instanceof WinFrame || c.getBackground() != null) { hotBlocked = true; return null; }
+            } else if (!(c.isClickable() || c.isLongClickable()) && c.getBackground() != null && c.getAlpha() > 0.9f) {
+                hotBlocked = true;
+                return null;
             }
             if (c.isClickable() || c.isLongClickable()) {
                 boolean big = r.width() > getWidth() * 0.6f || r.height() > getHeight() * 0.6f
