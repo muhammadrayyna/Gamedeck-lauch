@@ -1852,23 +1852,20 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private View hotHit(ViewGroup g, float x, float y) {
         int[] sc = new int[2];
         getLocationOnScreen(sc);
-        return hotHitS(g, Math.round(x + sc[0]), Math.round(y + sc[1]), new android.graphics.Rect());
+        return hotHitS(g, Math.round(x + sc[0]), Math.round(y + sc[1]), new android.graphics.Rect(), false);
     }
 
-    private View hotHitS(ViewGroup g, int sx, int sy, android.graphics.Rect r) {
+    private View hotHitS(ViewGroup g, int sx, int sy, android.graphics.Rect r, boolean clk) {
         for (int i = g.getChildCount() - 1; i >= 0; i--) {
             View c = g.getChildAt(i);
             if (c == ptr || c.getVisibility() != VISIBLE || c.getAlpha() < 0.05f) continue;
             if (!c.getGlobalVisibleRect(r) || !r.contains(sx, sy)) continue;
             if (c instanceof ViewGroup) {
-                View h = hotHitS((ViewGroup) c, sx, sy, r);
+                View h = hotHitS((ViewGroup) c, sx, sy, r, clk || c.isClickable() || c.isLongClickable());
                 if (h != null || hotBlocked) return h;
                 c.getGlobalVisibleRect(r);
                 // jendela (atau panel berlatar) yang menutupi titik ini: isi di bawahnya tidak boleh disorot
-                if (c instanceof WinFrame || c.getBackground() != null) { hotBlocked = true; return null; }
-            } else if (!(c.isClickable() || c.isLongClickable()) && c.getBackground() != null && c.getAlpha() > 0.9f) {
-                hotBlocked = true;
-                return null;
+                if (!clk && !(c.isClickable() || c.isLongClickable()) && (c instanceof WinFrame || c.getBackground() != null)) { hotBlocked = true; return null; }
             }
             if (c.isClickable() || c.isLongClickable()) {
                 boolean big = r.width() > getWidth() * 0.6f || r.height() > getHeight() * 0.6f
