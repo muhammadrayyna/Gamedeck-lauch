@@ -29,7 +29,7 @@ final class Persona {
     static volatile boolean novaMain;
 
     private static final java.util.regex.Pattern SW_BEFORE = java.util.regex.Pattern.compile(
-            "((?:Aku |aku, |I'm |I am |I, |Chat |chat |Ruang |room |Tes |Test |bersama |dengan |with |dari |from |ke |to |lewat |via |sapaan |pendamping |Sahabat |Jiwa |Meet |Halo, |Hello, |Hi, |Tur |Tour |dan |and |Seberapa sering ))Miru");
+            "((?:Aku |aku, |I'm |I am |I, |Chat |chat |Ruang |room |Tes |Test |bersama |dengan |with |dari |from |ke |to |lewat |via |sapaan |pendamping |Sahabat |Jiwa |Meet |Halo, |Hello, |Hi, |Tur |Tour |dan |and |Seberapa sering |> ))Miru");
     private static final java.util.regex.Pattern SW_AFTER = java.util.regex.Pattern.compile(
             "Miru(?= (?:muncul|appears|memandu|guides|adalah|is |bisa|can |\\(AI\\)|memakai|uses|menyapa|greets|dan layar|and the desktop|akan|will|sendiri|chat))|Miru(?='s )");
 
@@ -38,7 +38,7 @@ final class Persona {
         if (!novaMain || s == null) return s;
         if (s.indexOf("Miru") < 0 && s.indexOf("MIRU") < 0) return s;
         if (s.indexOf("Nova") >= 0 || s.indexOf("NOVA") >= 0) return s;
-        String o = s.replace("AKU, MIRU", "AKU, NOVA");
+        String o = s.replace("AKU, MIRU", "AKU, NOVA").replace("I, MIRU", "I, NOVA");
         o = SW_BEFORE.matcher(o).replaceAll("$1Nova");
         o = SW_AFTER.matcher(o).replaceAll("Nova");
         return o;

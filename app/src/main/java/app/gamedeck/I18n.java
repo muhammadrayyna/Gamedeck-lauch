@@ -143,10 +143,6 @@ final class I18n {
                 String w = dict.get(c);
                 if (w != null) return pre + w.replace('!', '.');
             }
-            for (String c : cand) {
-                String t = translate(c);
-                if (!t.equals(c)) return pre + t.replace('!', '.');
-            }
         }
         if (pre.length() > 0) return pre + translate(rest);
         return translate(s);
@@ -155,6 +151,18 @@ final class I18n {
     private static String translate(String s) {
         String whole = dict.get(s);
         if (whole != null) return whole;
+        if (s.indexOf('\n') >= 0 && s.length() > 1) {
+            StringBuilder sb2 = new StringBuilder();
+            String[] ls = s.split("\n", -1);
+            for (int li = 0; li < ls.length; li++) {
+                if (li > 0) sb2.append('\n');
+                String ln = ls[li];
+                String bul = "";
+                if (ln.startsWith("\u2022 ")) { bul = "\u2022 "; ln = ln.substring(2); }
+                sb2.append(bul).append(ln.isEmpty() ? ln : translate(ln));
+            }
+            return sb2.toString();
+        }
         StringBuilder sb = null;
         int n = s.length(), i = 0, last = 0;
         while (i < n) {

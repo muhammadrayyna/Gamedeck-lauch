@@ -114,7 +114,7 @@ final class Bot {
             + "• buka <nama game>, acak game, game terakhir\n"
             + "• buka pustaka / statistik / fokus / studio / album / pengaturan\n"
             + "• ganti tema, tema <nama>, ganti warna\n"
-            + "• desktop, gaya windows / mac / ubuntu / chromebook / klasik\n"
+            + "• desktop, gaya windows / mac\n"
             + "• latar polos / warna / aurora, redupkan latar\n"
             + "• efek suara, partikel, efek kaca, gerak latar (nyala / mati)\n"
             + "• karakter nyala / mati / kiri / kanan / besar / kecil\n"
@@ -566,6 +566,7 @@ final class Bot {
         // ---- tema aplikasi
         String[] stn = {"windows", "mac", "ubuntu", "chromebook", "klasik"};
         for (int i = 0; i < stn.length; i++) {
+            if (!DesktopV3.styleAllowed(i)) continue;
             if (q.contains(stn[i]) || (i == 3 && q.contains("chrome"))) {
                 store.setDesign(2);
                 store.puti("osStyle", i);
