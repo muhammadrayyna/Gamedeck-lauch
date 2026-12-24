@@ -430,7 +430,7 @@ final class Bot {
         String sp = Persona.special(store, q0, rnd, () -> later(() -> closer.run(host::rebuild)));
         if (sp != null) return sp;
         String core = replyCore(raw);
-        if (core == null) {
+        if (core == null && !Ai.on(store)) {
             for (int i = 0; i < Lines.TALK_PAT.length; i++) {
                 if (java.util.regex.Pattern.compile(Lines.TALK_PAT[i]).matcher(q0).find()) {
                     String[] v = (Persona.nova(store) ? Lines.TALK_NOVA : Lines.TALK_MIRU)[i];

@@ -1,0 +1,174 @@
+package app.gamedeck;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Obrolan AI opsional (Google Gemini). Tidak aktif sampai pengguna memasukkan kunci API miliknya sendiri
+ * lewat menu tersembunyi. Kunci hanya disimpan di perangkat ini dan tidak pernah ada di dalam app.
+ */
+final class Ai {
+    private Ai() { }
+
+    interface Cb { void done(String text, String err); }
+
+    private static final String MODEL = "gemini-flash-latest";
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    static boolean on(Store s) { return !s.gets("aiKey", "").isEmpty(); }
+
+    private static String system(boolean nova) {
+        String base = "Kamu adalah karakter pendamping di aplikasi launcher game Android bernama AQXO (dibuat oleh RYN23). "
+                + "Balas dalam bahasa yang dipakai pengguna (Indonesia atau Inggris), singkat: 1 sampai 3 kalimat pendek, tanpa markdown, tanpa daftar. "
+                + "Kamu tidak bisa mengoperasikan HP atau aplikasi pengguna lewat obrolan bebas ini; perintah app (ganti tema, buka browser, dsb.) ditangani bagian lain, jadi jangan berpura-pura menjalankannya. "
+                + "Jika ditanya, akui dengan jujur bahwa kamu karakter yang ditenagai AI (Gemini) lewat kunci API milik pengguna. "
+                + "Jangan meminta kata sandi, kunci API, atau data pribadi. Jika pengguna tampak sangat sedih atau dalam bahaya, tanggapi dengan hangat dan sarankan bicara dengan orang terdekat atau tenaga profesional. ";
+        if (nova) return base + "Namamu Nova: gadis pemalu berambut pirang bob dan berkacamata, tenang, teliti, bicara sopan dan sedikit gugup "
+                + "(kadang awalan seperti \"A-anu…\" atau \"E-eh…\"), tidak memakai tanda seru berlebihan.";
+        return base + "Namamu Miru: gadis ceria berambut merah dan bermata biru, hangat, usil tapi baik, bicara santai dan penuh semangat.";
+    }
+
+    static void ask(Store s, List<String[]> hist, String q, Cb cb) {
+        final String key = s.gets("aiKey", "");
+        final boolean nova = Persona.nova(s);
+        final JSONArray contents = new JSONArray();
+        try {
+            List<String[]> h = new ArrayList<>();
+            int from = Math.max(0, hist.size() - 9);
+            for (int i = from; i < hist.size(); i++) h.add(hist.get(i));
+            String lastRole = "";
+            for (String[] m : h) {
+                String role = m[0].equals("user") ? "user" : "model";
+                if (contents.length() == 0 && role.equals("model")) continue;
+                if (role.equals(lastRole)) {
+                    JSONObject o = contents.getJSONObject(contents.length() - 1);
+                    JSONObject p = o.getJSONArray("parts").getJSONObject(0);
+                    p.put("text", p.getString("text") + "\n" + clip(m[1]));
+                } else {
+                    contents.put(msg(role, clip(m[1])));
+                }
+                lastRole = role;
+            }
+            if (lastRole.equals("user")) {
+                JSONObject o = contents.getJSONObject(contents.length() - 1);
+                JSONObject p = o.getJSONArray("parts").getJSONObject(0);
+                if (!p.getString("text").endsWith(clip(q))) p.put("text", p.getString("text") + "\n" + clip(q));
+            } else {
+                contents.put(msg("user", clip(q)));
+            }
+        } catch (Exception e) {
+            cb.done(null, "format");
+            return;
+        }
+        new Thread(() -> {
+            String out = null, err = null;
+            HttpURLConnection c = null;
+            try {
+                JSONObject body = new JSONObject();
+                body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system(nova)))));
+                body.put("contents", contents);
+                body.put("generationConfig", new JSONObject().put("maxOutputTokens", 320).put("temperature", 0.9));
+                c = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent").openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(25000);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setRequestProperty("x-goog-api-key", key);
+                try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code = c.getResponseCode();
+                InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                StringBuilder sb = new StringBuilder();
+                if (is != null) try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = br.readLine()) != null && sb.length() < 200000) sb.append(line);
+                }
+                if (code >= 400) err = code == 429 ? "limit" : (code == 400 || code == 401 || code == 403) ? "key" : "http" + code;
+                else {
+                    JSONObject j = new JSONObject(sb.toString());
+                    JSONArray parts = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
+                    StringBuilder t = new StringBuilder();
+                    for (int i = 0; i < parts.length(); i++) t.append(parts.getJSONObject(i).optString("text", ""));
+                    out = t.toString().trim();
+                    if (out.isEmpty()) { out = null; err = "kosong"; }
+                }
+            } catch (java.io.IOException e) {
+                err = "net";
+            } catch (Exception e) {
+                err = "format";
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            final String fo = out, fe = err;
+            MAIN.post(() -> cb.done(fo, fe));
+        }).start();
+    }
+
+    private static String clip(String t) { return t.length() > 600 ? t.substring(0, 600) : t; }
+
+    private static JSONObject msg(String role, String text) throws org.json.JSONException {
+        return new JSONObject().put("role", role).put("parts", new JSONArray().put(new JSONObject().put("text", text)));
+    }
+
+    /** pesan ramah untuk kegagalan; null bila tidak perlu pesan khusus */
+    static String errText(String err) {
+        if ("limit".equals(err)) return "Batas gratis Gemini sedang habis, jadi aku pakai jawaban offline dulu.";
+        if ("key".equals(err)) return "Kunci API ditolak. Periksa lagi kuncinya lewat menu API KEY.";
+        if ("net".equals(err)) return "Tidak ada koneksi internet, jadi aku pakai jawaban offline dulu.";
+        return "AI sedang tidak menjawab, jadi aku pakai jawaban offline dulu.";
+    }
+
+    /** menu tersembunyi: dibuka dengan mengetik "API KEY" di chat */
+    static void keyDialog(Context c, Ui u, Store s) {
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int pd = u.dp(20);
+        col.setPadding(pd, u.dp(10), pd, 0);
+        TextView info = new I18nTextView(c);
+        info.setTextSize(12.5f);
+        info.setText(I18n.t("Masukkan kunci API Gemini milikmu sendiri (gratis dari Google AI Studio). Kunci hanya disimpan di perangkat ini. Setelah aktif, pesan chat yang tidak dikenali dikirim ke Google Gemini lewat internet. Jangan bagikan kuncimu ke siapa pun."));
+        col.addView(info);
+        final EditText et = new EditText(c);
+        et.setSingleLine(true);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        et.setHint(on(s) ? I18n.t("Kunci tersimpan. Isi untuk mengganti") : I18n.t("Tempel kunci API"));
+        col.addView(et);
+        AlertDialog.Builder b = new AlertDialog.Builder(c).setTitle(I18n.t("Kunci API")).setView(col)
+                .setPositiveButton(I18n.t("Simpan"), (d, w) -> {
+                    String k = et.getText().toString().trim();
+                    if (k.isEmpty()) return;
+                    s.puts("aiKey", k);
+                    Toast.makeText(c, I18n.t("Menguji koneksi…"), Toast.LENGTH_SHORT).show();
+                    ask(s, new ArrayList<>(), "Sapa singkat.", (t, err) -> {
+                        if (t != null) Toast.makeText(c, I18n.t("Berhasil, AI aktif."), Toast.LENGTH_LONG).show();
+                        else Toast.makeText(c, I18n.t(errText(err)), Toast.LENGTH_LONG).show();
+                    });
+                })
+                .setNegativeButton(I18n.t("Batal"), null);
+        if (on(s)) b.setNeutralButton(I18n.t("Hapus kunci"), (d, w) -> {
+            s.puts("aiKey", "");
+            Toast.makeText(c, I18n.t("Kunci dihapus. Kembali ke mode offline."), Toast.LENGTH_SHORT).show();
+        });
+        b.show();
+    }
+}

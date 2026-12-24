@@ -2096,5 +2096,19 @@
 "Hehehe, bercanda!": "Hehehe, just kidding!",
 "Satu pengingat kecil: simpan progres game sebelum menutupnya.": "A small reminder: save your game progress before closing it.",
 "Dan jangan lupa minum air putih!": "And don't forget to drink water!",
-"Dua hal itu saja sudah cukup baik untuk hari ini.": "Those two things alone are good enough for today."
+"Dua hal itu saja sudah cukup baik untuk hari ini.": "Those two things alone are good enough for today.",
+"Masukkan kunci API Gemini milikmu sendiri (gratis dari Google AI Studio). Kunci hanya disimpan di perangkat ini. Setelah aktif, pesan chat yang tidak dikenali dikirim ke Google Gemini lewat internet. Jangan bagikan kuncimu ke siapa pun.": "Enter your own Gemini API key (free from Google AI Studio). The key is stored only on this device. Once active, chat messages that aren't recognized are sent to Google Gemini over the internet. Don't share your key with anyone.",
+"Kunci tersimpan. Isi untuk mengganti": "Key saved. Fill in to replace it",
+"Tempel kunci API": "Paste API key",
+"Kunci API": "API key",
+"Hapus kunci": "Remove key",
+"Menguji koneksi…": "Testing connection…",
+"Berhasil, AI aktif.": "Success, AI is on.",
+"Kunci dihapus. Kembali ke mode offline.": "Key removed. Back to offline mode.",
+"Batas gratis Gemini sedang habis, jadi aku pakai jawaban offline dulu.": "The free Gemini limit has run out for now, so I'm using offline answers.",
+"Kunci API ditolak. Periksa lagi kuncinya lewat menu API KEY.": "The API key was rejected. Please check it again via the API KEY menu.",
+"Tidak ada koneksi internet, jadi aku pakai jawaban offline dulu.": "There's no internet connection, so I'm using offline answers.",
+"AI sedang tidak menjawab, jadi aku pakai jawaban offline dulu.": "The AI isn't responding right now, so I'm using offline answers.",
+"Secara bawaan tidak terhubung ke AI online dan tidak mengirim data apa pun.": "By default it is not connected to an online AI and sends no data at all.",
+"Dialog karakter dibuat dari data di perangkat (jam, baterai, game terakhir). Secara bawaan tidak terhubung ke AI online dan tidak mengirim data apa pun.": "Character dialog is built from data on the device (time, battery, last game). By default it is not connected to an online AI and sends no data at all."
 }
