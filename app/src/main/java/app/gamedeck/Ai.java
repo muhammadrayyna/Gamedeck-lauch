@@ -82,14 +82,15 @@ final class Ai {
             return;
         }
         new Thread(() -> {
-            String out = null, err = "net";
+            String out = null, err = "net", acc = "";
             try {
                 for (String model : MODELS) {
                     String[] r = call(model, true, key, nova, contents);
                     if ("param".equals(r[1])) r = call(model, false, key, nova, contents);
                     if (r[0] != null) { out = r[0]; err = null; break; }
-                    err = r[1];
-                    if ("key".equals(err) || "net".equals(err)) break;
+                    err = acc.isEmpty() ? r[1] : acc + " | " + r[1];
+                    acc = err;
+                    if ("key".equals(r[1]) || "net".equals(r[1]) || "limit".equals(r[1])) { err = r[1]; break; }
                 }
             } catch (Exception e) {
                 err = "format";
@@ -129,7 +130,10 @@ final class Ai {
                 if (code == 401 || code == 403 || txt.contains("API_KEY_INVALID") || txt.contains("API key not valid")) return new String[]{null, "key"};
                 if (code == 429) return new String[]{null, "limit"};
                 if (code == 400 && think) return new String[]{null, "param"};
-                return new String[]{null, "http" + code};
+                String msg = "";
+                try { msg = new JSONObject(txt).getJSONObject("error").optString("message", ""); } catch (Exception ignored) { }
+                if (msg.length() > 140) msg = msg.substring(0, 140);
+                return new String[]{null, model + " HTTP " + code + (msg.isEmpty() ? "" : ": " + msg)};
             }
             JSONObject j = new JSONObject(txt);
             JSONArray parts = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
@@ -140,7 +144,7 @@ final class Ai {
                 t.append(p.optString("text", ""));
             }
             String o = t.toString().trim();
-            return o.isEmpty() ? new String[]{null, "kosong"} : new String[]{o, null};
+            return o.isEmpty() ? new String[]{null, model + ": jawaban kosong"} : new String[]{o, null};
         } catch (java.io.IOException e) {
             return new String[]{null, "net"};
         } finally {
@@ -159,7 +163,7 @@ final class Ai {
         if ("limit".equals(err)) return "Batas gratis Gemini sedang habis, jadi aku pakai jawaban offline dulu.";
         if ("key".equals(err)) return "Kunci API ditolak. Periksa lagi kuncinya lewat menu API KEY.";
         if ("net".equals(err)) return "Tidak ada koneksi internet, jadi aku pakai jawaban offline dulu.";
-        return "AI sedang tidak menjawab, jadi aku pakai jawaban offline dulu.";
+        return "AI sedang tidak menjawab (" + (err == null ? "?" : err) + "), jadi aku pakai jawaban offline dulu.";
     }
 
     /** menu tersembunyi: dibuka dengan mengetik "API KEY" di chat */
