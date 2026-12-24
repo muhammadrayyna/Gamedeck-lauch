@@ -309,7 +309,7 @@ final class StudioPage extends LinearLayout {
         });
         col.addView(et, u.lp(-1, -2, 0f));
         btn(col, "Coba bicara", true, () -> host.say(null));
-        col.addView(u.tv("Dialog karakter dibuat dari data di perangkat (jam, baterai, game terakhir). Secara bawaan tidak terhubung ke AI online dan tidak mengirim data apa pun.", 11, u.muted, false),
+        col.addView(u.tv("Dialog karakter dibuat dari data di perangkat (jam, baterai, game terakhir). Tidak terhubung ke AI online dan tidak mengirim data apa pun.", 11, u.muted, false),
                 u.lpm(-2, -2, 2, 4, 0, 0));
     }
 

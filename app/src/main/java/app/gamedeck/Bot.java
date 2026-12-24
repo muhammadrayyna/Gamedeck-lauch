@@ -183,7 +183,7 @@ final class Bot {
         return sb.toString().trim();
     }
 
-    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru\n\u2022 Obrolan AI opsional dengan kunci API milikmu sendiri";
+    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru";
 
 
     // ===== perintah berbahasa Inggris dipetakan ke kata kunci Indonesia =====
@@ -430,7 +430,7 @@ final class Bot {
         String sp = Persona.special(store, q0, rnd, () -> later(() -> closer.run(host::rebuild)));
         if (sp != null) return sp;
         String core = replyCore(raw);
-        if (core == null && !Ai.on(store)) {
+        if (core == null) {
             for (int i = 0; i < Lines.TALK_PAT.length; i++) {
                 if (java.util.regex.Pattern.compile(Lines.TALK_PAT[i]).matcher(q0).find()) {
                     String[] v = (Persona.nova(store) ? Lines.TALK_NOVA : Lines.TALK_MIRU)[i];

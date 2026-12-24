@@ -205,11 +205,9 @@ final class MiruRoom extends FrameLayout {
         }).start();
     }
 
-    private void bubble(String s, boolean me) { bubble(s, me, false); }
-
-    private void bubble(String s, boolean me, boolean raw) {
+    private void bubble(String s, boolean me) {
         TextView t = u.tv(s, 13, me ? 0xFF05060A : u.text, false);
-        if ((me || raw) && t instanceof I18nTextView) ((I18nTextView) t).setRaw(s);
+        if (me && t instanceof I18nTextView) ((I18nTextView) t).setRaw(s);
         t.setLineSpacing(0f, 1.18f);
         t.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
         t.setMaxWidth(sideMax > 0 ? sideMax : u.dp(200));
@@ -232,11 +230,6 @@ final class MiruRoom extends FrameLayout {
     private void send(String q) {
         q = q.trim();
         if (q.isEmpty()) return;
-        if (q.equalsIgnoreCase("api key") || q.equalsIgnoreCase("apikey")) {
-            input.setText("");
-            Ai.keyDialog(getContext(), u, store);
-            return;
-        }
         input.setText("");
         tick.run();
         bubble(q, true);
@@ -244,25 +237,6 @@ final class MiruRoom extends FrameLayout {
         String eu = EmotionEngine.fromText(q);
         if (eu != null) chv.emote(eu);
         String r = bot.reply(q);
-        if (r == null && Ai.on(store)) {
-            final String qq = q;
-            final List<String[]> past = new ArrayList<>(HIST.subList(0, HIST.size() - 1));
-            Ai.ask(store, past, qq, (txt, err) -> {
-                if (txt != null) {
-                    bubble(txt, false, true);
-                    HIST.add(new String[]{"bot", txt});
-                    chv.setTalking(true);
-                    chv.bounce();
-                    hd.postDelayed(() -> chv.setTalking(false), Math.min(4000, 800 + txt.length() * 25L));
-                    String er = EmotionEngine.fromText(txt);
-                    if (er != null) chv.emote(er);
-                } else {
-                    botSay(Ai.errText(err) + "\n" + (Persona.nova(store) ? NovaVoice.UNKNOWN : "Aku belum paham itu. Ketik \"bantuan\" untuk melihat perintah yang bisa kulakukan."));
-                }
-                fillChips();
-            });
-            return;
-        }
         if (r == null) {
             r = Persona.nova(store) ? NovaVoice.UNKNOWN : "Aku belum paham itu. Ketik \"bantuan\" untuk melihat perintah yang bisa kulakukan.";
         } else {

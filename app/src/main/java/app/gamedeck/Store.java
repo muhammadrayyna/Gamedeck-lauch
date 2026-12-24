@@ -24,7 +24,8 @@ public class Store {
         raw = c.getSharedPreferences("gamedeck", Context.MODE_PRIVATE);
         files = c.getFilesDir();
         p = new Sp();
-        raw.edit().remove("aiProv").remove("aiModel").apply();
+        // fitur AI online sudah dihapus: buang kunci API yang pernah tersimpan
+        raw.edit().remove("aiKey").remove("aiProv").remove("aiModel").apply();
     }
 
     /** Pengaturan tampilan dan Studio dipisah per tema: tiap tema punya nilainya sendiri. */
