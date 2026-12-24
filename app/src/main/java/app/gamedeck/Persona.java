@@ -186,13 +186,9 @@ final class Persona {
     /** kalimat ketika karakter disentuh berkali-kali di bubble; n = urutan sentuhan */
     static MiruCue.Line poke(boolean novaSpeaks, int n) {
         String who = novaSpeaks ? "n" : "m";
-        if (novaSpeaks) {
-            if (n >= 4) return MiruCue.L("M-maaf, tapi tolong berhenti… aku jadi bingung.", "kaget", who);
-            return n == 1 ? MiruCue.L("A-ah… jangan disentuh, aku malu…", "malu", who)
-                    : MiruCue.L("H-hehe… itu geli, tahu.", "malu", who);
-        }
-        if (n >= 4) return MiruCue.L("Sudah! Jangan dipencet terus!", "marah", who);
-        return n == 1 ? MiruCue.L("Eh… jangan disentuh, aku malu.", "malu", who)
-                : MiruCue.L("Hihi, geli tahu.", "senang", who);
+        String[][][] pk = novaSpeaks ? Lines.POKE_N : Lines.POKE_M;
+        String[][] tier = pk[Math.max(0, Math.min(2, n <= 1 ? 0 : n >= 4 ? 2 : 1))];
+        String[] x = tier[new java.util.Random().nextInt(tier.length)];
+        return MiruCue.L(x[0], x[1], who);
     }
 }

@@ -38,7 +38,8 @@ final class BrowserView extends LinearLayout {
         setOrientation(VERTICAL);
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(0, 0, 0, u.dp(4));
+        bar.setBackground(u.rr(0x14FFFFFF, 20));
+        bar.setPadding(u.dp(6), u.dp(4), u.dp(6), u.dp(4));
         TextView back = chip(u, "‹", () -> { if (wv != null && wv.canGoBack()) wv.goBack(); });
         TextView fwd = chip(u, "›", () -> { if (wv != null && wv.canGoForward()) wv.goForward(); });
         TextView rel = chip(u, "⟳", () -> { if (wv != null) wv.reload(); });
@@ -46,14 +47,19 @@ final class BrowserView extends LinearLayout {
         bar.addView(fwd, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
         bar.addView(rel, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
         TextView home = chip(u, "\u2302", () -> { if (wv != null) wv.loadUrl(home()); });
-        bar.addView(home, u.lpm(u.dp(30), u.dp(28), 0, 0, 6, 0));
+        bar.addView(home, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
+        TextView yt = chip(u, "\u25B6 YouTube", () -> { if (wv != null) wv.loadUrl("https://www.youtube.com/"); });
+        yt.setTextSize(11);
+        yt.setBackground(u.rr(0x55E53935, 14));
+        yt.setPadding(u.dp(10), 0, u.dp(10), 0);
+        bar.addView(yt, u.lpm(-2, u.dp(28), 0, 0, 6, 0));
         url = new I18nEditText(c);
         url.setSingleLine(true);
         url.setTextSize(12);
         url.setTextColor(u.text);
         url.setHintTextColor(u.muted);
         url.setHint(I18n.t("Cari di Google atau ketik alamat"));
-        url.setBackground(u.rr(0x22FFFFFF, 14));
+        url.setBackground(u.rr(0x26000000, 16));
         url.setPadding(u.dp(12), 0, u.dp(12), 0);
         url.setImeOptions(EditorInfo.IME_ACTION_GO);
         url.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -71,6 +77,7 @@ final class BrowserView extends LinearLayout {
 
         pb = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         pb.setMax(100);
+        pb.setProgressTintList(android.content.res.ColorStateList.valueOf(u.accent));
         pb.setVisibility(GONE);
         addView(pb, new LayoutParams(-1, u.dp(2)));
 
@@ -257,6 +264,7 @@ final class BrowserView extends LinearLayout {
         v.setGravity(Gravity.CENTER);
         v.setBackground(u.rr(0x22FFFFFF, 14));
         v.setOnClickListener(x -> r.run());
+        v.setPadding(u.dp(4), 0, u.dp(4), 0);
         return v;
     }
 

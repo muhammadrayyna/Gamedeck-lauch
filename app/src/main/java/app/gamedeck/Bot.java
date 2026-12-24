@@ -429,7 +429,16 @@ final class Bot {
         if (I18n.isEn()) q0 = normEn(q0).replaceAll("\\s+", " ").trim();
         String sp = Persona.special(store, q0, rnd, () -> later(() -> closer.run(host::rebuild)));
         if (sp != null) return sp;
-        return Persona.voice(store, replyCore(raw), rnd);
+        String core = replyCore(raw);
+        if (core == null) {
+            for (int i = 0; i < Lines.TALK_PAT.length; i++) {
+                if (java.util.regex.Pattern.compile(Lines.TALK_PAT[i]).matcher(q0).find()) {
+                    String[] v = (Persona.nova(store) ? Lines.TALK_NOVA : Lines.TALK_MIRU)[i];
+                    return v[rnd.nextInt(v.length)];
+                }
+            }
+        }
+        return Persona.voice(store, core, rnd);
     }
 
     private String replyCore(String raw) {

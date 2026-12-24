@@ -51,6 +51,7 @@ final class Duet {
 
     static List<MiruCue.Line> random(Random r) {
         List<List<MiruCue.Line>> p = new ArrayList<>();
+        for (String[][] d : Lines.DUETS) p.add(of(d));
         p.add(of(m("Nova, katanya ada fitur mouse baru ya?", "berpikir"),
                 n("I-iya. Di Pengaturan > Tampilan > Mouse dan penunjuk. Kursornya bisa digerakkan dengan jari, seperti touchpad.", "paham"),
                 m("Wah… aku cuma tahu ada kursornya. Detailnya kamu saja yang jelaskan.", "malu"),

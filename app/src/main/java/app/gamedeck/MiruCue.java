@@ -232,6 +232,7 @@ final class MiruCue {
             pool.add(of(L("Mau ganti suasana? Ketik \"ganti tema\" di chat.", "idle")));
             if (slot == 4) pool.add(of(L("Sudah larut… istirahat ya.", "mengantuk")));
             if (games.size() >= 10) pool.add(of(L("Wah, ada " + games.size() + " game di rakmu. Banyak sekali.", "kaget")));
+            for (String[] x : Lines.NOVA_IDLE) if (rnd.nextInt(3) == 0) pool.add(of(L(x[0], x[1])));
             return pool.get(rnd.nextInt(pool.size()));
         }
 
@@ -255,6 +256,8 @@ final class MiruCue {
             pool.add(of(L(I18n.t("Mau ganti suasana? Ketik 'ganti tema' di chat-ku."), "idle"), L(I18n.t("Aku bisa memilihkan warna juga."), "senang")));
             if (slot == 4) pool.add(of(L(I18n.t("Sudah larut… jangan lupa istirahat."), "mengantuk")));
             if (games.size() >= 10) pool.add(of(L(I18n.t("Wah, ada ") + games.size() + I18n.t(" game di rakmu! Banyak banget."), "kaget")));
+            for (String[] x : Lines.MIRU_IDLE) if (rnd.nextInt(3) == 0) pool.add(of(L(x[0], x[1])));
+            pool.add(of(L(Lines.MIRU_IDLE[rnd.nextInt(Lines.MIRU_IDLE.length)][0], "idle")));
             return pool.get(rnd.nextInt(pool.size()));
         }
     }

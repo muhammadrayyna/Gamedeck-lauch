@@ -1,39 +1,81 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QXO Browser</title>
+<title>AQXO Browser</title>
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;font-family:Roboto,Arial,sans-serif;color:#e8eaf2;
-background:radial-gradient(1200px 600px at 20% 0%,#243b66 0%,transparent 60%),radial-gradient(900px 500px at 90% 100%,#4a2a6a 0%,transparent 55%),#0b0e17;
-display:flex;flex-direction:column;align-items:center;padding:28px 16px}
-h1{font-size:30px;letter-spacing:6px;margin:6px 0 16px;font-weight:700}
+background:radial-gradient(900px 520px at 15% -5%,#2b4a86 0%,transparent 60%),radial-gradient(800px 520px at 100% 105%,#5b2f86 0%,transparent 55%),#0a0d16;
+display:flex;flex-direction:column;align-items:center;padding:22px 14px 30px}
+.hello{font-size:13px;color:#9aa6c4;letter-spacing:.4px;margin-top:4px}
+h1{font-size:34px;letter-spacing:8px;margin:2px 0 14px;font-weight:800}
 h1 span{color:#38bdf8}
-form{width:min(640px,92%);display:flex;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:30px;padding:6px 6px 6px 18px}
+form{width:min(660px,94%);display:flex;gap:8px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:32px;padding:6px 6px 6px 18px;box-shadow:0 6px 30px rgba(0,0,0,.35)}
+form:focus-within{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.22)}
 input[type=text]{flex:1;background:none;border:0;outline:0;color:#fff;font-size:17px;min-width:0}
-select,button{font-size:14px;border:0;border-radius:22px;padding:9px 16px;color:#fff;background:rgba(255,255,255,.14)}
-button.go{background:#38bdf8;color:#04121c;font-weight:700}
-.grid{margin-top:30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px;width:min(760px,96%)}
-a.t{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#e8eaf2;font-size:13px;padding:12px 4px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
-a.t:active{background:rgba(255,255,255,.14)}
-.ic{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#06101a}
-.note{margin-top:26px;font-size:12px;color:#8b93a8;text-align:center;max-width:560px}
+button{font-size:14px;border:0;border-radius:24px;padding:10px 20px;color:#fff;background:rgba(255,255,255,.14)}
+button.go{background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;font-weight:700}
+.sec{width:min(760px,96%);margin:26px 0 10px;font-size:12px;letter-spacing:2px;color:#8794b4;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px;width:min(760px,96%)}
+a.t{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#e8eaf2;font-size:12.5px;padding:14px 4px 11px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}
+a.t:active{background:rgba(255,255,255,.16);transform:scale(.97)}
+.ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800;color:#fff}
+.yt{grid-column:span 2;flex-direction:row;justify-content:center;gap:12px;font-size:15px;font-weight:700;background:linear-gradient(135deg,rgba(229,57,53,.32),rgba(229,57,53,.12));border-color:rgba(229,57,53,.5)}
+.yt .ic{background:#e53935;width:44px;height:34px;border-radius:11px;font-size:16px}
+.x{position:absolute;top:2px;right:6px;font-size:13px;color:#8794b4;display:none}
+.edit .x{display:block}
+.add{cursor:pointer;border-style:dashed}
+.add .ic{background:rgba(255,255,255,.1);color:#cfd8ee}
+.note{margin-top:24px;font-size:12px;color:#7d88a6;text-align:center;max-width:560px}
+.link{color:#38bdf8;font-size:12px;margin-top:8px;text-decoration:none}
 </style></head><body>
+<div class="hello" id="hello"></div>
 <h1>AQ<span>X</span>O</h1>
 <form id="f" onsubmit="return go()">
 <input id="q" type="text" placeholder="Cari di Google atau ketik alamat" autocomplete="off">
 <button class="go" type="submit">Cari</button>
 </form>
+<div class="sec" id="sec">Pintasan</div>
 <div class="grid" id="grid"></div>
+<a class="link" id="edit" href="#" onclick="return toggleEdit()">Ubah pintasan</a>
 <div class="note">Mesin pencari: Google.</div>
 <script>
 var EN=location.search.indexOf("l=en")>=0;
-if(EN){document.getElementById("q").placeholder="Search Google or type an address";document.querySelector(".go").textContent="Search";document.querySelector(".note").textContent="Search engine: Google.";}
-var grid=document.getElementById("grid");
-var a=document.createElement("a");a.className="t";a.href="https://www.google.com/";
-a.innerHTML='<div class="ic" style="background:#8ab4f8">G</div><span>Google</span>';grid.appendChild(a);
+var L=EN?{ph:"Search Google or type an address",go:"Search",sec:"Shortcuts",note:"Search engine: Google.",add:"Add",edit:"Edit shortcuts",done:"Done",name:"Shortcut name",url:"Address (e.g. example.com)",m:["Good morning","Good afternoon","Good evening","Good night"]}
+:{ph:"Cari di Google atau ketik alamat",go:"Cari",sec:"Pintasan",note:"Mesin pencari: Google.",add:"Tambah",edit:"Ubah pintasan",done:"Selesai",name:"Nama pintasan",url:"Alamat (mis. contoh.com)",m:["Selamat pagi","Selamat siang","Selamat sore","Selamat malam"]};
+var h=new Date().getHours();document.getElementById("hello").textContent=L.m[h<11?0:h<15?1:h<18?2:3];
+document.getElementById("q").placeholder=L.ph;document.querySelector(".go").textContent=L.go;
+document.getElementById("sec").textContent=L.sec;document.querySelector(".note").textContent=L.note;
+document.getElementById("edit").textContent=L.edit;
+var DEF=[{n:"Google",u:"https://www.google.com/",c:"#4285f4",g:"G"},
+{n:"Wikipedia",u:"https://www.wikipedia.org/",c:"#6b7280",g:"W"},
+{n:"GitHub",u:"https://github.com/",c:"#24292f",g:"</>"},
+{n:"Maps",u:"https://maps.google.com/",c:"#34a853",g:"\u25CE"},
+{n:"Translate",u:"https://translate.google.com/",c:"#1a73e8",g:"A\u2192"}];
+var custom=[];try{custom=JSON.parse(localStorage.getItem("aqxo_sc")||"[]")}catch(e){}
+var editing=false;
+function save(){try{localStorage.setItem("aqxo_sc",JSON.stringify(custom))}catch(e){}}
+function draw(){var g=document.getElementById("grid");g.innerHTML="";
+var y=document.createElement("a");y.className="t yt";y.href="https://www.youtube.com/";
+y.innerHTML='<div class="ic">\u25B6</div><span>YouTube</span>';g.appendChild(y);
+DEF.forEach(function(d){tile(g,d,-1)});
+custom.forEach(function(d,i){tile(g,d,i)});
+var a=document.createElement("a");a.className="t add";a.href="#";a.onclick=function(){addOne();return false};
+a.innerHTML='<div class="ic">+</div><span>'+L.add+'</span>';g.appendChild(a)}
+function tile(g,d,i){var a=document.createElement("a");a.className="t";a.href=d.u;
+a.innerHTML='<div class="ic" style="background:'+d.c+'">'+esc(d.g)+'</div><span>'+esc(d.n)+'</span>'+(i>=0?'<b class="x">\u2715</b>':'');
+if(i>=0)a.onclick=function(e){if(editing){custom.splice(i,1);save();draw();return false}};
+g.appendChild(a)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function addOne(){var n=prompt(L.name);if(!n)return;var u=prompt(L.url);if(!u)return;
+u=u.trim();if(!/^https?:\/\//.test(u))u="https://"+u;
+var cols=["#ef6c00","#8e24aa","#00897b","#d81b60","#3949ab","#6d4c41"];
+custom.push({n:n.trim().slice(0,14),u:u,c:cols[custom.length%cols.length],g:n.trim().charAt(0).toUpperCase()});save();draw()}
+function toggleEdit(){editing=!editing;document.getElementById("grid").className="grid"+(editing?" edit":"");
+document.getElementById("edit").textContent=editing?L.done:L.edit;return false}
 function go(){var q=document.getElementById("q").value.trim();if(!q)return false;
 if(/^https?:\/\//.test(q)){location.href=q;return false}
 if(q.indexOf(" ")<0&&q.indexOf(".")>0){location.href="https://"+q;return false}
 location.href="https://www.google.com/search?q="+encodeURIComponent(q);return false}
+draw();
 </script></body></html>
