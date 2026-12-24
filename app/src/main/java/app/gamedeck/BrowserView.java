@@ -52,7 +52,12 @@ final class BrowserView extends LinearLayout {
         yt.setTextSize(11);
         yt.setBackground(u.rr(0x55E53935, 14));
         yt.setPadding(u.dp(10), 0, u.dp(10), 0);
-        bar.addView(yt, u.lpm(-2, u.dp(28), 0, 0, 6, 0));
+        bar.addView(yt, u.lpm(-2, u.dp(28), 0, 0, 4, 0));
+        TextView ytApp = chip(u, "\u2197 App", this::openYoutubeApp);
+        ytApp.setTextSize(11);
+        ytApp.setBackground(u.rr(0x33E53935, 14));
+        ytApp.setPadding(u.dp(8), 0, u.dp(8), 0);
+        bar.addView(ytApp, u.lpm(-2, u.dp(28), 0, 0, 6, 0));
         url = new I18nEditText(c);
         url.setSingleLine(true);
         url.setTextSize(12);
@@ -251,6 +256,25 @@ final class BrowserView extends LinearLayout {
         if (fsActive == null) return false;
         fsActive.exitFull();
         return true;
+    }
+
+    /** membuka halaman YouTube yang sedang tampil (atau beranda YouTube) di app YouTube HP; bila tidak terpasang, di browser HP */
+    private void openYoutubeApp() {
+        String cur = wv == null ? null : wv.getUrl();
+        String target = cur != null && (cur.contains("youtube.com") || cur.contains("youtu.be")) ? cur : "https://www.youtube.com/";
+        android.content.Intent in = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(target));
+        in.setPackage("com.google.android.youtube");
+        in.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(in);
+        } catch (Exception e) {
+            try {
+                android.content.Intent web = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(target));
+                web.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(web);
+                android.widget.Toast.makeText(getContext(), I18n.t("App YouTube tidak ditemukan, dibuka di browser HP."), android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) { }
+        }
     }
 
     private void openExternal(String url) {
