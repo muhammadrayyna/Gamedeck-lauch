@@ -32,7 +32,8 @@ final class Ai {
 
     interface Cb { void done(String text, String err); }
 
-    private static final String MODEL = "gemini-flash-latest";
+    /** dicoba berurutan: bila model pertama gagal (bukan karena kunci atau internet), pakai yang kedua */
+    private static final String[] MODELS = {"gemini-4-hydrogen", "gemini-3.8-flash"};
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     static boolean on(Store s) { return !s.gets("aiKey", "").isEmpty(); }
@@ -81,47 +82,70 @@ final class Ai {
             return;
         }
         new Thread(() -> {
-            String out = null, err = null;
-            HttpURLConnection c = null;
+            String out = null, err = "net";
             try {
-                JSONObject body = new JSONObject();
-                body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system(nova)))));
-                body.put("contents", contents);
-                body.put("generationConfig", new JSONObject().put("maxOutputTokens", 320).put("temperature", 0.9));
-                c = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent").openConnection();
-                c.setConnectTimeout(10000);
-                c.setReadTimeout(25000);
-                c.setRequestMethod("POST");
-                c.setDoOutput(true);
-                c.setRequestProperty("Content-Type", "application/json");
-                c.setRequestProperty("x-goog-api-key", key);
-                try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code = c.getResponseCode();
-                InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
-                StringBuilder sb = new StringBuilder();
-                if (is != null) try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = br.readLine()) != null && sb.length() < 200000) sb.append(line);
+                for (String model : MODELS) {
+                    String[] r = call(model, true, key, nova, contents);
+                    if ("param".equals(r[1])) r = call(model, false, key, nova, contents);
+                    if (r[0] != null) { out = r[0]; err = null; break; }
+                    err = r[1];
+                    if ("key".equals(err) || "net".equals(err)) break;
                 }
-                if (code >= 400) err = code == 429 ? "limit" : (code == 400 || code == 401 || code == 403) ? "key" : "http" + code;
-                else {
-                    JSONObject j = new JSONObject(sb.toString());
-                    JSONArray parts = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
-                    StringBuilder t = new StringBuilder();
-                    for (int i = 0; i < parts.length(); i++) t.append(parts.getJSONObject(i).optString("text", ""));
-                    out = t.toString().trim();
-                    if (out.isEmpty()) { out = null; err = "kosong"; }
-                }
-            } catch (java.io.IOException e) {
-                err = "net";
             } catch (Exception e) {
                 err = "format";
-            } finally {
-                if (c != null) c.disconnect();
             }
             final String fo = out, fe = err;
             MAIN.post(() -> cb.done(fo, fe));
         }).start();
+    }
+
+    /** satu panggilan ke satu model: {teks, galat}. galat "param" = coba lagi tanpa pengaturan berpikir */
+    private static String[] call(String model, boolean think, String key, boolean nova, JSONArray contents) throws Exception {
+        HttpURLConnection c = null;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system(nova)))));
+            body.put("contents", contents);
+            JSONObject gc = new JSONObject().put("maxOutputTokens", 2048);
+            if (think) gc.put("thinkingConfig", new JSONObject().put("thinkingLevel", "low"));
+            body.put("generationConfig", gc);
+            c = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(40000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("x-goog-api-key", key);
+            try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            int code = c.getResponseCode();
+            InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            StringBuilder sb = new StringBuilder();
+            if (is != null) try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null && sb.length() < 200000) sb.append(line);
+            }
+            String txt = sb.toString();
+            if (code >= 400) {
+                if (code == 401 || code == 403 || txt.contains("API_KEY_INVALID") || txt.contains("API key not valid")) return new String[]{null, "key"};
+                if (code == 429) return new String[]{null, "limit"};
+                if (code == 400 && think) return new String[]{null, "param"};
+                return new String[]{null, "http" + code};
+            }
+            JSONObject j = new JSONObject(txt);
+            JSONArray parts = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
+            StringBuilder t = new StringBuilder();
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject p = parts.getJSONObject(i);
+                if (p.optBoolean("thought", false)) continue;
+                t.append(p.optString("text", ""));
+            }
+            String o = t.toString().trim();
+            return o.isEmpty() ? new String[]{null, "kosong"} : new String[]{o, null};
+        } catch (java.io.IOException e) {
+            return new String[]{null, "net"};
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private static String clip(String t) { return t.length() > 600 ? t.substring(0, 600) : t; }
