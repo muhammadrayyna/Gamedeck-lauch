@@ -2115,5 +2115,15 @@
 "Masukkan kunci API milikmu sendiri: Groq (gsk_…), OpenRouter (sk-or-…), atau Google Gemini (AIza…). Semuanya punya paket gratis. Kunci hanya disimpan di perangkat ini. Setelah aktif, pesan chat yang tidak dikenali dikirim ke penyedia AI-nya lewat internet. Jangan bagikan kuncimu ke siapa pun.": "Enter your own API key: Groq (gsk_…), OpenRouter (sk-or-…), or Google Gemini (AIza…). All of them have free plans. The key is stored only on this device. Once active, chat messages that aren't recognized are sent to that AI provider over the internet. Don't share your key with anyone.",
 "Kunci tidak dikenali. Awalan yang didukung: gsk_ (Groq), sk-or- (OpenRouter), AIza (Gemini).": "Key not recognized. Supported prefixes: gsk_ (Groq), sk-or- (OpenRouter), AIza (Gemini).",
 "Batas gratis penyedia AI sedang habis, jadi aku pakai jawaban offline dulu.": "The AI provider's free limit has run out for now, so I'm using offline answers.",
-"Kunci API ditolak atau tidak dikenali. Periksa lagi kuncinya lewat menu API KEY.": "The API key was rejected or not recognized. Please check it again via the API KEY menu."
+"Kunci API ditolak atau tidak dikenali. Periksa lagi kuncinya lewat menu API KEY.": "The API key was rejected or not recognized. Please check it again via the API KEY menu.",
+"YANG BARU DI 2.0\n\n• Pilih mode Desktop atau Konsol saat pertama membuka\n• 95 pencapaian\n• Tur dan panduan manual dari Miru\n• Mode hemat baterai di Konsol\n• Ketik rekap untuk ringkasan mainmu\n• Browser punya pintasan YouTube dan beranda baru\n• Obrolan AI opsional dengan kunci API milikmu sendiri": "WHAT'S NEW IN 2.0\n\n• Pick Desktop or Console mode on first launch\n• 95 achievements\n• Tour and manual guide from Miru\n• Battery saver mode in Console\n• Type recap for a summary of your play\n• The Browser has a YouTube shortcut and a new home page\n• Optional AI chat with your own API key",
+"• Browser punya pintasan YouTube dan beranda baru": "• The Browser has a YouTube shortcut and a new home page",
+"• Obrolan AI opsional dengan kunci API milikmu sendiri": "• Optional AI chat with your own API key",
+"Browser dengan pintasan YouTube": "Browser with a YouTube shortcut",
+"• Beranda Browser baru dengan pintasan YouTube, Google, Wikipedia, dan lainnya.": "• A new Browser home page with shortcuts to YouTube, Google, Wikipedia, and more.",
+"• Kamu bisa menambah pintasan sendiri.": "• You can add your own shortcuts.",
+"• Login akun Google tidak didukung di browser dalam app.": "• Google account sign-in isn't supported in the in-app browser.",
+"Beranda Browser baru dengan pintasan YouTube, Google, Wikipedia, dan lainnya.": "A new Browser home page with shortcuts to YouTube, Google, Wikipedia, and more.",
+"Kamu bisa menambah pintasan sendiri.": "You can add your own shortcuts.",
+"Login akun Google tidak didukung di browser dalam app.": "Google account sign-in isn't supported in the in-app browser."
 }

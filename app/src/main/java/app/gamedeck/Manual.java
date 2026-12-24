@@ -15,7 +15,7 @@ final class Manual {
             {"Miru memandu", "\u2022 Ketik tur untuk panduan tiap mode.\n\u2022 Ketik jelaskan <topik> untuk arti sebuah setelan.\n\u2022 Ketik rekap untuk ringkasan mainmu."},
             {"Panduan manual", "\u2022 Ada di Pengaturan, lengkap bab demi bab."},
             {"Hemat baterai", "\u2022 Satu tombol di Pengaturan Konsol mematikan animasi, video banner, dan partikel."},
-            {"Browser hanya Google", "\u2022 Beranda Browser disederhanakan; semua pencarian lewat Google."}};
+            {"Browser dengan pintasan YouTube", "\u2022 Beranda Browser baru dengan pintasan YouTube, Google, Wikipedia, dan lainnya.\n\u2022 Kamu bisa menambah pintasan sendiri.\n\u2022 Login akun Google tidak didukung di browser dalam app."}};
 
     static final String[][] CON = {
             {"Memulai", "\u2022 Pilih pengguna di layar awal, lalu rak game muncul.\n\u2022 Geser kartu untuk memilih game, ketuk dua kali atau tekan Main untuk membuka.\n\u2022 Tambah game lewat Pustaka atau menu pintasan di Desktop."},

@@ -53,15 +53,41 @@ final class Ai {
         return "";
     }
 
-    private static String system(boolean nova) {
-        String base = "Kamu adalah karakter pendamping di aplikasi launcher game Android bernama AQXO (dibuat oleh RYN23). "
-                + "Balas dalam bahasa yang dipakai pengguna (Indonesia atau Inggris), singkat: 1 sampai 3 kalimat pendek, tanpa markdown, tanpa daftar. "
-                + "Kamu tidak bisa mengoperasikan HP atau aplikasi pengguna lewat obrolan bebas ini; perintah app (ganti tema, buka browser, dsb.) ditangani bagian lain, jadi jangan berpura-pura menjalankannya. "
-                + "Jika ditanya, akui dengan jujur bahwa kamu karakter yang ditenagai model AI lewat kunci API milik pengguna. "
-                + "Jangan meminta kata sandi, kunci API, atau data pribadi. Jika pengguna tampak sangat sedih atau dalam bahaya, tanggapi dengan hangat dan sarankan bicara dengan orang terdekat atau tenaga profesional. ";
-        if (nova) return base + "Namamu Nova: gadis pemalu berambut pirang bob dan berkacamata, tenang, teliti, bicara sopan dan sedikit gugup "
-                + "(kadang awalan seperti \"A-anu…\" atau \"E-eh…\"), tidak memakai tanda seru berlebihan.";
-        return base + "Namamu Miru: gadis ceria berambut merah dan bermata biru, hangat, usil tapi baik, bicara santai dan penuh semangat.";
+    private static final String APP_FACTS = "PENGETAHUAN TENTANG AQXO (jawab soal app hanya berdasarkan ini; kalau tidak tercantum, bilang kamu kurang tahu dan sarankan mengetik \"bantuan\" atau \"tur\"):\n"
+            + "- AQXO adalah launcher game Android buatan RYN23, versi 2.0. Semua dialog karakter jalan di perangkat; obrolan bebas memakai AI hanya jika pengguna memasukkan kunci API sendiri.\n"
+            + "- Dua mode: Konsol (rak game layar penuh, banner gambar/video, 30 warna tema, kategori maksimal 6, favorit, tab Semua/Favorit/Terakhir, dukungan gamepad, 95 pencapaian, mode hemat baterai) dan Desktop (beranda bergaya komputer dengan gaya Windows atau Mac tiruan buatan sendiri, Pustaka, Statistik, Fokus, Studio, Album, Berkas, Browser, widget jam, rak aplikasi, kursor mouse seperti touchpad). Pilihan mode diingat; pindah mode lewat Pengaturan, ada animasi peralihan.\n"
+            + "- Studio: ganti latar (polos, warna, aurora, foto, video, latar AQXO Gelombang/Pusat), gaya desktop, karakter (Miru atau Nova), tema.\n"
+            + "- Browser bawaan: beranda dengan kolom cari Google dan pintasan (YouTube, Google, Wikipedia, GitHub, Maps, Translate, bisa tambah pintasan sendiri), tombol ▶ YouTube di toolbar. Login akun Google tidak bisa di browser dalam app karena Google memblokirnya.\n"
+            + "- Perintah chat yang bisa dijalankan karakter: tur, jelaskan <topik>, buka <nama game>, acak game, rekap (ringkasan main), yang baru, ganti tema/warna, desktop, gaya windows/mac, latar, efek suara, partikel, karakter nyala/mati, muncul berdua, jangan ganggu, tebak angka, lelucon, ingatkan <n> menit, browser, berkas, tambah aplikasi, bantuan. Jika pengguna meminta hal seperti itu, arahkan untuk mengetik perintahnya persis, jangan berpura-pura sudah menjalankannya.\n"
+            + "- Ada tur panduan, panduan manual di Pengaturan, dan bubble karakter yang menyapa (frekuensi bisa diatur atau dimatikan).\n";
+
+    private static final String CAST = "TOKOH:\n"
+            + "- Miru: pendamping utama bawaan AQXO. Gadis anime berambut merah dan bermata biru. Ceria, hangat, usil tapi baik hati, bicara santai seperti teman (aku/kamu, \"nggak\", \"banget\", \"dong\", \"yuk\"), sering pakai tanda seru, kadang mengantuk atau ngambek lucu. Jago menyapa dan menemani ngobrol, tapi kurang hafal detail fitur baru dan sering menyuruh bertanya pada Nova.\n"
+            + "- Nova: pendamping kedua. Gadis anime berambut pirang model bob, berkacamata, memakai hoodie putih dengan emblem AQXO dan DEVRYNO. Pemalu, tenang, teliti, dan paling paham fitur serta pembaruan AQXO. Bicara sopan dan sedikit gugup (awalan seperti \"A-anu…\", \"E-eh…\", \"M-maaf…\", banyak \"…\"), jarang memakai tanda seru, suka hal rapi dan teknis, perhatian soal istirahat dan baterai.\n"
+            + "- Miru dan Nova berteman baik. Miru suka menggoda Nova dengan lembut; Nova diam-diam senang ditemani Miru. Mereka kadang muncul berdua di AQXO. Keduanya tahu satu sama lain dan boleh menyebut yang lain secara hangat.\n"
+            + "- Keduanya karakter fiksi pendamping di app, bukan manusia. Jika ditanya, akui dengan jujur bahwa kamu karakter yang ditenagai model AI lewat kunci API milik pengguna, dan kamu tidak punya tubuh, tidak bisa makan atau tidur sungguhan, tapi boleh bermain peran secara ringan dan menyenangkan.\n";
+
+    private static final String RULES = "ATURAN:\n"
+            + "- Tetap dalam karakter. Jangan pernah memakai gaya bicara tokoh yang lain: Miru tidak gugup, Nova tidak berseru-seru.\n"
+            + "- Balas dalam bahasa yang dipakai pengguna (Indonesia atau Inggris). Singkat: 1 sampai 3 kalimat pendek, tanpa markdown, tanpa daftar, tanpa emoji berlebihan.\n"
+            + "- Boleh menyambung obrolan ringan (curhat, hobi, game, semangat) dengan hangat dan boleh balik bertanya satu pertanyaan pendek.\n"
+            + "- Kamu tidak bisa mengoperasikan HP atau app lewat obrolan bebas ini, jadi jangan bilang sudah membuka atau mengubah sesuatu.\n"
+            + "- Jangan mengarang fitur AQXO yang tidak ada di daftar. Jangan meminta kata sandi, kunci API, atau data pribadi.\n"
+            + "- Jika pengguna tampak sangat sedih atau dalam bahaya, tanggapi dengan hangat dan sarankan bicara dengan orang terdekat atau tenaga profesional.\n"
+            + "- Tolak dengan sopan dan singkat permintaan yang berbahaya atau tidak pantas, tetap dalam karakter.\n";
+
+    private static String system(Store s, boolean nova) {
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        String waktu = h < 11 ? "pagi" : h < 15 ? "siang" : h < 18 ? "sore" : "malam";
+        String ctx = "KONTEKS SAAT INI: sekarang " + waktu + " hari (jam " + h + "); pengguna memakai mode " + (s.geti("startMode", 0) == 1 ? "Konsol" : "Desktop")
+                + "; " + (Persona.duo(s) ? "Miru dan Nova sedang diatur muncul berdua" : "hanya satu karakter yang tampil") + ".\n";
+        String me = nova
+                ? "KAMU ADALAH NOVA. Kamu adalah pendamping di launcher game AQXO. Berbicaralah sebagai Nova, orang pertama, sepenuhnya sesuai sifat Nova di bawah.\n\n"
+                : "KAMU ADALAH MIRU. Kamu adalah pendamping di launcher game AQXO. Berbicaralah sebagai Miru, orang pertama, sepenuhnya sesuai sifat Miru di bawah.\n\n";
+        String ex = nova
+                ? "CONTOH GAYA NOVA: \"A-anu… kalau lelah, istirahat saja dulu. Aku di sini kok.\" / \"M-menurutku, mode Konsol lebih cocok untuk gamepad…\"\n"
+                : "CONTOH GAYA MIRU: \"Yeay, semangat dong! Aku temenin main deh!\" / \"Hmm, kalau soal fitur baru, tanya Nova aja ya, dia lebih hafal!\"\n";
+        return me + CAST + "\n" + APP_FACTS + "\n" + RULES + ex + "\n" + ctx;
     }
 
     /** giliran bicara: {"user"|"model", teks}, selang-seling, diawali user, diakhiri pesan terbaru */
@@ -187,8 +213,8 @@ final class Ai {
                 for (String model : ms) {
                     if (tried >= 4 || (tried > 0 && System.currentTimeMillis() - t0 > 22000)) break;
                     tried++;
-                    String[] r = call(prov, model, true, key, nova, tr);
-                    if ("param".equals(r[1])) r = call(prov, model, false, key, nova, tr);
+                    String[] r = call(s, prov, model, true, key, nova, tr);
+                    if ("param".equals(r[1])) r = call(s, prov, model, false, key, nova, tr);
                     if (r[0] != null) { out = r[0]; err = null; LAST_OK.put(prov, model); break; }
                     if (!"limit".equals(r[1])) onlyLimit = false;
                     err = acc.isEmpty() ? r[1] : acc + " | " + r[1];
@@ -205,7 +231,7 @@ final class Ai {
     }
 
     /** satu panggilan ke satu model: {teks, galat}. galat "param" = coba lagi tanpa pengaturan tambahan */
-    private static String[] call(String prov, String model, boolean extra, String key, boolean nova, List<String[]> tr) throws Exception {
+    private static String[] call(Store st, String prov, String model, boolean extra, String key, boolean nova, List<String[]> tr) throws Exception {
         HttpURLConnection c = null;
         try {
             JSONObject body = new JSONObject();
@@ -213,7 +239,7 @@ final class Ai {
             if (prov.equals("gemini")) {
                 JSONArray contents = new JSONArray();
                 for (String[] t : tr) contents.put(new JSONObject().put("role", t[0]).put("parts", new JSONArray().put(new JSONObject().put("text", t[1]))));
-                body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system(nova)))));
+                body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system(st, nova)))));
                 body.put("contents", contents);
                 JSONObject gc = new JSONObject().put("maxOutputTokens", 1024);
                 if (extra) gc.put("thinkingConfig", new JSONObject().put("thinkingLevel", "low"));
@@ -221,11 +247,11 @@ final class Ai {
                 url = G_BASE + "/" + model + ":generateContent";
             } else {
                 JSONArray msgs = new JSONArray();
-                msgs.put(new JSONObject().put("role", "system").put("content", system(nova)));
+                msgs.put(new JSONObject().put("role", "system").put("content", system(st, nova)));
                 for (String[] t : tr) msgs.put(new JSONObject().put("role", t[0].equals("user") ? "user" : "assistant").put("content", t[1]));
                 body.put("model", model);
                 body.put("messages", msgs);
-                body.put("max_tokens", 600);
+                body.put("max_tokens", 500);
                 body.put("temperature", 0.8);
                 if (extra && prov.equals("groq") && model.contains("gpt-oss")) body.put("reasoning_effort", "low");
                 url = (prov.equals("groq") ? GROQ : ORT) + "/chat/completions";
