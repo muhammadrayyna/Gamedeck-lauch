@@ -251,8 +251,9 @@ final class Ai {
                 for (String[] t : tr) msgs.put(new JSONObject().put("role", t[0].equals("user") ? "user" : "assistant").put("content", t[1]));
                 body.put("model", model);
                 body.put("messages", msgs);
-                body.put("max_tokens", 500);
+                body.put("max_tokens", prov.equals("ort") ? 900 : 500);
                 body.put("temperature", 0.8);
+                if (extra && prov.equals("ort")) body.put("reasoning", new JSONObject().put("effort", "low"));
                 if (extra && prov.equals("groq") && model.contains("gpt-oss")) body.put("reasoning_effort", "low");
                 url = (prov.equals("groq") ? GROQ : ORT) + "/chat/completions";
             }
@@ -300,9 +301,17 @@ final class Ai {
                     t.append(p.optString("text", ""));
                 }
             } else {
-                t.append(j.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", ""));
+                JSONObject m = j.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+                if (!m.isNull("content")) {
+                    Object co = m.get("content");
+                    if (co instanceof JSONArray) {
+                        JSONArray ca = (JSONArray) co;
+                        for (int i = 0; i < ca.length(); i++) t.append(ca.getJSONObject(i).optString("text", ""));
+                    } else t.append(String.valueOf(co));
+                }
             }
             String o = t.toString().replaceAll("(?s)<think>.*?</think>", "").trim();
+            if (o.equals("null")) o = "";
             return o.isEmpty() ? new String[]{null, model + ": jawaban kosong"} : new String[]{o, null};
         } catch (java.net.SocketTimeoutException e) {
             return new String[]{null, "timeout"};
