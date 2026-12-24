@@ -53,7 +53,7 @@ final class BrowserView extends LinearLayout {
         yt.setBackground(u.rr(0x55E53935, 14));
         yt.setPadding(u.dp(10), 0, u.dp(10), 0);
         bar.addView(yt, u.lpm(-2, u.dp(28), 0, 0, 4, 0));
-        TextView ytApp = chip(u, "\u2197 App", this::openYoutubeApp);
+        TextView ytApp = chip(u, "\u25B6 Login", this::openYoutubeTab);
         ytApp.setTextSize(11);
         ytApp.setBackground(u.rr(0x33E53935, 14));
         ytApp.setPadding(u.dp(8), 0, u.dp(8), 0);
@@ -256,6 +256,28 @@ final class BrowserView extends LinearLayout {
         if (fsActive == null) return false;
         fsActive.exitFull();
         return true;
+    }
+
+    /**
+     * YouTube dengan login: Google menolak login di WebView, jadi dibuka sebagai tab Chrome (Custom Tab) di atas AQXO.
+     * Tanpa pustaka tambahan: memakai ekstra intent bawaan Custom Tabs. Tombol kembali menutup tab dan kembali ke AQXO.
+     */
+    private void openYoutubeTab() {
+        String cur = wv == null ? null : wv.getUrl();
+        String target = cur != null && (cur.contains("youtube.com") || cur.contains("youtu.be")) ? cur : "https://www.youtube.com/";
+        try {
+            android.content.Intent in = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(target));
+            android.os.Bundle b = new android.os.Bundle();
+            b.putBinder("android.support.customtabs.extra.SESSION", null);
+            in.putExtras(b);
+            in.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF0A0D16);
+            in.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
+            in.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(in);
+            android.widget.Toast.makeText(getContext(), I18n.t("YouTube dibuka sebagai tab di atas AQXO. Tekan kembali untuk kembali."), android.widget.Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            openYoutubeApp();
+        }
     }
 
     /** membuka halaman YouTube yang sedang tampil (atau beranda YouTube) di app YouTube HP; bila tidak terpasang, di browser HP */
