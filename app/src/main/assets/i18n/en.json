@@ -2110,5 +2110,6 @@
 "Tidak ada koneksi internet, jadi aku pakai jawaban offline dulu.": "There's no internet connection, so I'm using offline answers.",
 "AI sedang tidak menjawab, jadi aku pakai jawaban offline dulu.": "The AI isn't responding right now, so I'm using offline answers.",
 "Secara bawaan tidak terhubung ke AI online dan tidak mengirim data apa pun.": "By default it is not connected to an online AI and sends no data at all.",
-"Dialog karakter dibuat dari data di perangkat (jam, baterai, game terakhir). Secara bawaan tidak terhubung ke AI online dan tidak mengirim data apa pun.": "Character dialog is built from data on the device (time, battery, last game). By default it is not connected to an online AI and sends no data at all."
+"Dialog karakter dibuat dari data di perangkat (jam, baterai, game terakhir). Secara bawaan tidak terhubung ke AI online dan tidak mengirim data apa pun.": "Character dialog is built from data on the device (time, battery, last game). By default it is not connected to an online AI and sends no data at all.",
+"AI terlalu lama menjawab, jadi aku pakai jawaban offline dulu.": "The AI took too long to answer, so I'm using offline answers."
 }

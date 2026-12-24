@@ -33,7 +33,54 @@ final class Ai {
     interface Cb { void done(String text, String err); }
 
     /** dicoba berurutan: bila model pertama gagal (bukan karena kunci atau internet), pakai yang kedua */
-    private static final String[] MODELS = {"gemini-4-hydrogen", "gemini-3.8-flash"};
+    private static final String[] SEED = {"gemini-4-hydrogen", "gemini-3.8-flash"};
+    private static List<String> found = null;
+    private static String lastOk = null;
+
+    private static double rank(String m) {
+        java.util.regex.Matcher x = java.util.regex.Pattern.compile("^gemini-(\\d+(?:\\.\\d+)?)-(flash-lite|flash|hydrogen|argon|carbon)$").matcher(m);
+        if (!x.find()) return Double.MAX_VALUE;
+        int fam = x.group(2).equals("hydrogen") ? 0 : x.group(2).equals("flash") ? 1 : x.group(2).equals("flash-lite") ? 2 : x.group(2).equals("argon") ? 3 : 4;
+        return fam * 1000 - Double.parseDouble(x.group(1));
+    }
+
+    /** daftar model Gemini aktif untuk kunci ini (dari API), diurutkan: Hydrogen, Flash terbaru, Flash-Lite, Argon, Carbon */
+    private static synchronized List<String> models(String key) {
+        if (found == null) {
+            List<String> l = new ArrayList<>();
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection();
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(8000);
+                c.setRequestProperty("x-goog-api-key", key);
+                if (c.getResponseCode() == 200) {
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = br.readLine()) != null && sb.length() < 400000) sb.append(line);
+                    }
+                    JSONArray a = new JSONObject(sb.toString()).getJSONArray("models");
+                    for (int i = 0; i < a.length(); i++) {
+                        JSONObject o = a.getJSONObject(i);
+                        String n = o.optString("name", "").replace("models/", "");
+                        JSONArray me = o.optJSONArray("supportedGenerationMethods");
+                        boolean ok = false;
+                        for (int k = 0; me != null && k < me.length(); k++) if ("generateContent".equals(me.getString(k))) ok = true;
+                        if (ok && rank(n) < Double.MAX_VALUE) l.add(n);
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            if (l.isEmpty()) return java.util.Arrays.asList(SEED);
+            java.util.Collections.sort(l, (x, y) -> Double.compare(rank(x), rank(y)));
+            found = l;
+            return l;
+        }
+        return found;
+    }
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     static boolean on(Store s) { return !s.gets("aiKey", "").isEmpty(); }
@@ -84,10 +131,16 @@ final class Ai {
         new Thread(() -> {
             String out = null, err = "net", acc = "";
             try {
-                for (String model : MODELS) {
+                List<String> ms = new ArrayList<>(models(key));
+                if (lastOk != null && ms.remove(lastOk)) ms.add(0, lastOk);
+                long t0 = System.currentTimeMillis();
+                int tried = 0;
+                for (String model : ms) {
+                    if (tried >= 4 || (tried > 0 && System.currentTimeMillis() - t0 > 22000)) break;
+                    tried++;
                     String[] r = call(model, true, key, nova, contents);
                     if ("param".equals(r[1])) r = call(model, false, key, nova, contents);
-                    if (r[0] != null) { out = r[0]; err = null; break; }
+                    if (r[0] != null) { out = r[0]; err = null; lastOk = model; break; }
                     err = acc.isEmpty() ? r[1] : acc + " | " + r[1];
                     acc = err;
                     if ("key".equals(r[1]) || "net".equals(r[1]) || "limit".equals(r[1])) { err = r[1]; break; }
@@ -107,12 +160,12 @@ final class Ai {
             JSONObject body = new JSONObject();
             body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system(nova)))));
             body.put("contents", contents);
-            JSONObject gc = new JSONObject().put("maxOutputTokens", 2048);
+            JSONObject gc = new JSONObject().put("maxOutputTokens", 1024);
             if (think) gc.put("thinkingConfig", new JSONObject().put("thinkingLevel", "low"));
             body.put("generationConfig", gc);
             c = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(40000);
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(10000);
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
@@ -145,6 +198,8 @@ final class Ai {
             }
             String o = t.toString().trim();
             return o.isEmpty() ? new String[]{null, model + ": jawaban kosong"} : new String[]{o, null};
+        } catch (java.net.SocketTimeoutException e) {
+            return new String[]{null, "timeout"};
         } catch (java.io.IOException e) {
             return new String[]{null, "net"};
         } finally {
@@ -162,6 +217,7 @@ final class Ai {
     static String errText(String err) {
         if ("limit".equals(err)) return "Batas gratis Gemini sedang habis, jadi aku pakai jawaban offline dulu.";
         if ("key".equals(err)) return "Kunci API ditolak. Periksa lagi kuncinya lewat menu API KEY.";
+        if (err != null && err.contains("timeout")) return "AI terlalu lama menjawab, jadi aku pakai jawaban offline dulu.";
         if ("net".equals(err)) return "Tidak ada koneksi internet, jadi aku pakai jawaban offline dulu.";
         return "AI sedang tidak menjawab (" + (err == null ? "?" : err) + "), jadi aku pakai jawaban offline dulu.";
     }
