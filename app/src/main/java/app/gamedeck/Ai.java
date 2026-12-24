@@ -172,7 +172,7 @@ final class Ai {
     static void ask(Store s, List<String[]> hist, String q, Cb cb) {
         final String key = s.gets("aiKey", "");
         final String prov = provider(key);
-        if (prov.isEmpty()) { cb.done(null, "key"); return; }
+        if (prov.isEmpty()) { cb.done(null, "key:kunci tidak dikenali"); return; }
         final boolean nova = Persona.nova(s);
         final List<String[]> tr = turns(hist, q);
         new Thread(() -> {
@@ -193,7 +193,7 @@ final class Ai {
                     if (!"limit".equals(r[1])) onlyLimit = false;
                     err = acc.isEmpty() ? r[1] : acc + " | " + r[1];
                     acc = err;
-                    if ("key".equals(r[1]) || "net".equals(r[1])) { err = r[1]; break; }
+                    if (r[1].startsWith("key") || "net".equals(r[1])) { err = r[1]; break; }
                 }
                 if (out == null && onlyLimit && tried > 0) err = "limit";
             } catch (Exception e) {
@@ -236,6 +236,8 @@ final class Ai {
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("User-Agent", "AQXO/2.0 (Android)");
+            c.setRequestProperty("Accept", "application/json");
             if (prov.equals("gemini")) c.setRequestProperty("x-goog-api-key", key);
             else c.setRequestProperty("Authorization", "Bearer " + key);
             try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
@@ -248,15 +250,18 @@ final class Ai {
             }
             String txt = sb.toString();
             if (code >= 400) {
-                if (code == 401 || code == 403 || txt.contains("API_KEY_INVALID") || txt.contains("API key not valid") || txt.contains("invalid_api_key")) return new String[]{null, "key"};
-                if (code == 429) return new String[]{null, "limit"};
-                if (code == 400 && extra) return new String[]{null, "param"};
                 String msg = "";
                 try {
                     Object e = new JSONObject(txt).opt("error");
                     msg = e instanceof JSONObject ? ((JSONObject) e).optString("message", "") : String.valueOf(e == null ? "" : e);
-                } catch (Exception ignored) { }
+                } catch (Exception ignored) {
+                    msg = txt.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim();
+                }
                 if (msg.length() > 140) msg = msg.substring(0, 140);
+                if (code == 401 || code == 403 || txt.contains("API_KEY_INVALID") || txt.contains("API key not valid") || txt.contains("invalid_api_key"))
+                    return new String[]{null, "key:" + prov + " HTTP " + code + (msg.isEmpty() ? "" : " " + msg)};
+                if (code == 429) return new String[]{null, "limit"};
+                if (code == 400 && extra) return new String[]{null, "param"};
                 return new String[]{null, model + " HTTP " + code + (msg.isEmpty() ? "" : ": " + msg)};
             }
             JSONObject j = new JSONObject(txt);
@@ -287,7 +292,7 @@ final class Ai {
     /** pesan ramah untuk kegagalan */
     static String errText(String err) {
         if ("limit".equals(err)) return "Batas gratis penyedia AI sedang habis, jadi aku pakai jawaban offline dulu.";
-        if ("key".equals(err)) return "Kunci API ditolak atau tidak dikenali. Periksa lagi kuncinya lewat menu API KEY.";
+        if (err != null && err.startsWith("key")) return "Kunci API ditolak oleh penyedia (" + (err.length() > 4 ? err.substring(4) : "?") + "). Periksa lagi kuncinya lewat menu API KEY.";
         if (err != null && err.contains("timeout")) return "AI terlalu lama menjawab, jadi aku pakai jawaban offline dulu.";
         if ("net".equals(err)) return "Tidak ada koneksi internet, jadi aku pakai jawaban offline dulu.";
         return "AI sedang tidak menjawab (" + (err == null ? "?" : err) + "), jadi aku pakai jawaban offline dulu.";
@@ -310,7 +315,7 @@ final class Ai {
         col.addView(et);
         AlertDialog.Builder b = new AlertDialog.Builder(c).setTitle(I18n.t("Kunci API")).setView(col)
                 .setPositiveButton(I18n.t("Simpan"), (d, w) -> {
-                    String k = et.getText().toString().trim();
+                    String k = et.getText().toString().replaceAll("[\\s\"\\'`]", "").replaceFirst("(?i)^bearer", "");
                     if (k.isEmpty()) return;
                     if (provider(k).isEmpty()) {
                         Toast.makeText(c, I18n.t("Kunci tidak dikenali. Awalan yang didukung: gsk_ (Groq), sk-or- (OpenRouter), AIza (Gemini)."), Toast.LENGTH_LONG).show();
