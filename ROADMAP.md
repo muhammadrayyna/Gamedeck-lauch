@@ -3,7 +3,7 @@
 Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 
 ## Rencana V2.1
-- [ ] 1. Rekap mingguan ala "Wrapped": kartu ringkasan main tiap minggu (game terbanyak, jam paling sering, streak), bisa dibagikan sebagai gambar.
+- [ ] 1. Statistik lengkap (menggantikan rekap Wrapped): halaman Statistik yang sudah ada dikembangkan: rentang 7/30/90 hari, perbandingan dengan periode sebelumnya, jam paling sering main, kalender panas 30 hari, streak dan sesi terpanjang, porsi waktu per game, target harian, dan komentar Miru atau Nova.
 - [ ] 4. Profil mode otomatis: mis. Malam (tema gelap, redup, pengingat istirahat) dan Fokus (tanpa gangguan, game tertentu). Jalan sesuai jam atau saat charger dicolok.
 
 ## Rencana V3
