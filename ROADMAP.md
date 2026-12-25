@@ -3,7 +3,7 @@
 Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 
 ## Rencana V2.1
-- [~] 1. Rekap Mingguan menggantikan halaman Statistik lama: total dan perbandingan minggu lalu, julukan dan komentar karakter, hari tersibuk, jam favorit, game terfavorit, bagikan sebagai gambar. Sudah dibuat, menunggu uji di HP.
+- [x] 1. Rekap Mingguan menggantikan halaman Statistik lama: total dan perbandingan minggu lalu, julukan dan komentar karakter, hari tersibuk, jam favorit, game terfavorit, bagikan sebagai gambar. Selesai dan sudah dicoba di HP; tampilan memakai font Outfit dan Big Shoulders serta animasi masuk.
 - [ ] 4. Profil mode otomatis: mis. Malam (tema gelap, redup, pengingat istirahat) dan Fokus (tanpa gangguan, game tertentu). Jalan sesuai jam atau saat charger dicolok.
 
 ## Rencana V3
