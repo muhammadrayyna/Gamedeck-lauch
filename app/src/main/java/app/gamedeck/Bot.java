@@ -123,6 +123,7 @@ final class Bot {
             + "• jangan ganggu nyala / mati, baterai, jam\n"
             + "• muncul sekarang, muncul sering / jarang / mati\n"
             + "• yang baru, mouse, siapa nova, jadikan nova / miru karakter utama, muncul berdua (nyala / mati)\n"
+            + "• profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
             + "• browser, berkas, tambah aplikasi\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
@@ -136,6 +137,7 @@ final class Bot {
             + "\u2022 kartu kecil / sedang / besar, urut nama / terakhir\n"
             + "\u2022 latar banner / suasana / polos\n"
             + "\u2022 cara ganti banner, logo judul, atau kategori\n"
+            + "\u2022 profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
             + "\u2022 pindah ke desktop, tutup aqxo\n"
             + "\u2022 tebak angka, lelucon, ingatkan 10 menit istirahat, muncul sering / jarang / mati";
 
@@ -224,7 +226,7 @@ final class Bot {
             {"add apps", "tambah aplikasi"}, {"add app", "tambah aplikasi"}, {"add games", "tambah game"},
             {"browser", "browser"}, {"files", "berkas"}, {"file manager", "berkas"}, {"quick menu", "menu cepat"},
             {"settings", "pengaturan"}, {"setting", "pengaturan"}, {"category", "kategori"}, {"logo", "logo"}, {"title", "judul"},
-            {"style", "gaya"}, {"classic", "klasik"}, {"statistics", "statistik"}, {"stats", "statistik"}, {"focus", "fokus"},
+            {"style", "gaya"}, {"classic", "klasik"}, {"statistics", "statistik"}, {"stats", "statistik"}, {"focus", "fokus"}, {"night", "malam"}, {"saver", "hemat"}, {"chill", "santai"}, {"relax", "santai"}, {"automatic", "otomatis"}, {"auto", "otomatis"},
             {"appear now", "muncul sekarang"}, {"appear often", "muncul sering"}, {"appear rarely", "muncul jarang"}, {"often", "sering"}, {"rarely", "jarang"},
             {"turn on", "nyalakan"}, {"turn off", "matikan"}, {"switch on", "nyalakan"}, {"switch off", "matikan"}, {"on", "nyala"},
             {"daily skin", "skin acak harian"}, {"skin", "skin"},
@@ -448,6 +450,10 @@ final class Bot {
         String nm = Persona.name(store);
 
         Achievements.chat(store);
+        if (!q.equals("profil")) {
+            String pf = Profiles.command(store, q);
+            if (pf != null) return pf;
+        }
         if (has(q, "rekap", "statistik saya", "ringkasan main")) return rekap();
         if (has(q, "yang baru", "versi 2", "changelog", "fitur baru")) return NEWS;
         String tr = tourReply(q);

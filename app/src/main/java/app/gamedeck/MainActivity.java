@@ -495,6 +495,7 @@ public class MainActivity extends Activity {
                     if (l != null) showPopup(l);
                 }
             } catch (Exception ignored) { }
+            try { Profiles.evaluate(MainActivity.this, store); } catch (Exception ignored) { }
             popHd.postDelayed(this, 20000);
         }
     };
@@ -607,6 +608,7 @@ public class MainActivity extends Activity {
         clearLaunchLayer();
         endFocus();
         loadData();
+        profilesStart();
         if (brain == null) brain = new MiruCue.Brain(this, store);
         brain.noteResume();
         popHd.removeCallbacks(popTick);
@@ -873,6 +875,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        profilesStop();
         popHd.removeCallbacks(popTick);
         if (popup != null && outer != null) { outer.removeView(popup); popup = null; }
         if (fxWeb != null) fxWeb.onPause();
@@ -3002,6 +3005,65 @@ public class MainActivity extends Activity {
 
     private boolean policyOk() {
         return nm().isNotificationPolicyAccessGranted();
+    }
+
+    // ------------------------------------------------------------ profil mode
+
+    private final android.content.BroadcastReceiver profRx = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            // data baterai terbaru baru tersedia sesaat setelah charger berubah
+            popHd.postDelayed(() -> Profiles.evaluate(MainActivity.this, store), 1500);
+        }
+    };
+    private boolean profRxOn;
+
+    private void profilesStart() {
+        Profiles.host = new Profiles.Host() {
+            @Override public void dnd(int level) { applyProfileDnd(level); }
+
+            @Override public void changed(String id, boolean on, boolean manual) {
+                runOnUiThread(() -> {
+                    if (!launching) rebuildTheme();
+                    toast(on ? Profiles.msgOn(id) : Profiles.msgOff(id));
+                    if (popupAllowed()) {
+                        List<MiruCue.Line> l = new ArrayList<>();
+                        l.add(MiruCue.L(Profiles.comment(id, on, Persona.nova(store)), on ? "senang" : "idle"));
+                        showPopup(l);
+                    }
+                });
+            }
+        };
+        if (!profRxOn) {
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_POWER_CONNECTED);
+            f.addAction(Intent.ACTION_POWER_DISCONNECTED);
+            registerReceiver(profRx, f);
+            profRxOn = true;
+        }
+        try { Profiles.evaluate(this, store); } catch (Exception ignored) { }
+    }
+
+    private void profilesStop() {
+        if (profRxOn) {
+            try { unregisterReceiver(profRx); } catch (Exception ignored) { }
+            profRxOn = false;
+        }
+    }
+
+    /** Jangan Ganggu milik profil: terpisah dari mode Fokus game */
+    private void applyProfileDnd(int level) {
+        if (!policyOk()) return;
+        NotificationManager n = nm();
+        if (level > 0) {
+            if (!store.getb("prof_dnd", false)) store.setPrevFilter(n.getCurrentInterruptionFilter());
+            n.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY);
+            store.putb("prof_dnd", true);
+        } else if (store.getb("prof_dnd", false)) {
+            int prev = store.prevFilter();
+            if (prev <= 0) prev = NotificationManager.INTERRUPTION_FILTER_ALL;
+            n.setInterruptionFilter(prev);
+            store.putb("prof_dnd", false);
+        }
     }
 
     private void startFocusIfNeeded() {

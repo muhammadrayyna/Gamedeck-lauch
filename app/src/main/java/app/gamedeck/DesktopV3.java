@@ -2765,8 +2765,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     // ---- Jendela Pengaturan gaya Windows
     private boolean winAllApps;
     private int wsCat = 0;
-    private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Panduan", "Tentang & pembaruan"};
-    private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB"};
+    private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Panduan", "Profil", "Tentang & pembaruan"};
+    private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB", "\u2605"};
 
     private String wsQuery = "";
     private Runnable wsRefresh;
@@ -2781,6 +2781,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             "Username, bahasa AQXO, Miru, profil",
             "Waktu, tanggal, zona, bahasa",
             "Tur Miru dan panduan Desktop",
+            "Profil Malam, Fokus, Hemat, Santai, otomatis, jam, baterai, charger",
             "Versi, pembaruan, fitur, privasi, pengembang"};
 
     private void wsClearSearch() {
@@ -3016,6 +3017,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 break;
             case 6:
                 embed(pane, 4);
+                break;
+            case 7:
+                pane.addView(ProfilesUi.build(c, u, store, refresh), u.lpm(-1, -2, 4, 0, 4, 12));
                 break;
             default: {
                 embed(pane, 5);
