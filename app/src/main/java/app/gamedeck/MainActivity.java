@@ -3501,7 +3501,17 @@ public class MainActivity extends Activity {
     }
 
     private void renderStats(LinearLayout col, long[] days, String[] lab, final Map<String, Long> week, long prevTotal, long[] hours) {
-        if (tab != 1 || statsCol != col) return;
+        if (statsCol != col) return;
+        try {
+            renderStats0(col, days, lab, week, prevTotal, hours);
+        } catch (Exception e) {
+            col.removeAllViews();
+            col.addView(heading("Rekap Mingguan"));
+            col.addView(tv(I18n.t("Gagal menampilkan rekap.") + " (" + e.getClass().getSimpleName() + ")", 13, muted, false), lpm(WC, WC, 0, 16, 0, 0));
+        }
+    }
+
+    private void renderStats0(LinearLayout col, long[] days, String[] lab, final Map<String, Long> week, long prevTotal, long[] hours) {
         col.removeAllViews();
         col.addView(heading("Rekap Mingguan"));
         final boolean nova = Persona.nova(store);
