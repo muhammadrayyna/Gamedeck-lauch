@@ -3381,7 +3381,7 @@ public class MainActivity extends Activity {
         LinearLayout col = vbox();
         col.setPadding(dp(16), dp(14), dp(16), dp(24));
         sv.addView(col);
-        col.addView(heading("Statistik"));
+        col.addView(heading("Rekap Mingguan"));
 
         if (!hasUsageAccess()) {
             LinearLayout c = card();
@@ -3435,72 +3435,224 @@ public class MainActivity extends Activity {
                 for (Map.Entry<String, UsageStats> en : wm.entrySet()) {
                     if (pk.contains(en.getKey())) week.put(en.getKey(), en.getValue().getTotalTimeInForeground());
                 }
-                runOnUiThread(() -> renderStats(col, days, lab, week));
+                // 7 hari sebelumnya, untuk perbandingan
+                long prev = 0;
+                Map<String, UsageStats> pm = um.queryAndAggregateUsageStats(t0 - 13 * day, t0 - 6 * day);
+                for (Map.Entry<String, UsageStats> en : pm.entrySet()) {
+                    if (pk.contains(en.getKey())) prev += en.getValue().getTotalTimeInForeground();
+                }
+                final long prevTotal = prev;
+                // sebaran jam main, dari kejadian buka dan tutup aplikasi
+                final long[] hours = new long[24];
+                try {
+                    android.app.usage.UsageEvents ev = um.queryEvents(t0 - 6 * day, now);
+                    android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event();
+                    Map<String, Long> open = new HashMap<>();
+                    while (ev.hasNextEvent()) {
+                        ev.getNextEvent(e);
+                        String p = e.getPackageName();
+                        if (!pk.contains(p)) continue;
+                        int ty = e.getEventType();
+                        if (ty == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) open.put(p, e.getTimeStamp());
+                        else if (ty == android.app.usage.UsageEvents.Event.ACTIVITY_PAUSED) {
+                            Long st = open.remove(p);
+                            if (st != null) addHours(hours, st, e.getTimeStamp());
+                        }
+                    }
+                    for (Long st : open.values()) addHours(hours, st, now);
+                } catch (Exception ignored) {
+                }
+                runOnUiThread(() -> renderStats(col, days, lab, week, prevTotal, hours));
             } catch (Exception e) {
                 runOnUiThread(() -> toast("Gagal membaca statistik."));
             }
         }).start();
     }
 
+    /** membagi rentang waktu main ke ember per jam */
+    private static void addHours(long[] h, long s, long e) {
+        if (e <= s || e - s > 12L * 3600000L) return;
+        Calendar c = Calendar.getInstance();
+        while (s < e) {
+            c.setTimeInMillis(s);
+            int hr = c.get(Calendar.HOUR_OF_DAY);
+            c.set(Calendar.MINUTE, 0);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            long next = c.getTimeInMillis() + 3600000L;
+            h[hr] += Math.min(e, next) - s;
+            s = next;
+        }
+    }
+
     private View statCard(String title, String value) {
         LinearLayout c = card();
-        c.setPadding(dp(14), dp(14), dp(14), dp(14));
-        c.addView(label(title));
-        TextView v = tv(value, 18, text, true);
+        c.setPadding(dp(12), dp(12), dp(12), dp(12));
+        TextView l = tv(title, 11, muted, false);
+        c.addView(l);
+        TextView v = tv(value, 16, text, true);
         v.setPadding(0, dp(6), 0, 0);
         c.addView(v);
         return c;
     }
 
-    private void renderStats(LinearLayout col, long[] days, String[] lab, final Map<String, Long> week) {
+    private String hourRange(int h) {
+        return String.format(Locale.US, "%02d.00-%02d.00", h, (h + 1) % 24);
+    }
+
+    private void renderStats(LinearLayout col, long[] days, String[] lab, final Map<String, Long> week, long prevTotal, long[] hours) {
         if (tab != 1 || statsCol != col) return;
         col.removeAllViews();
-        col.addView(heading("Statistik"));
+        col.addView(heading("Rekap Mingguan"));
+        final boolean nova = Persona.nova(store);
 
         long sum = 0;
-        for (long d : days) sum += d;
+        int active = 0, bestDay = 0;
+        for (int i = 0; i < 7; i++) {
+            sum += days[i];
+            if (days[i] > 60000) active++;
+            if (days[i] > days[bestDay]) bestDay = i;
+        }
+        int peak = 0;
+        long hsum = 0;
+        for (int i = 0; i < 24; i++) {
+            hsum += hours[i];
+            if (hours[i] > hours[peak]) peak = i;
+        }
+        List<GameInfo> list = new ArrayList<>();
+        for (GameInfo g : data.games) {
+            if ((week.containsKey(g.pkg) ? week.get(g.pkg) : 0) > 0) list.add(g);
+        }
+        Collections.sort(list, (a, b) -> Long.compare(week.containsKey(b.pkg) ? week.get(b.pkg) : 0, week.containsKey(a.pkg) ? week.get(a.pkg) : 0));
+        long topTime = list.isEmpty() ? 0 : week.get(list.get(0).pkg);
+        int big = 0;
+        for (GameInfo g : list) if (sum > 0 && week.get(g.pkg) * 10 >= sum) big++;
+
+        // ---- bagian yang bisa dibagikan sebagai gambar
+        final LinearLayout share = vbox();
+        share.setPadding(dp(2), dp(2), dp(2), dp(2));
+
+        LinearLayout hero = vbox();
+        GradientDrawable hg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{accent, 0xFF6366F1});
+        hg.setCornerRadius(dp(22));
+        hero.setBackground(hg);
+        hero.setPadding(dp(18), dp(16), dp(18), dp(18));
+        hero.addView(tv(I18n.t("MINGGU INI").toUpperCase(Locale.ROOT), 11, 0xCCFFFFFF, true));
+        TextView total = tv(sum > 0 ? Fmt.dur(sum) : "0 m", 34, 0xFFFFFFFF, true);
+        total.setPadding(0, dp(4), 0, 0);
+        hero.addView(total);
+        String cmp;
+        if (prevTotal <= 0 && sum > 0) cmp = I18n.t("Minggu pertamamu, selamat datang!");
+        else if (prevTotal <= 0) cmp = I18n.t("Belum ada data minggu ini.");
+        else {
+            long pct = Math.round(Math.abs(sum - prevTotal) * 100.0 / prevTotal);
+            cmp = (sum >= prevTotal ? "\u25B2 " : "\u25BC ") + pct + "% " + I18n.t("dibanding 7 hari sebelumnya");
+        }
+        hero.addView(tv(cmp, 13, 0xFFFFFFFF, false));
+        share.addView(hero);
+
+        // julukan dan komentar karakter
+        String title, comment;
+        int band = hsum <= 0 ? -1 : (peak >= 22 || peak <= 3) ? 0 : peak <= 10 ? 1 : peak <= 14 ? 2 : 3;
+        if (sum <= 0) {
+            title = "Belum Mulai";
+            comment = nova ? "A-anu… belum ada data minggu ini. Mainlah dulu, nanti kuceritakan hasilnya." : "Belum ada data minggu ini. Ayo main dulu, nanti kuceritain hasilnya!";
+        } else if (topTime * 100 >= sum * 60) {
+            title = "Setia pada Satu Game";
+            comment = nova ? "Waktumu sebagian besar tertuju pada satu game… aku salut dengan kesetiaanmu." : "Kamu setia banget sama satu game! Dia pasti senang kamu terus balik.";
+        } else if (big >= 4) {
+            title = "Sang Penjelajah";
+            comment = nova ? "E-eh, kamu mencoba banyak game minggu ini. Aku suka melihat keberagamannya." : "Wah, kamu keliling banyak game minggu ini! Seru banget!";
+        } else if (active >= 7) {
+            title = "Konsisten Harian";
+            comment = nova ? "Tujuh hari berturut-turut… itu kebiasaan yang rapi. Jangan lupa istirahat, ya." : "Main tiap hari, keren! Tapi jangan lupa istirahat juga ya!";
+        } else if (band == 0) {
+            title = "Pemain Malam";
+            comment = nova ? "A-anu… mainmu banyak di larut malam. Tolong jangan lupa tidur…" : "Kamu jagoan begadang! Tapi tidur cukup itu penting, lho!";
+        } else if (band == 1) {
+            title = "Pejuang Pagi";
+            comment = nova ? "Kamu aktif di pagi hari. Awal yang baik untuk hari-harimu." : "Semangat pagi! Main di pagi hari itu keren banget!";
+        } else if (band == 2) {
+            title = "Gamer Siang";
+            comment = nova ? "Siang hari waktu favoritmu. Semoga tetap ingat minum air." : "Siang-siang main game, asyik! Jangan lupa makan siang ya!";
+        } else {
+            title = "Santai Sore";
+            comment = nova ? "Sore dan malam awal waktu terbaikmu bermain. Ritme yang menyenangkan." : "Sore-sore waktunya santai sambil main. Mantap!";
+        }
+        LinearLayout jul = card();
+        jul.addView(tv(I18n.t("Julukanmu minggu ini"), 11, muted, false));
+        TextView jt = tv(I18n.t(title), 20, text, true);
+        jt.setPadding(0, dp(4), 0, 0);
+        jul.addView(jt);
+        TextView jc = tv(I18n.t(comment), 13, muted, false);
+        jc.setPadding(0, dp(8), 0, 0);
+        jul.addView(jc);
+        share.addView(jul, lpm(MP, WC, 0, 12, 0, 0));
+
         LinearLayout row = hbox();
-        row.addView(statCard("Hari ini", Fmt.dur(days[6])), lpw(1f, 0));
-        row.addView(statCard("7 hari", Fmt.dur(sum)), lpw(1f, 10));
-        row.addView(statCard("Rata-rata", Fmt.dur(sum / 7)), lpw(1f, 10));
-        col.addView(row, lpm(MP, WC, 0, 16, 0, 0));
+        row.addView(statCard(I18n.t("Hari aktif"), active + "/7"), lpw(1f, 0));
+        row.addView(statCard(I18n.t("Hari tersibuk"), sum > 0 ? lab[bestDay] + " · " + Fmt.shortDur(days[bestDay]) : "-"), lpw(1f, 10));
+        row.addView(statCard(I18n.t("Jam favorit"), hsum > 0 ? hourRange(peak) : "-"), lpw(1f, 10));
+        share.addView(row, lpm(MP, WC, 0, 12, 0, 0));
+
+        if (!list.isEmpty()) {
+            GameInfo g = list.get(0);
+            LinearLayout tg = card();
+            tg.addView(tv(I18n.t("Game terfavorit"), 11, muted, false));
+            LinearLayout r = hbox();
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(iconView(g, dp(52)), lpm(dp(52), dp(52), 0, 0, 14, 0));
+            LinearLayout mid = vbox();
+            mid.addView(tv(g.label, 16, text, true));
+            long share100 = sum > 0 ? Math.round(topTime * 100.0 / sum) : 0;
+            mid.addView(tv(Fmt.dur(topTime) + " · " + share100 + "% " + I18n.t("dari waktu mainmu"), 12, muted, false));
+            r.addView(mid, lp(0, WC, 1f));
+            tg.addView(r, lpm(MP, WC, 0, 10, 0, 0));
+            share.addView(tg, lpm(MP, WC, 0, 12, 0, 0));
+        }
+        TextView mark = tv("AQXO by RYN23", 10, muted, false);
+        mark.setGravity(Gravity.END);
+        share.addView(mark, lpm(MP, WC, 0, 8, 4, 0));
+        col.addView(share, lpm(MP, WC, 0, 14, 0, 0));
+        final int bgc = 0xFF0A0D16;
+        if (android.os.Build.VERSION.SDK_INT >= 29 && sum > 0) {
+            TextView sb = pill(I18n.t("Bagikan sebagai gambar"), true);
+            sb.setOnClickListener(v -> shareView(share, bgc));
+            col.addView(sb, lpm(WC, WC, 0, 12, 0, 0));
+        }
 
         LinearLayout chart = card();
-        chart.addView(label("7 hari terakhir"));
+        chart.addView(label(I18n.t("7 hari terakhir")));
         BarChartView bc = new BarChartView(this);
         bc.setData(days, lab, accent, muted);
         chart.addView(bc, lpm(MP, dp(170), 0, 10, 0, 0));
         col.addView(chart, lpm(MP, WC, 0, 12, 0, 0));
 
-        List<GameInfo> list = new ArrayList<>();
-        for (GameInfo g : data.games) {
-            long w = week.containsKey(g.pkg) ? week.get(g.pkg) : 0;
-            if (w > 0 || store.launchCount(g.pkg) > 0) list.add(g);
-        }
-        Collections.sort(list, (a, b) -> {
-            long wa = week.containsKey(a.pkg) ? week.get(a.pkg) : 0;
-            long wb = week.containsKey(b.pkg) ? week.get(b.pkg) : 0;
-            return Long.compare(wb, wa);
-        });
+        LinearLayout hc = card();
+        hc.addView(label(I18n.t("Jam bermain")));
+        HourChartView hv = new HourChartView(this);
+        hv.setData(hours, accent, muted);
+        hc.addView(hv, lpm(MP, dp(110), 0, 10, 0, 0));
+        col.addView(hc, lpm(MP, WC, 0, 12, 0, 0));
 
         LinearLayout rank = card();
-        rank.addView(label("Peringkat 7 hari"));
+        rank.addView(label(I18n.t("Peringkat 7 hari")));
         if (list.isEmpty()) {
             TextView e = tv("Belum ada data. Mainkan game dari Rak, lalu kembali ke sini.", 13, muted, false);
             e.setPadding(0, dp(10), 0, 0);
             rank.addView(e);
         } else {
-            long top = 1;
-            for (GameInfo g : list) top = Math.max(top, week.containsKey(g.pkg) ? week.get(g.pkg) : 0);
-            for (int i = 0; i < Math.min(15, list.size()); i++) {
+            long top = Math.max(1, topTime);
+            for (int i = 0; i < Math.min(8, list.size()); i++) {
                 GameInfo g = list.get(i);
-                long w = week.containsKey(g.pkg) ? week.get(g.pkg) : 0;
+                long w = week.get(g.pkg);
                 LinearLayout r = hbox();
                 r.setGravity(Gravity.CENTER_VERTICAL);
-                r.addView(iconView(g, dp(42)), lpm(dp(42), dp(42), 0, 0, 12, 0));
+                r.addView(tv(String.valueOf(i + 1), 14, i == 0 ? accent : muted, true), lpm(dp(18), WC, 0, 0, 6, 0));
+                r.addView(iconView(g, dp(40)), lpm(dp(40), dp(40), 0, 0, 12, 0));
                 LinearLayout mid = vbox();
                 mid.addView(tv(g.label, 14, text, true));
-                mid.addView(tv(Fmt.dur(w) + " · " + store.launchCount(g.pkg) + "x dibuka · " + Fmt.ago(store.lastPlayed(g.pkg)), 11, muted, false));
+                mid.addView(tv(Fmt.dur(w) + " · " + store.launchCount(g.pkg) + "x " + I18n.t("dibuka") + " · " + Fmt.ago(store.lastPlayed(g.pkg)), 11, muted, false));
                 float p = (float) w / (float) top;
                 LinearLayout bar = hbox();
                 View fill = new View(this);
@@ -3518,6 +3670,32 @@ public class MainActivity extends Activity {
         TextView note = tv("Waktu dihitung oleh Android dari lamanya aplikasi tampil di layar. Angka harian bisa meleset beberapa menit.", 11, muted, false);
         note.setPadding(0, dp(12), 0, 0);
         col.addView(note);
+    }
+
+    /** menyimpan bagian rekap sebagai gambar di galeri lalu membuka menu bagikan */
+    private void shareView(View v, int bg) {
+        try {
+            Bitmap bmp = Bitmap.createBitmap(Math.max(1, v.getWidth()), Math.max(1, v.getHeight()), Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bmp);
+            cv.drawColor(bg);
+            v.draw(cv);
+            android.content.ContentValues cvs = new android.content.ContentValues();
+            cvs.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "AQXO-rekap-" + System.currentTimeMillis() + ".png");
+            cvs.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+            cvs.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AQXO");
+            Uri uri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cvs);
+            if (uri == null) throw new java.io.IOException("uri");
+            try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+            }
+            Intent in = new Intent(Intent.ACTION_SEND);
+            in.setType("image/png");
+            in.putExtra(Intent.EXTRA_STREAM, uri);
+            in.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(in, I18n.t("Bagikan rekap")));
+        } catch (Exception e) {
+            toast(I18n.t("Gagal membuat gambar."));
+        }
     }
 
     // ------------------------------------------------------------ tab Fokus
