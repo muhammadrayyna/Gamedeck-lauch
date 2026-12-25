@@ -205,6 +205,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installCrashLog();
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams wl = getWindow().getAttributes();
             wl.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
@@ -219,6 +220,7 @@ public class MainActivity extends Activity {
         density = getResources().getDisplayMetrics().density;
         applyTheme();
         buildUi();
+        popHd.postDelayed(this::showLastCrash, 1500);
         if (savedInstanceState == null) playSplash();
         else {
             DesktopV3.bootReady();
@@ -608,7 +610,7 @@ public class MainActivity extends Activity {
         clearLaunchLayer();
         endFocus();
         loadData();
-        profilesStart();
+        try { profilesStart(); } catch (Exception ignored) { }
         if (brain == null) brain = new MiruCue.Brain(this, store);
         brain.noteResume();
         popHd.removeCallbacks(popTick);
@@ -3007,6 +3009,48 @@ public class MainActivity extends Activity {
         return nm().isNotificationPolicyAccessGranted();
     }
 
+    // ------------------------------------------------------------ catatan galat
+
+    /** menyimpan jejak galat di HP ini saja (tidak dikirim ke mana pun) supaya bisa dilihat saat AQXO dibuka lagi */
+    private void installCrashLog() {
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        final Context ctx = getApplicationContext();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                java.io.StringWriter sw = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(sw));
+                String s = sw.toString();
+                ctx.getSharedPreferences("crashlog", 0).edit().putString("last", s.length() > 3500 ? s.substring(0, 3500) : s).commit();
+            } catch (Throwable ignored) { }
+            if (prev != null) prev.uncaughtException(t, e);
+        });
+    }
+
+    private void showLastCrash() {
+        try {
+            final android.content.SharedPreferences sp = getSharedPreferences("crashlog", 0);
+            final String last = sp.getString("last", "");
+            if (last.isEmpty()) return;
+            sp.edit().remove("last").apply();
+            TextView body = tv(last, 10, text, false);
+            body.setTypeface(Typeface.MONOSPACE);
+            body.setTextIsSelectable(true);
+            body.setPadding(dp(16), dp(8), dp(16), dp(8));
+            ScrollView sv = new ScrollView(this);
+            sv.addView(body);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(I18n.t("AQXO berhenti tak terduga tadi"))
+                    .setView(sv)
+                    .setPositiveButton(I18n.t("Salin"), (d, w) -> {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("galat", last));
+                        toast("Disalin.");
+                    })
+                    .setNegativeButton(I18n.t("Tutup"), null)
+                    .show();
+        } catch (Exception ignored) { }
+    }
+
     // ------------------------------------------------------------ profil mode
 
     private final android.content.BroadcastReceiver profRx = new android.content.BroadcastReceiver() {
@@ -3037,8 +3081,11 @@ public class MainActivity extends Activity {
             IntentFilter f = new IntentFilter();
             f.addAction(Intent.ACTION_POWER_CONNECTED);
             f.addAction(Intent.ACTION_POWER_DISCONNECTED);
-            registerReceiver(profRx, f);
-            profRxOn = true;
+            try {
+                if (Build.VERSION.SDK_INT >= 33) registerReceiver(profRx, f, Context.RECEIVER_NOT_EXPORTED);
+                else registerReceiver(profRx, f);
+                profRxOn = true;
+            } catch (Exception ignored) { }
         }
         try { Profiles.evaluate(this, store); } catch (Exception ignored) { }
     }
