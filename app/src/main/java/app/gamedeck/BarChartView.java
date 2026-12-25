@@ -10,6 +10,7 @@ import android.view.View;
 public class BarChartView extends View {
     private long[] vals = new long[7];
     private String[] labs = new String[7];
+    private float prog = 1f;
     private int accent = 0xFFFF8A3D;
     private int textColor = 0xFFA39484;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -17,6 +18,11 @@ public class BarChartView extends View {
 
     public BarChartView(Context c) {
         super(c);
+    }
+
+    public void setProgress(float p) {
+        prog = p;
+        invalidate();
     }
 
     public void setData(long[] v, String[] l, int accent, int textColor) {
@@ -45,6 +51,7 @@ public class BarChartView extends View {
         for (int i = 0; i < 7; i++) {
             float cx = slot * i + slot / 2f;
             float bh = vals[i] == 0 ? 3 * d : Math.max(3 * d, chartH * vals[i] / max);
+            bh = 3 * d + (bh - 3 * d) * prog;
 
             p.setColor(0x22FFFFFF);
             r.set(cx - bw / 2f, topH, cx + bw / 2f, topH + chartH);

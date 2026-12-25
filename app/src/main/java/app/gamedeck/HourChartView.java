@@ -9,6 +9,7 @@ import android.view.View;
 /** Grafik 24 batang: seberapa sering bermain pada tiap jam. Jam tersibuk memakai warna aksen penuh. */
 public class HourChartView extends View {
     private long[] vals = new long[24];
+    private float prog = 1f;
     private int accent = 0xFFFF8A3D;
     private int textColor = 0xFFA39484;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -16,6 +17,11 @@ public class HourChartView extends View {
 
     public HourChartView(Context c) {
         super(c);
+    }
+
+    public void setProgress(float p) {
+        prog = p;
+        invalidate();
     }
 
     public void setData(long[] v, int accent, int textColor) {
@@ -44,6 +50,7 @@ public class HourChartView extends View {
         for (int i = 0; i < 24; i++) {
             float cx = slot * i + slot / 2f;
             float bh = vals[i] <= 0 ? 2 * d : Math.max(2 * d, chartH * vals[i] / max);
+            bh = 2 * d + (bh - 2 * d) * prog;
             p.setColor(0x14FFFFFF);
             r.set(cx - bw / 2f, 0, cx + bw / 2f, chartH);
             c.drawRoundRect(r, 3 * d, 3 * d, p);

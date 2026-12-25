@@ -3485,13 +3485,45 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---- gaya Rekap Mingguan: font Outfit (teks) dan Big Shoulders (angka besar), serta animasi masuk
+
+    private TextView rt(String s, int sp, int color, boolean bold) {
+        TextView t = tv(s, sp, color, bold);
+        t.setTypeface(asset(bold ? "Outfit-Bold" : "Outfit-Regular"));
+        return t;
+    }
+
+    private TextView rn(String s, int sp, int color) {
+        TextView t = tv(s, sp, color, true);
+        t.setTypeface(asset("BigShoulders-Bold"));
+        return t;
+    }
+
+    /** bagian muncul bergantian: memudar sambil naik */
+    private void enter(View v, int index, boolean anim) {
+        if (!anim) return;
+        v.setAlpha(0f);
+        v.setTranslationY(dp(28));
+        v.animate().alpha(1f).translationY(0f).setStartDelay(90L * index).setDuration(560)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+    }
+
+    private android.animation.ValueAnimator tween(long delay, long dur, android.animation.ValueAnimator.AnimatorUpdateListener l) {
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        a.setStartDelay(delay);
+        a.setDuration(dur);
+        a.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
+        a.addUpdateListener(l);
+        a.start();
+        return a;
+    }
+
     private View statCard(String title, String value) {
         LinearLayout c = card();
         c.setPadding(dp(12), dp(12), dp(12), dp(12));
-        TextView l = tv(title, 11, muted, false);
-        c.addView(l);
-        TextView v = tv(value, 16, text, true);
-        v.setPadding(0, dp(6), 0, 0);
+        c.addView(rt(title, 11, muted, false));
+        TextView v = rn(value, 24, accent);
+        v.setPadding(0, dp(4), 0, 0);
         c.addView(v);
         return c;
     }
@@ -3513,8 +3545,12 @@ public class MainActivity extends Activity {
 
     private void renderStats0(LinearLayout col, long[] days, String[] lab, final Map<String, Long> week, long prevTotal, long[] hours) {
         col.removeAllViews();
-        col.addView(heading("Rekap Mingguan"));
+        final boolean anim = store.getb("con_anim", true);
         final boolean nova = Persona.nova(store);
+        View hd = heading("Rekap Mingguan");
+        if (hd instanceof LinearLayout && ((LinearLayout) hd).getChildCount() > 1 && ((LinearLayout) hd).getChildAt(1) instanceof TextView)
+            ((TextView) ((LinearLayout) hd).getChildAt(1)).setTypeface(asset("Outfit-Bold"));
+        col.addView(hd);
 
         long sum = 0;
         int active = 0, bestDay = 0;
@@ -3537,20 +3573,38 @@ public class MainActivity extends Activity {
         long topTime = list.isEmpty() ? 0 : week.get(list.get(0).pkg);
         int big = 0;
         for (GameInfo g : list) if (sum > 0 && week.get(g.pkg) * 10 >= sum) big++;
+        final long sumF = sum;
+        int idx = 0;
 
         // ---- bagian yang bisa dibagikan sebagai gambar
         final LinearLayout share = vbox();
         share.setPadding(dp(2), dp(2), dp(2), dp(2));
 
-        LinearLayout hero = vbox();
+        // kartu utama dengan lingkaran hias yang melayang pelan
+        final android.widget.FrameLayout hero = new android.widget.FrameLayout(this);
         GradientDrawable hg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{accent, 0xFF6366F1});
         hg.setCornerRadius(dp(22));
         hero.setBackground(hg);
-        hero.setPadding(dp(18), dp(16), dp(18), dp(18));
-        hero.addView(tv(I18n.t("MINGGU INI").toUpperCase(Locale.ROOT), 11, 0xCCFFFFFF, true));
-        TextView total = tv(sum > 0 ? Fmt.dur(sum) : "0 m", 34, 0xFFFFFFFF, true);
-        total.setPadding(0, dp(4), 0, 0);
-        hero.addView(total);
+        hero.setClipToOutline(true);
+        View c1 = new View(this);
+        GradientDrawable o1 = new GradientDrawable();
+        o1.setShape(GradientDrawable.OVAL);
+        o1.setColor(0x22FFFFFF);
+        c1.setBackground(o1);
+        hero.addView(c1, new android.widget.FrameLayout.LayoutParams(dp(170), dp(170), Gravity.END | Gravity.TOP));
+        ((android.widget.FrameLayout.LayoutParams) c1.getLayoutParams()).setMargins(0, -dp(60), -dp(40), 0);
+        View c2 = new View(this);
+        GradientDrawable o2 = new GradientDrawable();
+        o2.setShape(GradientDrawable.OVAL);
+        o2.setColor(0x16FFFFFF);
+        c2.setBackground(o2);
+        hero.addView(c2, new android.widget.FrameLayout.LayoutParams(dp(110), dp(110), Gravity.END | Gravity.BOTTOM));
+        ((android.widget.FrameLayout.LayoutParams) c2.getLayoutParams()).setMargins(0, 0, dp(70), -dp(46));
+        LinearLayout hi = vbox();
+        hi.setPadding(dp(20), dp(16), dp(20), dp(18));
+        hi.addView(rt(I18n.t("MINGGU INI").toUpperCase(Locale.ROOT), 11, 0xCCFFFFFF, true));
+        final TextView total = rn(sum > 0 ? Fmt.dur(anim ? 0 : sum) : "0 m", 54, 0xFFFFFFFF);
+        hi.addView(total);
         String cmp;
         if (prevTotal <= 0 && sum > 0) cmp = I18n.t("Minggu pertamamu, selamat datang!");
         else if (prevTotal <= 0) cmp = I18n.t("Belum ada data minggu ini.");
@@ -3558,92 +3612,175 @@ public class MainActivity extends Activity {
             long pct = Math.round(Math.abs(sum - prevTotal) * 100.0 / prevTotal);
             cmp = (sum >= prevTotal ? "\u25B2 " : "\u25BC ") + pct + "% " + I18n.t("dibanding 7 hari sebelumnya");
         }
-        hero.addView(tv(cmp, 13, 0xFFFFFFFF, false));
+        final TextView cmpTv = rt(cmp, 13, 0xFFFFFFFF, true);
+        cmpTv.setPadding(dp(12), dp(5), dp(12), dp(5));
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(dp(20));
+        pill.setColor(0x33FFFFFF);
+        cmpTv.setBackground(pill);
+        hi.addView(cmpTv, lpm(WC, WC, 0, 8, 0, 0));
+        hero.addView(hi, new android.widget.FrameLayout.LayoutParams(-1, -2));
         share.addView(hero);
+        enter(hero, idx++, anim);
+        if (anim) {
+            if (sum > 0) tween(250, 1400, a -> total.setText(Fmt.dur((long) (sumF * (float) a.getAnimatedValue()))));
+            cmpTv.setScaleX(0.6f);
+            cmpTv.setScaleY(0.6f);
+            cmpTv.setAlpha(0f);
+            cmpTv.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(700).setDuration(450)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+            final android.animation.ObjectAnimator f1 = android.animation.ObjectAnimator.ofFloat(c1, "translationY", 0f, dp(14));
+            final android.animation.ObjectAnimator f2 = android.animation.ObjectAnimator.ofFloat(c2, "translationX", 0f, -dp(18));
+            for (android.animation.ObjectAnimator f : new android.animation.ObjectAnimator[]{f1, f2}) {
+                f.setDuration(3200);
+                f.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                f.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                f.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                f.start();
+            }
+            hero.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                public void onViewAttachedToWindow(View v) { }
+                public void onViewDetachedFromWindow(View v) { f1.cancel(); f2.cancel(); }
+            });
+        }
 
         // julukan dan komentar karakter
-        String title, comment;
+        String title, comment, glyph;
         int band = hsum <= 0 ? -1 : (peak >= 22 || peak <= 3) ? 0 : peak <= 10 ? 1 : peak <= 14 ? 2 : 3;
         if (sum <= 0) {
-            title = "Belum Mulai";
+            title = "Belum Mulai"; glyph = "\u2026";
             comment = nova ? "A-anu… belum ada data minggu ini. Mainlah dulu, nanti kuceritakan hasilnya." : "Belum ada data minggu ini. Ayo main dulu, nanti kuceritain hasilnya!";
         } else if (topTime * 100 >= sum * 60) {
-            title = "Setia pada Satu Game";
+            title = "Setia pada Satu Game"; glyph = "\u2665";
             comment = nova ? "Waktumu sebagian besar tertuju pada satu game… aku salut dengan kesetiaanmu." : "Kamu setia banget sama satu game! Dia pasti senang kamu terus balik.";
         } else if (big >= 4) {
-            title = "Sang Penjelajah";
+            title = "Sang Penjelajah"; glyph = "\u2736";
             comment = nova ? "E-eh, kamu mencoba banyak game minggu ini. Aku suka melihat keberagamannya." : "Wah, kamu keliling banyak game minggu ini! Seru banget!";
         } else if (active >= 7) {
-            title = "Konsisten Harian";
+            title = "Konsisten Harian"; glyph = "\u2714";
             comment = nova ? "Tujuh hari berturut-turut… itu kebiasaan yang rapi. Jangan lupa istirahat, ya." : "Main tiap hari, keren! Tapi jangan lupa istirahat juga ya!";
         } else if (band == 0) {
-            title = "Pemain Malam";
+            title = "Pemain Malam"; glyph = "\u263E";
             comment = nova ? "A-anu… mainmu banyak di larut malam. Tolong jangan lupa tidur…" : "Kamu jagoan begadang! Tapi tidur cukup itu penting, lho!";
         } else if (band == 1) {
-            title = "Pejuang Pagi";
+            title = "Pejuang Pagi"; glyph = "\u2600";
             comment = nova ? "Kamu aktif di pagi hari. Awal yang baik untuk hari-harimu." : "Semangat pagi! Main di pagi hari itu keren banget!";
         } else if (band == 2) {
-            title = "Gamer Siang";
+            title = "Gamer Siang"; glyph = "\u263C";
             comment = nova ? "Siang hari waktu favoritmu. Semoga tetap ingat minum air." : "Siang-siang main game, asyik! Jangan lupa makan siang ya!";
         } else {
-            title = "Santai Sore";
+            title = "Santai Sore"; glyph = "\u2726";
             comment = nova ? "Sore dan malam awal waktu terbaikmu bermain. Ritme yang menyenangkan." : "Sore-sore waktunya santai sambil main. Mantap!";
         }
         LinearLayout jul = card();
-        jul.addView(tv(I18n.t("Julukanmu minggu ini"), 11, muted, false));
-        TextView jt = tv(I18n.t(title), 20, text, true);
-        jt.setPadding(0, dp(4), 0, 0);
-        jul.addView(jt);
-        TextView jc = tv(I18n.t(comment), 13, muted, false);
-        jc.setPadding(0, dp(8), 0, 0);
+        LinearLayout jr = hbox();
+        jr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView badge = rt(glyph, 22, 0xFFFFFFFF, true);
+        badge.setGravity(Gravity.CENTER);
+        GradientDrawable bg2 = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{accent, 0xFF6366F1});
+        bg2.setShape(GradientDrawable.OVAL);
+        badge.setBackground(bg2);
+        jr.addView(badge, lpm(dp(54), dp(54), 0, 0, 14, 0));
+        LinearLayout jm = vbox();
+        jm.addView(rt(I18n.t("Julukanmu minggu ini"), 11, muted, false));
+        jm.addView(rt(I18n.t(title), 22, text, true));
+        jr.addView(jm, lp(0, WC, 1f));
+        jul.addView(jr);
+        TextView jc = rt(I18n.t(comment), 13, muted, false);
+        jc.setPadding(0, dp(10), 0, 0);
+        jc.setLineSpacing(0f, 1.15f);
         jul.addView(jc);
         share.addView(jul, lpm(MP, WC, 0, 12, 0, 0));
+        enter(jul, idx++, anim);
+        if (anim) {
+            badge.setScaleX(0f);
+            badge.setScaleY(0f);
+            badge.animate().scaleX(1f).scaleY(1f).setStartDelay(450).setDuration(600)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
+        }
+
+        // 7 hari: lingkaran terisi bila hari itu ada main
+        LinearLayout wk = card();
+        wk.addView(label(I18n.t("Aktivitas 7 hari")));
+        LinearLayout dr = hbox();
+        for (int i = 0; i < 7; i++) {
+            LinearLayout cell = vbox();
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            boolean on = days[i] > 60000;
+            TextView dot = rt(on ? "\u2713" : "", 14, 0xFFFFFFFF, true);
+            dot.setGravity(Gravity.CENTER);
+            GradientDrawable dg = new GradientDrawable();
+            dg.setShape(GradientDrawable.OVAL);
+            dg.setColor(on ? accent : 0x22FFFFFF);
+            dot.setBackground(dg);
+            cell.addView(dot, lpm(dp(34), dp(34), 0, 0, 0, 0));
+            cell.addView(rt(lab[i], 11, i == 6 ? text : muted, i == 6), lpm(WC, WC, 0, 6, 0, 0));
+            cell.addView(rt(days[i] > 0 ? Fmt.shortDur(days[i]) : "-", 10, muted, false));
+            dr.addView(cell, lp(0, WC, 1f));
+            if (anim && on) {
+                dot.setScaleX(0f);
+                dot.setScaleY(0f);
+                dot.animate().scaleX(1f).scaleY(1f).setStartDelay(500 + 80L * i).setDuration(450)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(3f)).start();
+            }
+        }
+        wk.addView(dr, lpm(MP, WC, 0, 12, 0, 0));
+        share.addView(wk, lpm(MP, WC, 0, 12, 0, 0));
+        enter(wk, idx++, anim);
 
         LinearLayout row = hbox();
         row.addView(statCard(I18n.t("Hari aktif"), active + "/7"), lpw(1f, 0));
-        row.addView(statCard(I18n.t("Hari tersibuk"), sum > 0 ? lab[bestDay] + " · " + Fmt.shortDur(days[bestDay]) : "-"), lpw(1f, 10));
+        row.addView(statCard(I18n.t("Hari tersibuk"), sum > 0 ? lab[bestDay] + " " + Fmt.shortDur(days[bestDay]) : "-"), lpw(1f, 10));
         row.addView(statCard(I18n.t("Jam favorit"), hsum > 0 ? hourRange(peak) : "-"), lpw(1f, 10));
         share.addView(row, lpm(MP, WC, 0, 12, 0, 0));
+        enter(row, idx++, anim);
 
         if (!list.isEmpty()) {
             GameInfo g = list.get(0);
             LinearLayout tg = card();
-            tg.addView(tv(I18n.t("Game terfavorit"), 11, muted, false));
+            tg.addView(rt(I18n.t("Game terfavorit"), 11, muted, false));
             LinearLayout r = hbox();
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.addView(iconView(g, dp(52)), lpm(dp(52), dp(52), 0, 0, 14, 0));
+            r.addView(iconView(g, dp(56)), lpm(dp(56), dp(56), 0, 0, 14, 0));
             LinearLayout mid = vbox();
-            mid.addView(tv(g.label, 16, text, true));
+            mid.addView(rt(g.label, 17, text, true));
             long share100 = sum > 0 ? Math.round(topTime * 100.0 / sum) : 0;
-            mid.addView(tv(Fmt.dur(topTime) + " · " + share100 + "% " + I18n.t("dari waktu mainmu"), 12, muted, false));
+            mid.addView(rt(Fmt.dur(topTime) + " \u00B7 " + share100 + "% " + I18n.t("dari waktu mainmu"), 12, muted, false));
             r.addView(mid, lp(0, WC, 1f));
             tg.addView(r, lpm(MP, WC, 0, 10, 0, 0));
             share.addView(tg, lpm(MP, WC, 0, 12, 0, 0));
+            enter(tg, idx++, anim);
         }
-        TextView mark = tv("AQXO by RYN23", 10, muted, false);
+        TextView mark = rt("AQXO by RYN23", 10, muted, false);
         mark.setGravity(Gravity.END);
         share.addView(mark, lpm(MP, WC, 0, 8, 4, 0));
         col.addView(share, lpm(MP, WC, 0, 14, 0, 0));
         final int bgc = 0xFF0A0D16;
         if (android.os.Build.VERSION.SDK_INT >= 29 && sum > 0) {
             TextView sb = pill(I18n.t("Bagikan sebagai gambar"), true);
+            sb.setTypeface(asset("Outfit-Bold"));
             sb.setOnClickListener(v -> shareView(share, bgc));
             col.addView(sb, lpm(WC, WC, 0, 12, 0, 0));
+            enter(sb, idx++, anim);
         }
 
         LinearLayout chart = card();
         chart.addView(label(I18n.t("7 hari terakhir")));
-        BarChartView bc = new BarChartView(this);
+        final BarChartView bc = new BarChartView(this);
         bc.setData(days, lab, accent, muted);
         chart.addView(bc, lpm(MP, dp(170), 0, 10, 0, 0));
         col.addView(chart, lpm(MP, WC, 0, 12, 0, 0));
+        enter(chart, idx++, anim);
+        if (anim) { bc.setProgress(0f); tween(500, 1000, a -> bc.setProgress((float) a.getAnimatedValue())); }
 
         LinearLayout hc = card();
         hc.addView(label(I18n.t("Jam bermain")));
-        HourChartView hv = new HourChartView(this);
+        final HourChartView hv = new HourChartView(this);
         hv.setData(hours, accent, muted);
         hc.addView(hv, lpm(MP, dp(110), 0, 10, 0, 0));
         col.addView(hc, lpm(MP, WC, 0, 12, 0, 0));
+        enter(hc, idx++, anim);
+        if (anim) { hv.setProgress(0f); tween(650, 1000, a -> hv.setProgress((float) a.getAnimatedValue())); }
 
         LinearLayout rank = card();
         rank.addView(label(I18n.t("Peringkat 7 hari")));
@@ -3653,31 +3790,41 @@ public class MainActivity extends Activity {
             rank.addView(e);
         } else {
             long top = Math.max(1, topTime);
+            int[] medal = {0xFFFFC107, 0xFFB0BEC5, 0xFFCD7F32};
             for (int i = 0; i < Math.min(8, list.size()); i++) {
                 GameInfo g = list.get(i);
                 long w = week.get(g.pkg);
                 LinearLayout r = hbox();
                 r.setGravity(Gravity.CENTER_VERTICAL);
-                r.addView(tv(String.valueOf(i + 1), 14, i == 0 ? accent : muted, true), lpm(dp(18), WC, 0, 0, 6, 0));
+                r.addView(rn(String.valueOf(i + 1), 22, i < 3 ? medal[i] : muted), lpm(dp(24), WC, 0, 0, 6, 0));
                 r.addView(iconView(g, dp(40)), lpm(dp(40), dp(40), 0, 0, 12, 0));
                 LinearLayout mid = vbox();
-                mid.addView(tv(g.label, 14, text, true));
-                mid.addView(tv(Fmt.dur(w) + " · " + store.launchCount(g.pkg) + "x " + I18n.t("dibuka") + " · " + Fmt.ago(store.lastPlayed(g.pkg)), 11, muted, false));
-                float p = (float) w / (float) top;
+                mid.addView(rt(g.label, 14, text, true));
+                mid.addView(rt(Fmt.dur(w) + " \u00B7 " + store.launchCount(g.pkg) + "x " + I18n.t("dibuka") + " \u00B7 " + Fmt.ago(store.lastPlayed(g.pkg)), 11, muted, false));
+                final float p = (float) w / (float) top;
                 LinearLayout bar = hbox();
-                View fill = new View(this);
-                fill.setBackground(rr(accent, 3));
-                View rest = new View(this);
-                bar.addView(fill, lp(0, dp(4), p));
-                bar.addView(rest, lp(0, dp(4), 1f - p));
-                mid.addView(bar, lpm(MP, dp(4), 0, 6, 0, 0));
+                final View fill = new View(this);
+                GradientDrawable fg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{accent, 0xFF6366F1});
+                fg.setCornerRadius(dp(3));
+                fill.setBackground(fg);
+                final View rest = new View(this);
+                bar.addView(fill, lp(0, dp(5), anim ? 0f : p));
+                bar.addView(rest, lp(0, dp(5), anim ? 1f : 1f - p));
+                mid.addView(bar, lpm(MP, dp(5), 0, 6, 0, 0));
+                if (anim) tween(800 + 110L * i, 900, a -> {
+                    float q = p * (float) a.getAnimatedValue();
+                    ((LinearLayout.LayoutParams) fill.getLayoutParams()).weight = q;
+                    ((LinearLayout.LayoutParams) rest.getLayoutParams()).weight = 1f - q;
+                    fill.requestLayout();
+                });
                 r.addView(mid, lp(0, WC, 1f));
                 rank.addView(r, lpm(MP, WC, 0, 14, 0, 0));
             }
         }
         col.addView(rank, lpm(MP, WC, 0, 12, 0, 0));
+        enter(rank, idx++, anim);
 
-        TextView note = tv("Waktu dihitung oleh Android dari lamanya aplikasi tampil di layar. Angka harian bisa meleset beberapa menit.", 11, muted, false);
+        TextView note = rt("Waktu dihitung oleh Android dari lamanya aplikasi tampil di layar. Angka harian bisa meleset beberapa menit.", 11, muted, false);
         note.setPadding(0, dp(12), 0, 0);
         col.addView(note);
     }
