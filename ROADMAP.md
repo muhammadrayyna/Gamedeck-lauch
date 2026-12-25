@@ -19,3 +19,4 @@ Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 - Berjalan di perangkat, tanpa data keluar.
 - Semua aset (gambar, ikon, karakter) buatan sendiri.
 - Tiap fitur diuji di HP sebelum dianggap selesai.
+- Setiap fitur baru wajib punya versi English sejak awal: semua teks tampil, pesan, tombol, komentar karakter, dan format waktu. Cek dengan audit kamus sebelum rilis.
