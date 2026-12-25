@@ -10,7 +10,7 @@ public final class Fmt {
         if (m <= 0) return ms > 0 ? "<1 m" : "0 m";
         long h = m / 60;
         m = m % 60;
-        return h > 0 ? h + " j " + m + " m" : m + " m";
+        return h > 0 ? h + (I18n.isEn() ? " h " : " j ") + m + " m" : m + " m";
     }
 
     /** versi pendek untuk label grafik: 45m, 2j, 1j30 */
@@ -20,16 +20,18 @@ public final class Fmt {
         if (m < 60) return m + "m";
         long h = m / 60;
         long r = m % 60;
-        return r == 0 ? h + "j" : h + "j" + r;
+        String u = I18n.isEn() ? "h" : "j";
+        return r == 0 ? h + u : h + u + r;
     }
 
     public static String ago(long t) {
-        if (t <= 0) return "belum pernah";
+        boolean en = I18n.isEn();
+        if (t <= 0) return en ? "never" : "belum pernah";
         long m = (System.currentTimeMillis() - t) / 60000;
-        if (m < 1) return "baru saja";
-        if (m < 60) return m + " mnt lalu";
+        if (m < 1) return en ? "just now" : "baru saja";
+        if (m < 60) return en ? m + " min ago" : m + " mnt lalu";
         long h = m / 60;
-        if (h < 24) return h + " jam lalu";
-        return (h / 24) + " hari lalu";
+        if (h < 24) return en ? h + " h ago" : h + " jam lalu";
+        return en ? (h / 24) + (h / 24 == 1 ? " day ago" : " days ago") : (h / 24) + " hari lalu";
     }
 }

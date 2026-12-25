@@ -3424,7 +3424,7 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < 7; i++) {
                     long b = t0 - (6 - i) * day;
                     long e = i == 6 ? now : b + day;
-                    lab[i] = nm[(((dow - (6 - i)) % 7) + 7) % 7];
+                    lab[i] = I18n.t(nm[(((dow - (6 - i)) % 7) + 7) % 7]);
                     Map<String, UsageStats> m = um.queryAndAggregateUsageStats(b, e);
                     for (Map.Entry<String, UsageStats> en : m.entrySet()) {
                         if (pk.contains(en.getKey())) days[i] += en.getValue().getTotalTimeInForeground();
