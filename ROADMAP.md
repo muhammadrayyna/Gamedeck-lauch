@@ -13,7 +13,8 @@ Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 ## Antrean ide
 - [x] 5. Widget layar utama: rak mini dan jam bersama karakter. Sudah dibuat (karakter dengan ekspresi berganti, jam dan tanggal, satu kalimat dari karakter, empat game teratas yang bisa diketuk). Sudah dicoba di HP dan tampil baik.
 - [x] 6. Mini-game bersama karakter: tebak game dari ikon, kuis AQXO, batu-gunting-kertas. Layar sendiri per game dengan gaya dan animasi masing-masing (arena Suit dengan tangan bergambar, sorotan Tebak Game dengan ikon berpiksel, kartu Kuis dengan waktu dan rentetan), karakter bereaksi, rekor dan poin kedekatan. Sudah dicoba di HP dan oke.
-- [~] 7. Tema bersama: ekspor dan impor tema sebagai satu kode kecil (AQXO1:...), lewat chat ("bagikan tema", "impor tema", "urungkan tema") dan Studio > Tema. Hanya pengaturan tampilan; kode dari luar divalidasi (daftar putih, jenis, rentang). Menunggu uji di HP.
+- [x] 7. Tema bersama: kode kecil (AQXO1:...) lewat chat dan Studio > Tema, plus paket ZIP lengkap (pengaturan + wallpaper foto/video, banner, karakter, foto profil, banner/sampul game) dengan pilihan isi dan Urungkan. Input dari luar divalidasi (daftar putih nama, jenis, ukuran).
+- [x] 8. Game PSP dari ISO/CSO/PBP di rak, jalan lewat PPSSPP (folder dipilih lewat Tambah > ISO / PSP).
 
 ## Prinsip
 - Berjalan di perangkat, tanpa data keluar.
