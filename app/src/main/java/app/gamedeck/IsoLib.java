@@ -570,10 +570,31 @@ public class IsoLib {
                     "PPSSPP is not installed. Install PPSSPP first, then tap this game again.");
             return null;
         }
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(e.docUri));
-        i.setClassName(emu, EMU_ACT);
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        i.setClipData(android.content.ClipData.newRawUri("game", Uri.parse(e.docUri)));
+        // PPSSPP membaca path berkas dari data intent (URI content:// dibaca sebagai path salah),
+        // jadi kirim path nyata dari id dokumen: primary:Psp/GAME/x.iso -> /storage/emulated/0/Psp/GAME/x.iso
+        Uri du = Uri.parse(e.docUri);
+        String path = null;
+        try {
+            String did = DocumentsContract.getDocumentId(du);
+            int k = did.indexOf(':');
+            if (k > 0) {
+                String vol = did.substring(0, k), rel = did.substring(k + 1);
+                path = vol.equals("primary") ? "/storage/emulated/0/" + rel : "/storage/" + vol + "/" + rel;
+            }
+        } catch (Throwable ignored) { }
+        Intent i;
+        if (path != null) {
+            try {
+                android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().build());
+            } catch (Throwable ignored) { }
+            i = new Intent(Intent.ACTION_VIEW, Uri.fromFile(new File(path)));
+            i.setClassName(emu, EMU_ACT);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        } else {
+            i = new Intent(Intent.ACTION_VIEW, du);
+            i.setClassName(emu, EMU_ACT);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
         return i;
     }
 
