@@ -3,6 +3,8 @@ package app.gamedeck;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.widget.ImageView;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -45,6 +47,7 @@ final class MiniGameView extends FrameLayout {
     private final List<ValueAnimator> run = new ArrayList<>();
     private final FrameLayout stage, left;
     private final TextView titleTv, infoTv, bubble;
+    private final ImageView bgImg;
     private final Avatar ch;
     private boolean closed;
     private int kind = MENU;
@@ -71,6 +74,10 @@ final class MiniGameView extends FrameLayout {
         this.onClose = onClose;
         setClickable(true);
 
+        bgImg = new ImageView(c);
+        bgImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bgImg.setVisibility(View.GONE);
+        addView(bgImg, new LayoutParams(-1, -1));
         LinearLayout root = u.vbox();
         addView(root, new LayoutParams(-1, -1));
 
@@ -101,7 +108,7 @@ final class MiniGameView extends FrameLayout {
         ch = AvatarFactory.make(c, s, u.accent);
         ch.setOnTapListener(() -> ch.bounce());
         left.addView(ch.view(), new LayoutParams(u.dp(130), u.dp(232), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-        bubble = plain("", 12, 0xFFFFFFFF, false);
+        bubble = plain("", 13, 0xFFFFFFFF, false);
         bubble.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
         bubble.setBackground(u.rr(0xAA000000, 14));
         bubble.setAlpha(0f);
@@ -136,6 +143,34 @@ final class MiniGameView extends FrameLayout {
         b.setEllipsize(android.text.TextUtils.TruncateAt.END);
         u.press(b);
         return b;
+    }
+
+    private void snd(String n) { Sfx.playLast(n); }
+
+    /** gambar latar opsional: assets/mini/bg_<nama>.jpg atau .png; bila tidak ada, dipakai gradasi warna */
+    private void bgImage(String name) {
+        bgImg.setVisibility(View.GONE);
+        if (name == null) return;
+        for (String ext : new String[]{".jpg", ".png"}) {
+            try {
+                String path = "mini/bg_" + name + ext;
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (java.io.InputStream in = c.getAssets().open(path)) { BitmapFactory.decodeStream(in, null, o); }
+                int sample = 1;
+                while (o.outWidth / sample > 1800) sample *= 2;
+                BitmapFactory.Options o2 = new BitmapFactory.Options();
+                o2.inSampleSize = sample;
+                Bitmap b;
+                try (java.io.InputStream in = c.getAssets().open(path)) { b = BitmapFactory.decodeStream(in, null, o2); }
+                if (b == null) continue;
+                bgImg.setImageBitmap(b);
+                bgImg.setColorFilter(0x88000000, android.graphics.PorterDuff.Mode.SRC_ATOP);
+                bgImg.setVisibility(View.VISIBLE);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private void bg(int a, int b2, int c3) {
@@ -205,10 +240,11 @@ final class MiniGameView extends FrameLayout {
         stage.removeAllViews();
         removeResult();
         switch (k) {
-            case RPS: bg(0xFF2A0F0A, 0xFF4A190F, 0xFF6B2A14); titleTv.setText(t("Suit", "Rock Paper Scissors")); startRps(); break;
-            case ICON: bg(0xFF061A22, 0xFF0A2C38, 0xFF0F4452); titleTv.setText(t("Tebak Game", "Guess the Game")); startIcon(); break;
-            case QUIZ: bg(0xFF140B2A, 0xFF24104A, 0xFF3A1A6E); titleTv.setText(t("Kuis AQXO", "AQXO Quiz")); startQuiz(); break;
+            case RPS: bgImage("rps"); bg(0xFF2A0F0A, 0xFF4A190F, 0xFF6B2A14); titleTv.setText(t("Suit", "Rock Paper Scissors")); startRps(); break;
+            case ICON: bgImage("icon"); bg(0xFF061A22, 0xFF0A2C38, 0xFF0F4452); titleTv.setText(t("Tebak Game", "Guess the Game")); startIcon(); break;
+            case QUIZ: bgImage("quiz"); bg(0xFF140B2A, 0xFF24104A, 0xFF3A1A6E); titleTv.setText(t("Kuis AQXO", "AQXO Quiz")); startQuiz(); break;
             default:
+                bgImage(null);
                 bg(0xFF0B0D18, 0xFF1A1230, 0xFF2A1638);
                 titleTv.setText(t("Game Mini", "Mini Games"));
                 infoTv.setText("");
@@ -271,9 +307,31 @@ final class MiniGameView extends FrameLayout {
         private boolean mirror;
         private final Paint f = new Paint(Paint.ANTI_ALIAS_FLAG), st = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+        private static Bitmap[] SPR;
+        private static boolean sprTried;
+        private final Paint bmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+        /** gambar tangan opsional: assets/mini/hand_rock.png, hand_scissors.png, hand_paper.png (ketiganya harus ada) */
+        private static synchronized void loadSprites(Context c) {
+            if (sprTried) return;
+            sprTried = true;
+            String[] n = {"rock", "scissors", "paper"};
+            Bitmap[] r = new Bitmap[3];
+            for (int i = 0; i < 3; i++) {
+                try (java.io.InputStream in = c.getAssets().open("mini/hand_" + n[i] + ".png")) {
+                    Bitmap b = BitmapFactory.decodeStream(in);
+                    if (b != null && b.getWidth() > 600) b = Bitmap.createScaledBitmap(b, 512, Math.max(1, b.getHeight() * 512 / b.getWidth()), true);
+                    r[i] = b;
+                } catch (Throwable ignored) {
+                }
+            }
+            if (r[0] != null && r[1] != null && r[2] != null) SPR = r;
+        }
+
         HandView(Context c) {
             super(c);
             st.setStyle(Paint.Style.STROKE);
+            loadSprites(c);
         }
 
         void set(int shape, int color, int dark, boolean mirror) {
@@ -306,6 +364,11 @@ final class MiniGameView extends FrameLayout {
             cv.save();
             cv.translate((getWidth() - sz) / 2f, (getHeight() - sz) / 2f);
             if (mirror) cv.scale(-1f, 1f, sz / 2f, sz / 2f);
+            if (SPR != null) {
+                cv.drawBitmap(SPR[Math.max(0, Math.min(2, shape))], null, new RectF(0, 0, sz, sz), bmp);
+                cv.restore();
+                return;
+            }
             cv.scale(k, k);
             f.setColor(color);
             st.setColor(dark);
@@ -381,6 +444,7 @@ final class MiniGameView extends FrameLayout {
     // ------------------------------------------------------------------ SUIT
 
     private HandView myHand, hisHand;
+    private LinearLayout handsBox;
     private TextView banner, myPips, hisPips;
     private LinearLayout rpsBtns;
     private BurstView burst;
@@ -414,11 +478,14 @@ final class MiniGameView extends FrameLayout {
         hisHand.set(0, 0xFF9FD8FF, 0xFF10304A, true);
         hands.addView(myHand, new LinearLayout.LayoutParams(0, -1, 1f));
         hands.addView(hisHand, new LinearLayout.LayoutParams(0, -1, 1f));
-        arena.addView(hands, new LayoutParams(-1, -1));
-        banner = plain("", 26, 0xFFFFFFFF, true);
+        handsBox = hands;
+        LayoutParams hlp = new LayoutParams(-1, -1);
+        hlp.topMargin = u.dp(36);
+        arena.addView(hands, hlp);
+        banner = plain("", 22, 0xFFFFFFFF, true);
         banner.setGravity(Gravity.CENTER);
         banner.setShadowLayer(8f, 0, 2f, 0xFF000000);
-        arena.addView(banner, new LayoutParams(-2, -2, Gravity.CENTER));
+        arena.addView(banner, new LayoutParams(-2, u.dp(36), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         burst = new BurstView(c);
         arena.addView(burst, new LayoutParams(-1, -1));
         col.addView(arena, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -474,7 +541,7 @@ final class MiniGameView extends FrameLayout {
                 banner.setScaleX(1.4f);
                 banner.setScaleY(1.4f);
                 banner.animate().scaleX(1f).scaleY(1f).setDuration(220).start();
-                tick.run();
+                snd("mg_count");
             }
         }, () -> rpsReveal(me, his));
     }
@@ -494,22 +561,25 @@ final class MiniGameView extends FrameLayout {
         if (me == his) {
             txt = t("SERI", "DRAW");
             col = 0xFFFFFFFF;
+            snd("mg_go");
             ch.emote("kaget");
             say("Seri! Kita kompak banget.", "Draw! We're in sync.", "S-seri\u2026", "I-it's a draw\u2026", null);
         } else if ((me + 1) % 3 == his) {
             score++;
             txt = t("KAMU MENANG!", "YOU WIN!");
             col = 0xFFFFD54A;
+            snd("mg_ok");
             ch.emote(nv() ? "malu" : "sedih");
             say("Yah, kamu menang ronde ini! Hmph.", "Aw, you won this round! Hmph.", "K-kamu hebat\u2026", "Y-you're good\u2026", null);
-            burst.burst(myHand.getX() + myHand.getWidth() / 2f, myHand.getY() + myHand.getHeight() / 2f, 0xFFFFA14E, 26);
+            burst.burst(myHand.getX() + myHand.getWidth() / 2f, handsBox.getTop() + myHand.getY() + myHand.getHeight() / 2f, 0xFFFFA14E, 26);
         } else {
             bot++;
             txt = t("AKU MENANG!", "I WIN!");
             col = 0xFF7FD2FF;
+            snd("mg_bad");
             ch.emote("senang");
             say("Yey, aku menang ronde ini! Hehe.", "Yay, I won this round! Hehe.", "A-aku menang\u2026 maaf.", "I-I won\u2026 sorry.", null);
-            burst.burst(hisHand.getX() + hisHand.getWidth() / 2f, hisHand.getY() + hisHand.getHeight() / 2f, 0xFF7FD2FF, 26);
+            burst.burst(hisHand.getX() + hisHand.getWidth() / 2f, handsBox.getTop() + hisHand.getY() + hisHand.getHeight() / 2f, 0xFF7FD2FF, 26);
         }
         banner.setTextColor(col);
         banner.setText(txt);
@@ -694,6 +764,7 @@ final class MiniGameView extends FrameLayout {
             else if (i == pick) b.setBackground(u.rr(0xFFE5484D, 14));
             else b.setAlpha(0.45f);
         }
+        snd(ok ? "mg_ok" : "mg_bad");
         if (ok) {
             score++;
             iconPts += 10 + Math.round((1f - p) * 10f);
@@ -753,9 +824,9 @@ final class MiniGameView extends FrameLayout {
         FrameLayout card = new FrameLayout(c);
         card.setBackground(u.rr(0x26FFFFFF, 16));
         card.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(14));
-        qText = plain("", 15, 0xFFFFFFFF, true);
+        qText = plain("", 17, 0xFFFFFFFF, true);
         qText.setLineSpacing(0f, 1.1f);
-        card.addView(qText, new LayoutParams(-1, -2, Gravity.TOP));
+        card.addView(qText, new LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
         FrameLayout track = new FrameLayout(c);
         track.setBackground(u.rr(0x33FFFFFF, 3));
         timerFill = new View(c);
@@ -819,6 +890,7 @@ final class MiniGameView extends FrameLayout {
             else if (i == pick) b.setBackground(u.rr(0xFFE5484D, 14));
             else b.setAlpha(0.45f);
         }
+        snd(ok ? "mg_ok" : "mg_bad");
         if (ok) {
             score++;
             streak++;
@@ -874,6 +946,7 @@ final class MiniGameView extends FrameLayout {
         LinearLayout card = u.vbox();
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(u.dp(26), u.dp(16), u.dp(26), u.dp(16));
+        card.setMinimumWidth(u.dp(300));
         GradientDrawable g = u.rr(0xF2181A28, 22);
         g.setStroke(u.dp(2), 0x55FFFFFF);
         card.setBackground(g);
@@ -887,6 +960,7 @@ final class MiniGameView extends FrameLayout {
             star.setScaleX(0f);
             star.setScaleY(0f);
             star.animate().scaleX(1f).scaleY(1f).setStartDelay(250L + 220L * i).setDuration(360).setInterpolator(new OvershootInterpolator(3.5f)).start();
+            if (i < stars) later(250L + 220L * i, () -> snd("mg_star"));
             st.addView(star, u.lpm(-2, -2, 3, 0, 3, 0));
         }
         card.addView(st);
@@ -900,15 +974,17 @@ final class MiniGameView extends FrameLayout {
         again1.setOnClickListener(v -> { tick.run(); go(again); });
         TextView menu1 = button(t("Menu", "Menu"), 0x33FFFFFF, 0xFFFFFFFF, 13);
         menu1.setOnClickListener(v -> { tick.run(); go(MENU); });
-        btns.addView(again1, u.lpm(u.dp(110), -2, 0, 0, 8, 0));
-        btns.addView(menu1, new LinearLayout.LayoutParams(u.dp(90), -2));
-        card.addView(btns);
+        btns.addView(again1, u.lpm(0, -2, 0, 0, 8, 0));
+        ((LinearLayout.LayoutParams) again1.getLayoutParams()).weight = 1f;
+        btns.addView(menu1, new LinearLayout.LayoutParams(0, -2, 1f));
+        card.addView(btns, new LinearLayout.LayoutParams(-1, -2));
         resultLayer.addView(card, new LayoutParams(-2, -2, Gravity.CENTER));
         addView(resultLayer, new LayoutParams(-1, -1));
         card.setScaleX(0.7f);
         card.setScaleY(0.7f);
         card.setAlpha(0f);
         card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).setInterpolator(new OvershootInterpolator(2.2f)).start();
+        snd(stars >= 2 ? "mg_win" : "mg_lose");
         ch.emote(emo);
         if (stars >= 2) say("Seru banget! Main lagi yuk.", "That was so fun! Let's play again.", "S-seru sekali\u2026 main lagi?", "T-that was fun\u2026 play again?", null);
         else say("Tidak apa-apa, coba lagi!", "It's okay, try again!", "N-nanti kita coba lagi\u2026", "W-we'll try again later\u2026", null);

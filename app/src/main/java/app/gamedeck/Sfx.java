@@ -13,9 +13,14 @@ public class Sfx {
     private SoundPool pool;
     private final Map<String, Integer> ids = new HashMap<>();
     private final Store store;
+    private static Sfx last;
+
+    /** dipakai layar game mini yang tidak memegang Sfx sendiri */
+    static void playLast(String name) { if (last != null) last.play(name); }
 
     public Sfx(Context c, Store store) {
         this.store = store;
+        last = this;
         try {
             pool = new SoundPool.Builder()
                     .setMaxStreams(3)
@@ -24,10 +29,13 @@ public class Sfx {
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build())
                     .build();
-            for (String n : new String[]{"tick", "ok", "boot"}) {
-                AssetFileDescriptor fd = c.getAssets().openFd("sfx/" + n + ".wav");
-                ids.put(n, pool.load(fd, 1));
-                fd.close();
+            for (String n : new String[]{"tick", "ok", "boot", "mg_count", "mg_go", "mg_ok", "mg_bad", "mg_star", "mg_win", "mg_lose"}) {
+                try {
+                    AssetFileDescriptor fd = c.getAssets().openFd("sfx/" + n + ".wav");
+                    ids.put(n, pool.load(fd, 1));
+                    fd.close();
+                } catch (Exception ignored) {
+                }
             }
         } catch (Exception e) {
             pool = null;
@@ -41,6 +49,7 @@ public class Sfx {
     }
 
     public void release() {
+        if (last == this) last = null;
         if (pool != null) pool.release();
         pool = null;
     }
