@@ -878,6 +878,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         profilesStop();
+        AqxoWidget.refreshAll(this);
         popHd.removeCallbacks(popTick);
         if (popup != null && outer != null) { outer.removeView(popup); popup = null; }
         if (fxWeb != null) fxWeb.onPause();

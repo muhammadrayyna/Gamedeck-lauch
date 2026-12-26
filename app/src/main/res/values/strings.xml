@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">AQXO</string>
+    <string name="widget_name">AQXO</string>
+    <string name="widget_desc">Jam, karakter, dan rak game mini</string>
 </resources>

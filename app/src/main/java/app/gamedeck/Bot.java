@@ -187,7 +187,7 @@ final class Bot {
         return sb.toString().trim();
     }
 
-    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru\n\u2022 Karakter mengingat hal kecil: ketik ingat <sesuatu>, atau kenangan\n\u2022 Level kedekatan dengan Miru dan Nova: ketik kedekatan";
+    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru\n\u2022 Karakter mengingat hal kecil: ketik ingat <sesuatu>, atau kenangan\n\u2022 Level kedekatan dengan Miru dan Nova: ketik kedekatan\n\u2022 Widget layar utama: jam, karakter, dan rak game mini";
 
 
     // ===== perintah berbahasa Inggris dipetakan ke kata kunci Indonesia =====
@@ -439,6 +439,9 @@ final class Bot {
     private String reply0(String raw) {
         String bd = Bond.command(store, raw);
         if (bd != null) return bd;
+        String wl = raw.toLowerCase(Locale.ROOT);
+        if (wl.matches(".*(widget.*(layar utama|home)|(layar utama|home screen).*widget|widget aqxo).*"))
+            return I18n.t("Widget layar utama: tekan lama di layar utama HP, pilih Widget, cari AQXO, lalu tarik ke layar. Isinya karakter utama, jam, satu kalimat dari karakter, dan empat game yang paling sering kamu buka. Ketuk ikon game untuk langsung main. Ukurannya bisa diubah, dan isinya diperbarui tiap kali kamu keluar dari AQXO.");
         String q0 = raw.toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
         if (I18n.isEn()) q0 = normEn(q0).replaceAll("\\s+", " ").trim();
         String mem = Memory.command(store, raw);
