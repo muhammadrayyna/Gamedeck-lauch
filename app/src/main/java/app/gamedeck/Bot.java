@@ -52,6 +52,7 @@ final class Bot {
     private final Closer closer;
     private final java.util.Random rnd = new java.util.Random();
     private int guess = 0, tries = 0;
+    private final Minigames mg;
 
     private static final String[] JOKES = {
             "Kenapa laptop nggak pernah kedinginan? Karena banyak Windows-nya.",
@@ -73,6 +74,7 @@ final class Bot {
     private String cu() { String n = NameGate.get(store); return n.isEmpty() ? "" : ", " + n; }
 
     Bot(Context c, Store s, Host h, Closer closer) {
+        this.mg = new Minigames(s, h::games);
         this.ctx = c;
         this.store = s;
         this.host = h;
@@ -125,6 +127,7 @@ final class Bot {
             + "• yang baru, mouse, siapa nova, jadikan nova / miru karakter utama, muncul berdua (nyala / mati)\n"
             + "• profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
             + "• ingat <hal kecil>, kenangan, lupakan 2 / terakhir / semua, kedekatan\n"
+            + "• game mini: suit, tebak game, kuis aqxo, tebak angka\n"
             + "• browser, berkas, tambah aplikasi\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
@@ -140,6 +143,7 @@ final class Bot {
             + "\u2022 cara ganti banner, logo judul, atau kategori\n"
             + "\u2022 profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
             + "\u2022 ingat <hal kecil>, kenangan, lupakan 2 / terakhir / semua, kedekatan\n"
+            + "\u2022 game mini: suit, tebak game, kuis aqxo, tebak angka\n"
             + "\u2022 pindah ke desktop, tutup aqxo\n"
             + "\u2022 tebak angka, lelucon, ingatkan 10 menit istirahat, muncul sering / jarang / mati";
 
@@ -187,7 +191,7 @@ final class Bot {
         return sb.toString().trim();
     }
 
-    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru\n\u2022 Karakter mengingat hal kecil: ketik ingat <sesuatu>, atau kenangan\n\u2022 Level kedekatan dengan Miru dan Nova: ketik kedekatan\n\u2022 Widget layar utama: jam, karakter, dan rak game mini";
+    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru\n\u2022 Karakter mengingat hal kecil: ketik ingat <sesuatu>, atau kenangan\n\u2022 Level kedekatan dengan Miru dan Nova: ketik kedekatan\n\u2022 Widget layar utama: jam, karakter, dan rak game mini\n\u2022 Game mini bareng karakter: ketik game mini";
 
 
     // ===== perintah berbahasa Inggris dipetakan ke kata kunci Indonesia =====
@@ -317,11 +321,13 @@ final class Bot {
 
     /** tombol saran dinamis untuk ruang obrolan */
     String[] chips() {
+        String[] gc = mg.chips();
+        if (gc != null) return gc;
         if (tourMode > 0) return new String[]{"Lanjut", "Ulang tur", "Selesai tur"};
         boolean con = store.geti("startMode", 0) == 1;
         return con
-                ? new String[]{"Tur Konsol", "Bantuan", "Jelaskan kategori", "Pencapaian", "Pustaka", "Acak game", "Tips", "Lelucon", "Tebak angka", "Pindah ke desktop"}
-                : new String[]{"Tur Desktop", "Yang baru", "Bantuan", "Siapa Nova", "Jelaskan studio", "Tentang app", "Tips", "Lelucon", "Tebak angka", "Acak game", "Ganti tema"};
+                ? new String[]{"Tur Konsol", "Bantuan", "Jelaskan kategori", "Pencapaian", "Pustaka", "Acak game", "Tips", "Lelucon", "Game mini", "Tebak angka", "Pindah ke desktop"}
+                : new String[]{"Tur Desktop", "Yang baru", "Bantuan", "Siapa Nova", "Jelaskan studio", "Tentang app", "Tips", "Lelucon", "Game mini", "Tebak angka", "Acak game", "Ganti tema"};
     }
 
     private String tourText() {
@@ -429,7 +435,7 @@ final class Bot {
 
     /** null bila perintah tidak dikenal */
     String reply(String raw) {
-        Bond.addMain(store, 2);
+        if (!mg.active()) Bond.addMain(store, 2);
         String r = reply0(raw);
         String up = Bond.takeUpChat(store);
         if (up != null) r = r == null ? up : r + "\n\n" + up;
@@ -437,6 +443,8 @@ final class Bot {
     }
 
     private String reply0(String raw) {
+        String mgr = mg.handle(raw);
+        if (mgr != null) return mgr;
         String bd = Bond.command(store, raw);
         if (bd != null) return bd;
         String wl = raw.toLowerCase(Locale.ROOT);
