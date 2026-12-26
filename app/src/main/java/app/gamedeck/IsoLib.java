@@ -88,7 +88,7 @@ public class IsoLib {
         }
         s.putSet(ROOTS, new HashSet<String>());
         s.putSet(HIDDEN, new HashSet<String>());
-        new File(c.getFilesDir(), "iso_index.json").delete();
+        new File(c.getFilesDir(), "iso_index2.json").delete();
         live = new HashMap<>();
     }
 
@@ -269,7 +269,10 @@ public class IsoLib {
             FileChannel ch = fis.getChannel();
             byte[] sfo = null, png = null;
             String low = name.toLowerCase();
-            if (low.endsWith(".pbp")) {
+            byte[] magic = readAt(ch, 0, 4);
+            boolean isCso = magic != null && magic[0] == 'C' && magic[1] == 'I' && magic[2] == 'S' && magic[3] == 'O';
+            boolean isPbp = magic != null && magic[0] == 0 && magic[1] == 'P' && magic[2] == 'B' && magic[3] == 'P';
+            if (isPbp) {
                 byte[] h = readAt(ch, 0, 40);
                 if (h != null && h[0] == 0 && h[1] == 'P' && h[2] == 'B' && h[3] == 'P') {
                     ByteBuffer bb = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN);
@@ -279,11 +282,13 @@ public class IsoLib {
                     if (next > iconOff && next - iconOff < 4_000_000) png = readAt(ch, iconOff, (int) (next - iconOff));
                 }
             } else {
-                Src src = low.endsWith(".cso") ? Cso.open(ch) : new Plain(ch);
+                Src src = isCso ? Cso.open(ch) : new Plain(ch);
                 if (src != null) {
                     long[] f = findFile(src, "PSP_GAME/PARAM.SFO");
                     if (f != null && f[1] < 65536) sfo = src.read(f[0] * 2048L, (int) f[1]);
                     long[] ic = findFile(src, "PSP_GAME/ICON0.PNG");
+                    if (ic == null || ic[1] < 16) ic = findFile(src, "PSP_GAME/PIC1.PNG");
+                    if (ic == null || ic[1] < 16) ic = findFile(src, "PSP_GAME/PIC0.PNG");
                     if (ic != null && ic[1] > 0 && ic[1] < 4_000_000) png = src.read(ic[0] * 2048L, (int) ic[1]);
                 }
             }
@@ -491,7 +496,7 @@ public class IsoLib {
     private static Map<String, Entry> readIndex(Context c) {
         Map<String, Entry> m = new HashMap<>();
         try {
-            File f = new File(c.getFilesDir(), "iso_index.json");
+            File f = new File(c.getFilesDir(), "iso_index2.json");
             if (!f.exists()) return m;
             FileInputStream in = new FileInputStream(f);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
@@ -532,7 +537,7 @@ public class IsoLib {
                 o.put("m", e.mod);
                 a.put(o);
             }
-            FileOutputStream fo = new FileOutputStream(new File(c.getFilesDir(), "iso_index.json"));
+            FileOutputStream fo = new FileOutputStream(new File(c.getFilesDir(), "iso_index2.json"));
             fo.write(a.toString().getBytes("UTF-8"));
             fo.close();
         } catch (Throwable ignored) { }
