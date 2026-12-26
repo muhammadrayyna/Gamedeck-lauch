@@ -337,6 +337,13 @@ public class Store {
     public int design() { return designRaw(); }
     public void setDesign(int v) { raw.edit().putInt("design", 2).apply(); }
 
+    /** nilai tersimpan apa adanya (Integer, Boolean, String) mengikuti pembagian per tema; null bila belum pernah diatur */
+    public Object getAny(String k) {
+        java.util.Map<String, ?> all = raw.getAll();
+        Object v = all.get(p.key(k));
+        return v != null ? v : all.get(k);
+    }
+
     // ---- akses umum untuk pengaturan desain baru
     public int geti(String k, int d) { return p.getInt(k, d); }
     public void puti(String k, int v) { p.edit().putInt(k, v).apply(); }

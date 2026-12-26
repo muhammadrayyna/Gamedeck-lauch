@@ -12,8 +12,8 @@ Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 
 ## Antrean ide
 - [x] 5. Widget layar utama: rak mini dan jam bersama karakter. Sudah dibuat (karakter dengan ekspresi berganti, jam dan tanggal, satu kalimat dari karakter, empat game teratas yang bisa diketuk). Sudah dicoba di HP dan tampil baik.
-- [~] 6. Mini-game bersama karakter: tebak game dari ikon, kuis AQXO, batu-gunting-kertas. Layar sendiri per game dengan gaya dan animasi masing-masing (arena Suit dengan tangan bergambar, sorotan Tebak Game dengan ikon berpiksel, kartu Kuis dengan waktu dan rentetan), karakter bereaksi, rekor dan poin kedekatan. Menunggu uji di HP.
-- [ ] 7. Tema bersama: ekspor dan impor tema sebagai satu berkas kecil.
+- [x] 6. Mini-game bersama karakter: tebak game dari ikon, kuis AQXO, batu-gunting-kertas. Layar sendiri per game dengan gaya dan animasi masing-masing (arena Suit dengan tangan bergambar, sorotan Tebak Game dengan ikon berpiksel, kartu Kuis dengan waktu dan rentetan), karakter bereaksi, rekor dan poin kedekatan. Sudah dicoba di HP dan oke.
+- [~] 7. Tema bersama: ekspor dan impor tema sebagai satu kode kecil (AQXO1:...), lewat chat ("bagikan tema", "impor tema", "urungkan tema") dan Studio > Tema. Hanya pengaturan tampilan; kode dari luar divalidasi (daftar putih, jenis, rentang). Menunggu uji di HP.
 
 ## Prinsip
 - Berjalan di perangkat, tanpa data keluar.

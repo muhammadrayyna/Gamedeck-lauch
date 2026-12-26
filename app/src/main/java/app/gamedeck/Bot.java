@@ -126,6 +126,7 @@ final class Bot {
             + "• profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
             + "• ingat <hal kecil>, kenangan, lupakan 2 / terakhir / semua, kedekatan\n"
             + "• game mini: suit, tebak game, kuis aqxo, tebak angka\n"
+            + "• bagikan tema, impor tema, urungkan tema\n"
             + "• browser, berkas, tambah aplikasi\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
@@ -142,6 +143,7 @@ final class Bot {
             + "\u2022 profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
             + "\u2022 ingat <hal kecil>, kenangan, lupakan 2 / terakhir / semua, kedekatan\n"
             + "\u2022 game mini: suit, tebak game, kuis aqxo, tebak angka\n"
+            + "\u2022 bagikan tema, impor tema, urungkan tema\n"
             + "\u2022 pindah ke desktop, tutup aqxo\n"
             + "\u2022 tebak angka, lelucon, ingatkan 10 menit istirahat, muncul sering / jarang / mati";
 
@@ -429,6 +431,33 @@ final class Bot {
         return null;
     }
 
+    /** perintah tema bersama: bagikan, impor, urungkan. null bila bukan perintah tema */
+    private String themeCmd(String raw) {
+        String l = raw.trim().toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
+        boolean en = I18n.isEn();
+        if (l.matches("(bagikan|ekspor|share|export) (tema|theme)( ku| saya| ini| my)?")) {
+            int n = ThemeShare.copyAndShare(ctx, store);
+            if (n < 0) return en ? "I couldn't make the theme code. Please try again." : "Aku gagal membuat kode tema. Coba lagi ya.";
+            return en ? "Your theme code is copied (" + n + " characters) and the share menu is open. Your friend copies the message, then types \"import theme\" in AQXO chat. Photos, videos and characters are not included."
+                    : "Kode temamu sudah disalin (" + n + " karakter) dan menu bagikan terbuka. Temanmu cukup menyalin pesannya lalu mengetik \"impor tema\" di chat AQXO. Foto, video, dan karakter tidak ikut.";
+        }
+        if (l.matches("(urungkan|batalkan|undo) (tema|theme|impor tema|import theme)")) {
+            if (!ThemeShare.undo(store)) return en ? "There is no theme import to undo." : "Belum ada impor tema yang bisa diurungkan.";
+            host.rebuild();
+            return en ? "Done, your previous look is back." : "Beres, tampilan sebelumnya sudah kembali.";
+        }
+        boolean cmd = l.matches("(impor|import|tempel|paste) (tema|theme)( .*)?");
+        String code = ThemeShare.find(raw);
+        if (!cmd && code == null) return null;
+        String src = code != null ? raw : ThemeShare.clipboard(ctx);
+        int[] cnt = new int[1];
+        String err = ThemeShare.apply(store, src, cnt);
+        if (err != null) return err + (code == null ? (en ? " Copy the whole message first, then type \"import theme\"." : " Salin pesan lengkapnya dulu, lalu ketik \"impor tema\".") : "");
+        host.rebuild();
+        return en ? "Theme applied (" + cnt[0] + " settings). If you don't like it, type \"undo theme\"."
+                : "Tema dipasang (" + cnt[0] + " pengaturan). Kalau kurang suka, ketik \"urungkan tema\".";
+    }
+
     /** null bila perintah tidak dikenal */
     String reply(String raw) {
         Bond.addMain(store, 2);
@@ -475,6 +504,8 @@ final class Bot {
             String pf = Profiles.command(store, q);
             if (pf != null) return pf;
         }
+        String th = themeCmd(raw);
+        if (th != null) return th;
         if (has(q, "rekap", "statistik saya", "ringkasan main")) return rekap();
         if (has(q, "yang baru", "versi 2", "changelog", "fitur baru")) return NEWS;
         String tr = tourReply(q);

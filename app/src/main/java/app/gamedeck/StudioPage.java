@@ -341,5 +341,35 @@ final class StudioPage extends LinearLayout {
         col.addView(hs);
         col.addView(u.sec("Warna aksen"));
         col.addView(u.swatches(host.accents(), u.accent, c -> host.setAccent(c)));
+
+        col.addView(u.sec("Tema bersama"));
+        col.addView(u.tv("Kirim tampilanmu ke teman sebagai satu kode kecil, atau pasang tema dari teman. Foto, video, dan karakter tidak ikut.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 6));
+        LinearLayout br = u.hbox();
+        TextView share = u.button("Bagikan tema", true);
+        share.setOnClickListener(v -> {
+            int n = ThemeShare.copyAndShare(getContext(), store);
+            host.say(n < 0 ? "Gagal membuat kode tema." : I18n.isEn() ? "Theme code copied (" + n + " characters). Pick an app to send it." : "Kode tema disalin (" + n + " karakter). Pilih aplikasi untuk mengirim.");
+        });
+        br.addView(share, u.lpm(-2, -2, 0, 0, 8, 0));
+        TextView imp = u.button("Impor dari papan klip", false);
+        imp.setOnClickListener(v -> {
+            int[] cnt = new int[1];
+            String err = ThemeShare.apply(store, ThemeShare.clipboard(getContext()), cnt);
+            if (err != null) { host.say(err); return; }
+            host.say(I18n.isEn() ? "Theme applied (" + cnt[0] + " settings)." : "Tema dipasang (" + cnt[0] + " pengaturan).");
+            host.rebuild();
+        });
+        br.addView(imp, u.lpm(-2, -2, 0, 0, 8, 0));
+        if (ThemeShare.canUndo(store)) {
+            TextView un = u.button("Urungkan", false);
+            un.setOnClickListener(v -> {
+                if (ThemeShare.undo(store)) { host.say("Tampilan sebelumnya kembali."); host.rebuild(); }
+            });
+            br.addView(un);
+        }
+        android.widget.HorizontalScrollView bs = new android.widget.HorizontalScrollView(getContext());
+        bs.setHorizontalScrollBarEnabled(false);
+        bs.addView(br);
+        col.addView(bs);
     }
 }
