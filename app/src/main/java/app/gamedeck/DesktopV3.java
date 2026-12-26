@@ -2334,9 +2334,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                 boolean ok = false;
                 try { ok = wm.setWifiEnabled(!wm.isWifiEnabled()); } catch (Throwable ignored) { }
-                if (!ok) { toast("Ketuk saklar Wi-Fi di panel yang muncul"); sysPanel(android.provider.Settings.Panel.ACTION_WIFI); }
+                if (!ok) { toast("Ketuk saklar Wi-Fi di panel yang muncul"); sysPanel(android.os.Build.VERSION.SDK_INT >= 29 ? android.provider.Settings.Panel.ACTION_WIFI : android.provider.Settings.ACTION_WIFI_SETTINGS); }
             } else if (kind == 1) {
-                sysPanel(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+                sysPanel(android.os.Build.VERSION.SDK_INT >= 29 ? android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY : android.provider.Settings.ACTION_WIRELESS_SETTINGS);
             } else {
                 android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
                 boolean ok = false;
