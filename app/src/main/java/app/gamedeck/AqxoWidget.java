@@ -134,6 +134,9 @@ public class AqxoWidget extends AppWidgetProvider {
             String[] x = idle[r.nextInt(idle.length)];
             pool.add(new String[]{I18n.t(x[0]), x[1]});
         }
+        List<String[]> shortOnes = new ArrayList<>();
+        for (String[] x : pool) if (x[0] != null && x[0].length() <= 62) shortOnes.add(x);
+        if (!shortOnes.isEmpty()) pool = shortOnes;
         return pool.get(r.nextInt(pool.size()));
     }
 

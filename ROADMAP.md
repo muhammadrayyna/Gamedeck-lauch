@@ -11,7 +11,7 @@ Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 - [x] 3. Level kedekatan: makin sering mengobrol, makin banyak dialog, ekspresi, dan kejutan. Sudah dibuat (5 level per karakter, poin dari chat, mampir harian, catatan, buka game, colek; dialog terbuka per level; ketik "kedekatan"). Sudah dicoba di HP; angka ambang level bisa disetel lagi nanti.
 
 ## Antrean ide
-- [~] 5. Widget layar utama: rak mini dan jam bersama karakter. Sudah dibuat (karakter dengan ekspresi berganti, jam dan tanggal, satu kalimat dari karakter, empat game teratas yang bisa diketuk), menunggu uji di HP.
+- [x] 5. Widget layar utama: rak mini dan jam bersama karakter. Sudah dibuat (karakter dengan ekspresi berganti, jam dan tanggal, satu kalimat dari karakter, empat game teratas yang bisa diketuk). Sudah dicoba di HP dan tampil baik.
 - [ ] 6. Mini-game bersama karakter: tebak game dari ikon, kuis AQXO, batu-gunting-kertas.
 - [ ] 7. Tema bersama: ekspor dan impor tema sebagai satu berkas kecil.
 
