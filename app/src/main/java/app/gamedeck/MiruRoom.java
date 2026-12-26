@@ -219,13 +219,6 @@ final class MiruRoom extends FrameLayout {
     }
 
     private void bubble(String s, boolean me) {
-        if (!me && s.startsWith(Minigames.ICON)) {
-            int e = s.indexOf('\u0001', Minigames.ICON.length());
-            if (e > 0) {
-                iconBubble(s.substring(Minigames.ICON.length(), e));
-                s = s.substring(e + 1);
-            }
-        }
         TextView t = u.tv(s, 13, me ? 0xFF05060A : u.text, false);
         if (me && t instanceof I18nTextView) ((I18nTextView) t).setRaw(s);
         t.setLineSpacing(0f, 1.18f);
@@ -245,21 +238,6 @@ final class MiruRoom extends FrameLayout {
         if (im != null) im.hideSoftInputFromWindow(getWindowToken(), 0);
         game = new MiniGameView(getContext(), u, store, host.games(), tick, () -> { game = null; fillChips(); if (bondPill != null) bondPill.setText(Bond.badge(store)); }, kind);
         addView(game, new LayoutParams(-1, -1));
-    }
-
-    private void iconBubble(String pkg) {
-        try {
-            android.graphics.drawable.Drawable d = getContext().getPackageManager().getApplicationIcon(pkg);
-            android.widget.ImageView iv = new android.widget.ImageView(getContext());
-            iv.setImageDrawable(d);
-            iv.setPadding(u.dp(8), u.dp(8), u.dp(8), u.dp(8));
-            iv.setBackground(u.rr(0x66000000, 14));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u.dp(72), u.dp(72));
-            lp.gravity = Gravity.START;
-            lp.bottomMargin = u.dp(4);
-            log.addView(iv, lp);
-        } catch (Throwable ignored) {
-        }
     }
 
     private void botSay(String s) {
