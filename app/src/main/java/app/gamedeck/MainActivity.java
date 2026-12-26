@@ -1199,6 +1199,8 @@ public class MainActivity extends Activity {
                 }
                 public void launch(GameInfo g) { MainActivity.this.launch(g); }
                 public void reloadGames() { MainActivity.this.loadData(); }
+                public void packExport() { MainActivity.this.packExportDialog(); }
+                public void packImport() { MainActivity.this.packImportPick(); }
                 public void gameMenu(GameInfo g) {
                     favCache = store.getSet("favs");
                     MainActivity.this.gameMenu(g);
@@ -1490,6 +1492,8 @@ public class MainActivity extends Activity {
     }
 
     private void rebuildTheme() {
+        covers.clear();
+        synchronized (this) { bannerCache.clear(); }
         boolean miruOpen = false;
         for (int i = 0; i < outer.getChildCount(); i++) if (outer.getChildAt(i) instanceof MiruRoom) miruOpen = true;
         final boolean reopen = miruOpen;
@@ -3312,6 +3316,75 @@ public class MainActivity extends Activity {
     }
 
     private static final int REQ_ISO = 9202;
+    private static final int REQ_PACK_X = 9203;
+    private static final int REQ_PACK_I = 9204;
+    private boolean[] packGroups;
+
+    private void packExportDialog() {
+        final boolean en = I18n.isEn();
+        final String[] names = en ? ThemePack.GROUPS_EN : ThemePack.GROUPS_ID;
+        final boolean[] on = {true, true, true, true};
+        new AlertDialog.Builder(this, R.style.GameDialog)
+                .setTitle(en ? "Export theme pack (ZIP)" : "Ekspor paket tema (ZIP)")
+                .setMultiChoiceItems(names, on, (d, w, checked) -> on[w] = checked)
+                .setPositiveButton(en ? "Save…" : "Simpan…", (d, w) -> {
+                    packGroups = on.clone();
+                    try {
+                        Intent it = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        it.addCategory(Intent.CATEGORY_OPENABLE);
+                        it.setType("application/zip");
+                        it.putExtra(Intent.EXTRA_TITLE, "AQXO-Theme.zip");
+                        startActivityForResult(it, REQ_PACK_X);
+                    } catch (Exception e) { toast(en ? "Cannot open the save dialog." : "Tidak bisa membuka jendela simpan."); }
+                })
+                .setNegativeButton(I18n.t("Batal"), null)
+                .show();
+    }
+
+    private void packImportPick() {
+        final boolean en = I18n.isEn();
+        try {
+            Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            it.addCategory(Intent.CATEGORY_OPENABLE);
+            it.setType("*/*");
+            startActivityForResult(it, REQ_PACK_I);
+        } catch (Exception e) { toast(en ? "Cannot open the file picker." : "Tidak bisa membuka pemilih berkas."); }
+    }
+
+    private void packWrite(final Uri uri) {
+        final boolean[] g = packGroups == null ? new boolean[]{true, true, true, true} : packGroups;
+        final boolean en = I18n.isEn();
+        toast(en ? "Creating pack…" : "Membuat paket…");
+        new Thread(() -> {
+            int n = -1;
+            try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
+                if (os != null) n = ThemePack.export(this, store, g, os);
+            } catch (Exception ignored) { }
+            final int fn = n;
+            runOnUiThread(() -> toast(fn < 0 ? (en ? "Failed to create the pack." : "Gagal membuat paket.")
+                    : en ? "Pack saved (" + fn + " asset files). Send the ZIP to your friend." : "Paket tersimpan (" + fn + " berkas aset). Kirim ZIP-nya ke temanmu."));
+        }).start();
+    }
+
+    private void packRead(final Uri uri) {
+        final boolean en = I18n.isEn();
+        toast(en ? "Installing pack…" : "Memasang paket…");
+        new Thread(() -> {
+            final int[] cnt = new int[2];
+            String err;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                err = in == null ? "?" : ThemePack.importPack(this, store, in, cnt);
+            } catch (Exception e) { err = en ? "Cannot read that file." : "Berkas itu tidak bisa dibaca."; }
+            final String ferr = err;
+            runOnUiThread(() -> {
+                if (ferr != null) { toast(ferr); return; }
+                toast(en ? "Theme pack installed (" + cnt[0] + " settings, " + cnt[1] + " files). You can undo it in Studio."
+                        : "Paket tema terpasang (" + cnt[0] + " pengaturan, " + cnt[1] + " berkas). Bisa diurungkan di Studio.");
+                loadData();
+                rebuildTheme();
+            });
+        }).start();
+    }
 
     private void isoDialog() {
         final boolean en = I18n.isEn();
@@ -3346,6 +3419,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent d) {
         super.onActivityResult(requestCode, resultCode, d);
+        if (requestCode == REQ_PACK_X && resultCode == RESULT_OK && d != null && d.getData() != null) { packWrite(d.getData()); return; }
+        if (requestCode == REQ_PACK_I && resultCode == RESULT_OK && d != null && d.getData() != null) { packRead(d.getData()); return; }
         if (requestCode == REQ_ISO && resultCode == RESULT_OK && d != null && d.getData() != null) {
             IsoLib.addRoot(this, store, d.getData());
             toast(I18n.isEn() ? "Scanning folder…" : "Memindai folder…");

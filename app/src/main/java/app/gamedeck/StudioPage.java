@@ -16,6 +16,8 @@ import android.widget.TextView;
 /** Studio: semua kustomisasi tampilan (latar, banner, ikon menu, desain, karakter, tema) dalam satu tempat. */
 final class StudioPage extends LinearLayout {
     interface Host {
+        default void packExport() { }
+        default void packImport() { }
         default void desk() { }     // terapkan pengaturan desktop (ikon, bilah)
         void look();                 // segarkan latar, banner, bilah atas (ringan)
         void relayout();             // bangun ulang halaman aktif
@@ -343,7 +345,7 @@ final class StudioPage extends LinearLayout {
         col.addView(u.swatches(host.accents(), u.accent, c -> host.setAccent(c)));
 
         col.addView(u.sec("Tema bersama"));
-        col.addView(u.tv("Kirim tampilanmu ke teman sebagai satu kode kecil, atau pasang tema dari teman. Foto, video, dan karakter tidak ikut.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 6));
+        col.addView(u.tv("Kirim tampilanmu ke teman sebagai satu kode kecil (hanya warna dan pengaturan), atau sebagai paket ZIP lengkap dengan wallpaper, banner, karakter, dan foto profil.", 11, u.muted, false), u.lpm(-2, -2, 2, 0, 0, 6));
         LinearLayout br = u.hbox();
         TextView share = u.button("Bagikan tema", true);
         share.setOnClickListener(v -> {
@@ -360,6 +362,12 @@ final class StudioPage extends LinearLayout {
             host.rebuild();
         });
         br.addView(imp, u.lpm(-2, -2, 0, 0, 8, 0));
+        TextView pz = u.button("Ekspor paket ZIP", true);
+        pz.setOnClickListener(v -> host.packExport());
+        br.addView(pz, u.lpm(-2, -2, 0, 0, 8, 0));
+        TextView pi = u.button("Impor paket ZIP", false);
+        pi.setOnClickListener(v -> host.packImport());
+        br.addView(pi, u.lpm(-2, -2, 0, 0, 8, 0));
         if (ThemeShare.canUndo(store)) {
             TextView un = u.button("Urungkan", false);
             un.setOnClickListener(v -> {

@@ -2247,7 +2247,6 @@
  "Game mini bareng karakter: ketik game mini": "Mini games with the characters: type mini games",
  "• Game mini bareng karakter: ketik game mini": "• Mini games with the characters: type mini games",
  "Tema bersama": "Shared theme",
- "Kirim tampilanmu ke teman sebagai satu kode kecil, atau pasang tema dari teman. Foto, video, dan karakter tidak ikut.": "Send your look to a friend as one small code, or apply a friend's theme. Photos, videos and characters are not included.",
  "Bagikan tema": "Share theme",
  "Impor dari papan klip": "Import from clipboard",
  "Urungkan": "Undo",
@@ -2256,5 +2255,8 @@
  "Tampilan sebelumnya kembali.": "Your previous look is back.",
  "bagikan tema, impor tema, urungkan tema": "share theme, import theme, undo theme",
  "• bagikan tema, impor tema, urungkan tema": "• share theme, import theme, undo theme",
- "Sembunyikan dari rak": "Hide from shelf"
+ "Sembunyikan dari rak": "Hide from shelf",
+ "Kirim tampilanmu ke teman sebagai satu kode kecil (hanya warna dan pengaturan), atau sebagai paket ZIP lengkap dengan wallpaper, banner, karakter, dan foto profil.": "Send your look to a friend as one small code (colors and settings only), or as a full ZIP pack with wallpaper, banners, character and profile photo.",
+ "Ekspor paket ZIP": "Export ZIP pack",
+ "Impor paket ZIP": "Import ZIP pack"
 }

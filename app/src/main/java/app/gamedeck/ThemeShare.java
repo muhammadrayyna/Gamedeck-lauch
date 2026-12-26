@@ -42,20 +42,11 @@ final class ThemeShare {
     private static String t(String id, String en) { return I18n.isEn() ? en : id; }
 
     /** kode tema dari tampilan saat ini */
-    static String export(Store s) {
+    static String export(Store s) { return exportCode(s, false); }
+
+    static String exportCode(Store s, boolean keepWall) {
         try {
-            JSONObject k = new JSONObject();
-            for (String spec : KEYS) {
-                String[] p = spec.split(":");
-                Object v = s.getAny(p[1]);
-                if (v == null) continue;
-                if (p[0].equals("b") && v instanceof Boolean) k.put(p[1], v);
-                else if (!p[0].equals("b") && v instanceof Integer) {
-                    int iv = (Integer) v;
-                    if (p[1].equals("v2wall") && (iv == 3 || iv == 4)) iv = 5; // foto dan video tidak ikut
-                    k.put(p[1], iv);
-                }
-            }
+            JSONObject k = exportK(s, keepWall);
             JSONObject root = new JSONObject();
             root.put("v", 1);
             root.put("k", k);
@@ -68,6 +59,27 @@ final class ThemeShare {
             while (!d.finished()) bo.write(buf, 0, d.deflate(buf));
             d.end();
             return PREFIX + Base64.encodeToString(bo.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** semua kunci tema sebagai JSON; keepWall=true mempertahankan pilihan latar foto/video (untuk paket ZIP) */
+    static JSONObject exportK(Store s, boolean keepWall) {
+        try {
+            JSONObject k = new JSONObject();
+            for (String spec : KEYS) {
+                String[] p = spec.split(":");
+                Object v = s.getAny(p[1]);
+                if (v == null) continue;
+                if (p[0].equals("b") && v instanceof Boolean) k.put(p[1], v);
+                else if (!p[0].equals("b") && v instanceof Integer) {
+                    int iv = (Integer) v;
+                    if (!keepWall && p[1].equals("v2wall") && (iv == 3 || iv == 4)) iv = 5; // foto dan video tidak ikut
+                    k.put(p[1], iv);
+                }
+            }
+            return k;
         } catch (Throwable e) {
             return null;
         }
@@ -111,6 +123,22 @@ final class ThemeShare {
         JSONObject k = decode(code);
         if (k == null) return t("Kode tema itu rusak atau terpotong. Minta kirim ulang dan salin utuh.", "That theme code is damaged or cut off. Ask for it again and copy it in full.");
         String before = export(s);
+        int n = applyK(s, k);
+        if (count != null && count.length > 0) count[0] = n;
+        if (n == 0) return t("Kode tema itu tidak berisi pengaturan yang bisa dipakai.", "That theme code has no usable settings.");
+        if (before != null) s.puts(UNDO, before);
+        ThemePack.clearUndo(s);
+        return null;
+    }
+
+    /** simpan tampilan sekarang supaya bisa diurungkan */
+    static void saveUndo(Store s) {
+        String before = exportCode(s, true);
+        if (before != null) s.puts(UNDO, before);
+    }
+
+    /** menerapkan kunci tema yang valid saja; mengembalikan jumlah yang dipakai */
+    static int applyK(Store s, JSONObject k) {
         int n = 0;
         for (String spec : KEYS) {
             String[] p = spec.split(":");
@@ -129,10 +157,7 @@ final class ThemeShare {
                 n++;
             }
         }
-        if (count != null && count.length > 0) count[0] = n;
-        if (n == 0) return t("Kode tema itu tidak berisi pengaturan yang bisa dipakai.", "That theme code has no usable settings.");
-        if (before != null) s.puts(UNDO, before);
-        return null;
+        return n;
     }
 
     static boolean canUndo(Store s) { return !s.gets(UNDO, "").isEmpty(); }
@@ -151,6 +176,7 @@ final class ThemeShare {
             else if (!p[0].equals("b") && v instanceof Number) s.puti(p[1], ((Number) v).intValue());
         }
         s.puts(UNDO, "");
+        ThemePack.undoAssets(s);
         return true;
     }
 

@@ -43,6 +43,8 @@ public class Store {
     }
 
     /** gambar pilihan pengguna (latar, banner, karakter): Desktop punya berkasnya sendiri */
+    public java.io.File filesDir() { return files; }
+
     public java.io.File img(String base) {
         if (designRaw() == 2) {
             int i = base.lastIndexOf('.');

@@ -5040,6 +5040,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             public void desk() { buildDesktop(); applyBarAlpha(); buildChromeContent(); }
             public void relayout() { }
             public void rebuild() { host.rebuild(); }
+            public void packExport() { host.packExport(); }
+            public void packImport() { host.packImport(); }
             public void pick(int k) { host.pick(k); }
             public void removeImage(int k) { host.removeImage(k); }
             public boolean hasImage(int k) {
