@@ -593,14 +593,19 @@ final class ConsoleMode extends FrameLayout {
         final boolean fav = host.favs().contains(g.pkg);
         addPop(col, fav ? "Hapus dari favorit" : "Tambah ke favorit", () -> { store.toggle("favs", g.pkg); closePop(); refresh(); });
         addPop(col, "Kategori", () -> catSheet(g));
-        addPop(col, "Info aplikasi", () -> {
+        if (!IsoLib.isIso(g.pkg)) addPop(col, "Info aplikasi", () -> {
             closePop();
             try {
                 getContext().startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + g.pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Throwable ignore) { }
         });
-        addPop(col, "Hapus game", () -> {
+        addPop(col, IsoLib.isIso(g.pkg) ? "Sembunyikan dari rak" : "Hapus game", () -> {
             closePop();
+            if (IsoLib.isIso(g.pkg)) {
+                IsoLib.hide(store, g.pkg);
+                host.reloadGames();
+                return;
+            }
             try {
                 getContext().startActivity(new Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:" + g.pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Throwable ignore) { }

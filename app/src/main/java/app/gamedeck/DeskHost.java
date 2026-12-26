@@ -21,6 +21,7 @@ final class DeskHost {
         View advanced();         // pengaturan lama (tema, LED, font, jam, intro)
         void settings();
         default View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) { return null; }
+        default void reloadGames() { }
         default void console() { }
         default void conPick(String pkg, int kind) { }
         default void conClose() { }

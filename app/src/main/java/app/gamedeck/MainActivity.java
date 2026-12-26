@@ -1198,6 +1198,7 @@ public class MainActivity extends Activity {
                     return b == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), b);
                 }
                 public void launch(GameInfo g) { MainActivity.this.launch(g); }
+                public void reloadGames() { MainActivity.this.loadData(); }
                 public void gameMenu(GameInfo g) {
                     favCache = store.getSet("favs");
                     MainActivity.this.gameMenu(g);
@@ -2870,9 +2871,13 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ meluncurkan game dan mode fokus
 
     private void launch(GameInfo g) {
-        final Intent i = getPackageManager().getLaunchIntentForPackage(g.pkg);
+        final boolean iso = IsoLib.isIso(g.pkg);
+        final Intent i = iso ? IsoLib.intent(this, g.pkg) : getPackageManager().getLaunchIntentForPackage(g.pkg);
         if (i == null) {
-            toast("Tidak bisa membuka " + g.label);
+            if (iso) {
+                toast(IsoLib.lastError);
+                if (IsoLib.emulatorPkg(this) == null) IsoLib.openStore(this);
+            } else toast("Tidak bisa membuka " + g.label);
             return;
         }
         if (launching) return;
@@ -3279,7 +3284,7 @@ public class MainActivity extends Activity {
     private void pickGamesDialog() {
         final List<GameInfo> others = data.others;
         if (others.isEmpty()) {
-            toast("Tidak ada aplikasi lain untuk ditambahkan.");
+            isoDialog();
             return;
         }
         String[] names = new String[others.size()];
@@ -3302,12 +3307,51 @@ public class MainActivity extends Activity {
                     loadData();
                 })
                 .setNegativeButton(I18n.t("Batal"), null)
+                .setNeutralButton("ISO / PSP", (d, w) -> isoDialog())
+                .show();
+    }
+
+    private static final int REQ_ISO = 9202;
+
+    private void isoDialog() {
+        final boolean en = I18n.isEn();
+        final List<String> labels = new ArrayList<>();
+        final List<Runnable> acts = new ArrayList<>();
+        labels.add(en ? "Add ISO folder (PSP)" : "Tambah folder ISO (PSP)");
+        acts.add(() -> {
+            try {
+                Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                startActivityForResult(it, REQ_ISO);
+            } catch (Exception e) { toast(en ? "Folder picker unavailable." : "Pemilih folder tidak tersedia."); }
+        });
+        if (IsoLib.hasRoots(store)) {
+            labels.add(en ? "Rescan" : "Pindai ulang");
+            acts.add(this::loadData);
+            if (IsoLib.hiddenCount(store) > 0) {
+                labels.add(en ? "Show hidden games" : "Tampilkan game yang disembunyikan");
+                acts.add(() -> { IsoLib.unhideAll(store); loadData(); });
+            }
+            labels.add(en ? "Remove all ISO folders" : "Lepas semua folder ISO");
+            acts.add(() -> { IsoLib.clearRoots(this, store); loadData(); });
+        }
+        new AlertDialog.Builder(this, R.style.GameDialog)
+                .setTitle(en ? "PSP games (ISO / CSO / PBP)" : "Game PSP (ISO / CSO / PBP)")
+                .setItems(labels.toArray(new String[0]), (d, w) -> acts.get(w).run())
+                .setNegativeButton(I18n.t("Batal"), null)
                 .show();
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent d) {
         super.onActivityResult(requestCode, resultCode, d);
+        if (requestCode == REQ_ISO && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            IsoLib.addRoot(this, store, d.getData());
+            toast(I18n.isEn() ? "Scanning folder…" : "Memindai folder…");
+            loadData();
+            return;
+        }
         if (requestCode == REQ_TREE && resultCode == RESULT_OK && d != null && d.getData() != null) {
             try {
                 getContentResolver().takePersistableUriPermission(d.getData(),

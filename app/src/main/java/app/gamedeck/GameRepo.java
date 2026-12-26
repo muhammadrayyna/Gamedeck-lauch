@@ -55,6 +55,7 @@ public class GameRepo {
                 r.others.add(g);
             }
         }
+        IsoLib.append(c, s, r);
         Collections.sort(r.games, (a, b) -> a.label.compareToIgnoreCase(b.label));
         Collections.sort(r.others, (a, b) -> a.label.compareToIgnoreCase(b.label));
         return r;
