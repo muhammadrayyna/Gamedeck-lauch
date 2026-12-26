@@ -124,6 +124,7 @@ final class Bot {
             + "• muncul sekarang, muncul sering / jarang / mati\n"
             + "• yang baru, mouse, siapa nova, jadikan nova / miru karakter utama, muncul berdua (nyala / mati)\n"
             + "• profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
+            + "• ingat <hal kecil>, kenangan, lupakan 2 / terakhir / semua\n"
             + "• browser, berkas, tambah aplikasi\n"
             + "Pengaturan tampilan berlaku untuk tema yang sedang dipakai.";
 
@@ -138,6 +139,7 @@ final class Bot {
             + "\u2022 latar banner / suasana / polos\n"
             + "\u2022 cara ganti banner, logo judul, atau kategori\n"
             + "\u2022 profil malam / fokus / hemat / santai / saya, profil mati, profil otomatis (nyala / mati)\n"
+            + "\u2022 ingat <hal kecil>, kenangan, lupakan 2 / terakhir / semua\n"
             + "\u2022 pindah ke desktop, tutup aqxo\n"
             + "\u2022 tebak angka, lelucon, ingatkan 10 menit istirahat, muncul sering / jarang / mati";
 
@@ -185,7 +187,7 @@ final class Bot {
         return sb.toString().trim();
     }
 
-    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru";
+    private static final String NEWS = "YANG BARU DI 2.0\n\n\u2022 Pilih mode Desktop atau Konsol saat pertama membuka\n\u2022 95 pencapaian\n\u2022 Tur dan panduan manual dari Miru\n\u2022 Mode hemat baterai di Konsol\n\u2022 Ketik rekap untuk ringkasan mainmu\n\u2022 Browser punya pintasan YouTube dan beranda baru\n\u2022 Karakter mengingat hal kecil: ketik ingat <sesuatu>, atau kenangan";
 
 
     // ===== perintah berbahasa Inggris dipetakan ke kata kunci Indonesia =====
@@ -429,6 +431,8 @@ final class Bot {
     String reply(String raw) {
         String q0 = raw.toLowerCase(Locale.ROOT).replaceAll("[?!.,]", " ").replaceAll("\\s+", " ").trim();
         if (I18n.isEn()) q0 = normEn(q0).replaceAll("\\s+", " ").trim();
+        String mem = Memory.command(store, raw);
+        if (mem != null) return mem;
         String sp = Persona.special(store, q0, rnd, () -> later(() -> closer.run(host::rebuild)));
         if (sp != null) return sp;
         String core = replyCore(raw);

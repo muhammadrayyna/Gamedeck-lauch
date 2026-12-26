@@ -7,7 +7,7 @@ Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 - [~] 4. Profil mode otomatis: mis. Malam (tema gelap, redup, pengingat istirahat) dan Fokus (tanpa gangguan, game tertentu). Jalan sesuai jam atau saat charger dicolok. Sudah dibuat (Malam, Fokus, Hemat, Santai, Saya), menunggu uji di HP.
 
 ## Rencana V3
-- [ ] 2. Karakter yang punya kenangan: Miru dan Nova mengingat hal kecil dan menyinggungnya di sapaan. Semua tersimpan di perangkat.
+- [~] 2. Karakter yang punya kenangan: Miru dan Nova mengingat hal kecil dan menyinggungnya di sapaan. Semua tersimpan di perangkat. Sudah dibuat (catatan lewat chat "ingat ...", game terakhir, hari berturut-turut, lama berkenalan), menunggu uji di HP.
 - [ ] 3. Level kedekatan: makin sering mengobrol, makin banyak dialog, ekspresi, dan kejutan.
 
 ## Antrean ide

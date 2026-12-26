@@ -55,7 +55,7 @@ final class MiruCue {
         private final long started = System.currentTimeMillis();
         private long lastPop;
         private int lastChg = -1;
-        private boolean hotSeen;
+        private boolean hotSeen, memChecked;
         private static long gameStart;
         private static String gameLabel;
 
@@ -72,6 +72,7 @@ final class MiruCue {
                         L(I18n.t("Aku kangen, tahu."), "malu")));
             }
             pl("lastSeen", now);
+            Memory.touch(s);
         }
 
         private long gl(String k) {
@@ -174,6 +175,13 @@ final class MiruCue {
                 if (Persona.nova(s)) return of(L("Baterai sudah 100%. Boleh dicabut.", "senang"));
                 return of(L(I18n.t("Baterai penuh 100%! Boleh dicabut."), "senang"));
             }
+            if (!memChecked) {
+                memChecked = true;
+                if (queue.isEmpty() && urgent.isEmpty()) {
+                    List<Line> mg = Memory.greet(s, games, rnd);
+                    if (mg != null) return mg;
+                }
+            }
             if (!queue.isEmpty()) return queue.remove(0);
 
             Calendar cal = Calendar.getInstance();
@@ -231,6 +239,7 @@ final class MiruCue {
             pool.add(of(L("Ketik \"yang baru\" di chat, nanti kujelaskan perubahan terbaru AQXO.", "paham")));
             pool.add(of(L("Mau ganti suasana? Ketik \"ganti tema\" di chat.", "idle")));
             if (slot == 4) pool.add(of(L("Sudah larut… istirahat ya.", "mengantuk")));
+            pool.addAll(Memory.ambient(s, rnd));
             if (games.size() >= 10) pool.add(of(L("Wah, ada " + games.size() + " game di rakmu. Banyak sekali.", "kaget")));
             for (String[] x : Lines.NOVA_IDLE) if (rnd.nextInt(3) == 0) pool.add(of(L(x[0], x[1])));
             return pool.get(rnd.nextInt(pool.size()));
@@ -255,6 +264,7 @@ final class MiruCue {
             pool.add(of(L(I18n.t("Tahu nggak? Ketik 'bantuan' di chat-ku, aku bisa mengatur app untukmu."), "idle")));
             pool.add(of(L(I18n.t("Mau ganti suasana? Ketik 'ganti tema' di chat-ku."), "idle"), L(I18n.t("Aku bisa memilihkan warna juga."), "senang")));
             if (slot == 4) pool.add(of(L(I18n.t("Sudah larut… jangan lupa istirahat."), "mengantuk")));
+            pool.addAll(Memory.ambient(s, rnd));
             if (games.size() >= 10) pool.add(of(L(I18n.t("Wah, ada ") + games.size() + I18n.t(" game di rakmu! Banyak banget."), "kaget")));
             for (String[] x : Lines.MIRU_IDLE) if (rnd.nextInt(3) == 0) pool.add(of(L(x[0], x[1])));
             pool.add(of(L(Lines.MIRU_IDLE[rnd.nextInt(Lines.MIRU_IDLE.length)][0], "idle")));
