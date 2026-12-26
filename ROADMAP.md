@@ -8,7 +8,7 @@ Dikerjakan satu per satu. Status: [ ] belum, [~] sedang, [x] selesai.
 
 ## Rencana V3
 - [x] 2. Karakter yang punya kenangan: Miru dan Nova mengingat hal kecil dan menyinggungnya di sapaan. Semua tersimpan di perangkat. Sudah dibuat (catatan lewat chat, game terakhir, hari berturut-turut, lama berkenalan). Sudah dicoba di HP.
-- [~] 3. Level kedekatan: makin sering mengobrol, makin banyak dialog, ekspresi, dan kejutan. Sudah dibuat (5 level per karakter, poin dari chat, mampir harian, catatan, buka game, colek; dialog terbuka per level; ketik "kedekatan"), menunggu uji di HP.
+- [x] 3. Level kedekatan: makin sering mengobrol, makin banyak dialog, ekspresi, dan kejutan. Sudah dibuat (5 level per karakter, poin dari chat, mampir harian, catatan, buka game, colek; dialog terbuka per level; ketik "kedekatan"). Sudah dicoba di HP; angka ambang level bisa disetel lagi nanti.
 
 ## Antrean ide
 - [ ] 5. Widget layar utama: rak mini dan jam bersama karakter.
