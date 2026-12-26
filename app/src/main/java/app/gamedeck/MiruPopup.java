@@ -241,6 +241,7 @@ final class MiruPopup extends FrameLayout {
         long now = System.currentTimeMillis();
         pokes = now - pokeAt < 3000 ? pokes + 1 : 1;
         pokeAt = now;
+        Bond.add(store, novaTapped, 1);
         (novaTapped == Persona.nova(store) ? av : (av2 != null ? av2 : av)).bounce();
         if (pokes >= 4) ending = true;
         MiruCue.Line pl = Persona.poke(novaTapped, Math.min(pokes, 4));

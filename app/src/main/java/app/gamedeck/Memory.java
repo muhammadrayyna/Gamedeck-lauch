@@ -114,6 +114,7 @@ final class Memory {
             l.add(note);
             while (l.size() > MAX) l.remove(0);
             saveNotes(s, l);
+            Bond.addMain(s, 3);
             if (nv) return t("B-baik, akan kuingat: \u201C", "O-okay, I'll remember: \u201C") + note + t("\u201D. Tersimpan di HP ini saja.", "\u201D. It's saved on this phone only.");
             return t("Oke, aku ingat! \u201C", "Okay, I'll remember! \u201C") + note + t("\u201D. Tersimpan di HP ini saja, tenang.", "\u201D. It's saved on this phone only, don't worry.");
         }
@@ -168,6 +169,8 @@ final class Memory {
             s.puts(STREAK, Long.toString(st));
             s.puts(DAY, today);
             s.puts(NEWDAY, "1");
+            Bond.addMain(s, 5);
+            Bond.add(s, !Persona.nova(s), 2);
         } catch (Throwable ignored) {
         }
     }

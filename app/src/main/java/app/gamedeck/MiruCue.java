@@ -87,7 +87,7 @@ final class MiruCue {
 
         void markShown() { lastPop = System.currentTimeMillis(); }
 
-        void noteLaunch(String label) { gameStart = System.currentTimeMillis(); gameLabel = label; }
+        void noteLaunch(String label) { Bond.addMain(s, 1); gameStart = System.currentTimeMillis(); gameLabel = label; }
 
         void noteResume() {
             pl("lastSeen", System.currentTimeMillis());
@@ -118,6 +118,12 @@ final class MiruCue {
             long now = System.currentTimeMillis();
             if (!urgent.isEmpty() && now - started > 3000) return urgent.remove(0);
             if (!s.getb("popOn", true)) return null;
+            if (now - started > 3000) {
+                boolean mn = Persona.nova(s);
+                List<Line> up = Bond.takeUpLines(s, mn);
+                if (up == null) up = Bond.takeUpLines(s, !mn);
+                if (up != null) return up;
+            }
             if (now - started < 8000 || now - lastPop < 45000) return null;
             Intent bi = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int temp = 0, pct = 100;
@@ -240,6 +246,7 @@ final class MiruCue {
             pool.add(of(L("Mau ganti suasana? Ketik \"ganti tema\" di chat.", "idle")));
             if (slot == 4) pool.add(of(L("Sudah larut… istirahat ya.", "mengantuk")));
             pool.addAll(Memory.ambient(s, rnd));
+            pool.addAll(Bond.ambient(s, rnd));
             if (games.size() >= 10) pool.add(of(L("Wah, ada " + games.size() + " game di rakmu. Banyak sekali.", "kaget")));
             for (String[] x : Lines.NOVA_IDLE) if (rnd.nextInt(3) == 0) pool.add(of(L(x[0], x[1])));
             return pool.get(rnd.nextInt(pool.size()));
@@ -265,6 +272,7 @@ final class MiruCue {
             pool.add(of(L(I18n.t("Mau ganti suasana? Ketik 'ganti tema' di chat-ku."), "idle"), L(I18n.t("Aku bisa memilihkan warna juga."), "senang")));
             if (slot == 4) pool.add(of(L(I18n.t("Sudah larut… jangan lupa istirahat."), "mengantuk")));
             pool.addAll(Memory.ambient(s, rnd));
+            pool.addAll(Bond.ambient(s, rnd));
             if (games.size() >= 10) pool.add(of(L(I18n.t("Wah, ada ") + games.size() + I18n.t(" game di rakmu! Banyak banget."), "kaget")));
             for (String[] x : Lines.MIRU_IDLE) if (rnd.nextInt(3) == 0) pool.add(of(L(x[0], x[1])));
             pool.add(of(L(Lines.MIRU_IDLE[rnd.nextInt(Lines.MIRU_IDLE.length)][0], "idle")));

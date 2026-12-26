@@ -22,6 +22,7 @@ import java.util.List;
  */
 final class MiruRoom extends FrameLayout {
     static final List<String[]> HIST = new ArrayList<>();
+    private TextView bondPill;
     private final Ui u;
     private final Store store;
     private final Runnable tick;
@@ -80,10 +81,18 @@ final class MiruRoom extends FrameLayout {
         addView(chipsH, clp);
 
         // atas: kembali
+        LinearLayout topRow = ui.hbox();
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = ui.tv("‹  " + Persona.name(store), 14, ui.text, true);
-        back.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(6));
+        back.setPadding(ui.dp(14), ui.dp(10), ui.dp(8), ui.dp(6));
         back.setOnClickListener(v -> dismiss());
-        addView(back, new LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
+        topRow.addView(back);
+        bondPill = ui.tv(Bond.badge(store), 10, ui.accent, true);
+        bondPill.setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3));
+        bondPill.setBackground(ui.rr(0x33FFFFFF, 10));
+        bondPill.setOnClickListener(v -> send(I18n.isEn() ? "closeness" : "kedekatan"));
+        topRow.addView(bondPill, ui.lpm(-2, -2, 0, 3, 0, 0));
+        addView(topRow, new LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
 
         // bawah: kolom ketik
         LinearLayout row = ui.hbox();
@@ -244,6 +253,6 @@ final class MiruRoom extends FrameLayout {
             if (er != null && eu == null) chv.emote(er);
         }
         final String out = r;
-        hd.postDelayed(() -> { botSay(out); fillChips(); }, 350);
+        hd.postDelayed(() -> { botSay(out); fillChips(); if (bondPill != null) bondPill.setText(I18n.t(Bond.badge(store))); }, 350);
     }
 }
