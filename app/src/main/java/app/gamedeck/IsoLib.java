@@ -62,6 +62,7 @@ public class IsoLib {
 
     private static volatile Map<String, Entry> live = new HashMap<>();
     public static volatile String lastError = "";
+    public static volatile String lastPath = "";
 
     private static String t(String id, String en) { return I18n.isEn() ? en : id; }
 
@@ -589,8 +590,11 @@ public class IsoLib {
             } catch (Throwable ignored) { }
             i = new Intent(Intent.ACTION_VIEW, Uri.fromFile(new File(path)));
             i.setClassName(emu, EMU_ACT);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // mulai PPSSPP dari awal supaya tidak memakai sesi lama
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            lastPath = path;
         } else {
+            lastPath = "";
             i = new Intent(Intent.ACTION_VIEW, du);
             i.setClassName(emu, EMU_ACT);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
