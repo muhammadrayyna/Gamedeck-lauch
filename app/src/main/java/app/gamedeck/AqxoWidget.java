@@ -102,7 +102,8 @@ public class AqxoWidget extends AppWidgetProvider {
                 continue;
             }
             GameInfo g = top.get(i);
-            Intent li = pm.getLaunchIntentForPackage(g.pkg);
+            Intent li = IsoLib.isIso(g.pkg) ? IsoLib.intent(c, g.pkg) : pm.getLaunchIntentForPackage(g.pkg);
+            if (li == null && IsoLib.isIso(g.pkg)) li = pm.getLaunchIntentForPackage(c.getPackageName());
             v.setViewVisibility(GID[i], android.view.View.VISIBLE);
             if (g.icon != null) v.setImageViewBitmap(GID[i], icon(g.icon, 84));
             if (li != null) {
