@@ -2881,7 +2881,6 @@ public class MainActivity extends Activity {
             return;
         }
         if (launching) return;
-        if (iso) toast("PSP: " + (IsoLib.lastPath.isEmpty() ? "content" : IsoLib.lastPath));
         launching = true;
         sfx.play("ok");
         startFocusIfNeeded();
