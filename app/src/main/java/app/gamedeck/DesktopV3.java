@@ -2766,13 +2766,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private boolean winAllApps;
     private int wsCat = 0;
     private static final String[] WS_CAT = {"Sistem", "Perangkat", "Personalisasi", "Aplikasi", "Akun", "Waktu & bahasa", "Panduan", "Profil", "Tentang & pembaruan"};
-    private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB", "\u2605"};
+    private static final String[] WS_GLY = {"\u25A3", "\u2735", "\u270E", "\u2637", "\u263A", "\u25F7", "\u21BB", "\u2605", "\u2605"};
 
     private String wsQuery = "";
     private Runnable wsRefresh;
     private EditText wsSearchEt;
-    private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 12, 13};
-    private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFFFF8A65, 0xFF8BE28B};
+    private static final int[] WS_ICO = {3, 4, 5, 6, 7, 8, 12, 11, 13};
+    private static final int[] WS_COL = {0xFF4FC3F7, 0xFF8C9CFF, 0xFFFFA14E, 0xFF6EA8FF, 0xFF3DD6B0, 0xFF59B7FF, 0xFFFF8A65, 0xFFE6B34E, 0xFF8BE28B};
     private static final String[] WS_KEY = {
             "Suara, efek suara, tampilan, baterai, penyimpanan, layar utama, intro",
             "Bluetooth, Wi-Fi, pencetak, gamepad",
