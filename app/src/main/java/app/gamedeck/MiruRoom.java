@@ -23,6 +23,8 @@ import java.util.List;
 final class MiruRoom extends FrameLayout {
     static final List<String[]> HIST = new ArrayList<>();
     private TextView bondPill;
+    private MiniGameView game;
+    private final Bot.Host host;
     private final Ui u;
     private final Store store;
     private final Runnable tick;
@@ -42,6 +44,7 @@ final class MiruRoom extends FrameLayout {
         this.u = ui;
         this.store = store;
         this.tick = tick;
+        this.host = host;
         this.bot = new Bot(c, store, host, after -> { dismiss(); after.run(); });
         setClickable(true);
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0B0D18, 0xFF1A1230, 0xFF2A1638}));
@@ -208,6 +211,7 @@ final class MiruRoom extends FrameLayout {
     }
 
     void dismiss() {
+        if (game != null) { game.close(); return; }
         hd.removeCallbacksAndMessages(null);
         animate().alpha(0f).setDuration(180).withEndAction(() -> {
             if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
@@ -233,6 +237,14 @@ final class MiruRoom extends FrameLayout {
         lp.bottomMargin = u.dp(6);
         log.addView(t, lp);
         logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void openGame(int kind) {
+        if (game != null) return;
+        android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(getWindowToken(), 0);
+        game = new MiniGameView(getContext(), u, store, host.games(), tick, () -> { game = null; fillChips(); if (bondPill != null) bondPill.setText(Bond.badge(store)); }, kind);
+        addView(game, new LayoutParams(-1, -1));
     }
 
     private void iconBubble(String pkg) {
@@ -273,6 +285,15 @@ final class MiruRoom extends FrameLayout {
         } else {
             String er = EmotionEngine.fromText(r);
             if (er != null && eu == null) chv.emote(er);
+        }
+        if (r.startsWith(Minigames.GAME)) {
+            int e = r.indexOf('\u0002', Minigames.GAME.length());
+            if (e > 0) {
+                String kd = r.substring(Minigames.GAME.length(), e);
+                r = r.substring(e + 1);
+                final int gk = kd.equals("rps") ? MiniGameView.RPS : kd.equals("icon") ? MiniGameView.ICON : kd.equals("quiz") ? MiniGameView.QUIZ : MiniGameView.MENU;
+                hd.postDelayed(() -> openGame(gk), 800);
+            }
         }
         final String out = r;
         hd.postDelayed(() -> { botSay(out); fillChips(); if (bondPill != null) bondPill.setText(I18n.t(Bond.badge(store))); }, 350);

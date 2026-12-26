@@ -52,7 +52,6 @@ final class Bot {
     private final Closer closer;
     private final java.util.Random rnd = new java.util.Random();
     private int guess = 0, tries = 0;
-    private final Minigames mg;
 
     private static final String[] JOKES = {
             "Kenapa laptop nggak pernah kedinginan? Karena banyak Windows-nya.",
@@ -74,7 +73,6 @@ final class Bot {
     private String cu() { String n = NameGate.get(store); return n.isEmpty() ? "" : ", " + n; }
 
     Bot(Context c, Store s, Host h, Closer closer) {
-        this.mg = new Minigames(s, h::games);
         this.ctx = c;
         this.store = s;
         this.host = h;
@@ -321,8 +319,6 @@ final class Bot {
 
     /** tombol saran dinamis untuk ruang obrolan */
     String[] chips() {
-        String[] gc = mg.chips();
-        if (gc != null) return gc;
         if (tourMode > 0) return new String[]{"Lanjut", "Ulang tur", "Selesai tur"};
         boolean con = store.geti("startMode", 0) == 1;
         return con
@@ -435,7 +431,7 @@ final class Bot {
 
     /** null bila perintah tidak dikenal */
     String reply(String raw) {
-        if (!mg.active()) Bond.addMain(store, 2);
+        Bond.addMain(store, 2);
         String r = reply0(raw);
         String up = Bond.takeUpChat(store);
         if (up != null) r = r == null ? up : r + "\n\n" + up;
@@ -443,7 +439,7 @@ final class Bot {
     }
 
     private String reply0(String raw) {
-        String mgr = mg.handle(raw);
+        String mgr = Minigames.handle(store, raw);
         if (mgr != null) return mgr;
         String bd = Bond.command(store, raw);
         if (bd != null) return bd;
