@@ -2902,7 +2902,7 @@ public class MainActivity extends Activity {
         };
         final int raw = introRaw(false);
         if (raw != 0) {
-            launchLayer = playIntroVideo(raw, 4500, go);
+            launchLayer = playIntroVideo(raw, 7500, go);
         } else {
             showLaunchOverlay(g);
             outer.postDelayed(go, 480);
