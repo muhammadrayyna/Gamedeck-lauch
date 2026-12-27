@@ -3410,6 +3410,14 @@ public class MainActivity extends Activity {
                 startActivityForResult(it, REQ_ISO2);
             } catch (Exception e) { toast(en ? "Folder picker unavailable." : "Pemilih folder tidak tersedia."); }
         });
+        labels.add((en ? "PPSSPP open mode: " : "Cara buka PPSSPP: ") + IsoLib.modeLabel(en));
+        acts.add(() -> {
+            int nm = (store.geti("iso_mode", 0) + 1) % 3;
+            store.puti("iso_mode", nm);
+            IsoLib.mode = nm;
+            toast((en ? "Open mode: " : "Cara buka: ") + IsoLib.modeLabel(en)
+                    + (en ? ". Tap a game to test; change again if it fails." : ". Coba ketuk game; ganti lagi kalau gagal."));
+        });
         if (IsoLib.hasRoots(store)) {
             labels.add(en ? "Rescan" : "Pindai ulang");
             acts.add(this::loadData);

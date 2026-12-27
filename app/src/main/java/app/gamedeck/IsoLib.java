@@ -69,6 +69,8 @@ public class IsoLib {
     public static volatile String lastError = "";
     public static volatile String lastPath = "";
     public static volatile boolean lastMissing = false;
+    /** 0 = otomatis, 1 = path file, 2 = URI konten (content://) */
+    public static volatile int mode = 0;
     private static volatile String lastEmuId = "org.ppsspp.ppsspp";
 
     private static String t(String id, String en) { return I18n.isEn() ? en : id; }
@@ -120,6 +122,7 @@ public class IsoLib {
 
     /** dipanggil dari GameRepo.load (di thread latar) */
     public static void append(Context c, Store s, GameRepo.Result r) {
+        mode = s.geti("iso_mode", 0);
         try {
             List<Entry> list = scan(c, s);
             Set<String> hid = s.getSet(HIDDEN);
@@ -615,8 +618,9 @@ public class IsoLib {
                     "PPSSPP is not installed. Install PPSSPP first, then tap this game again.");
             return null;
         }
-        // PPSSPP membaca path berkas dari data intent (URI content:// dibaca sebagai path salah),
-        // jadi kirim path nyata dari id dokumen: primary:Psp/GAME/x.iso -> /storage/emulated/0/Psp/GAME/x.iso
+        // Dua cara memberi game ke PPSSPP:
+        //  - path file (/storage/emulated/0/...): berjalan di PPSSPP lama yang masih boleh membaca penyimpanan langsung
+        //  - URI konten (content://): wajib di PPSSPP baru yang memakai akses penyimpanan terbatas (Android 11+)
         Uri du = Uri.parse(e.docUri);
         String path = null;
         try {
@@ -627,8 +631,9 @@ public class IsoLib {
                 path = vol.equals("primary") ? "/storage/emulated/0/" + rel : "/storage/" + vol + "/" + rel;
             }
         } catch (Throwable ignored) { }
+        boolean useContent = mode == 2 || (mode == 0 && (path == null || emuIsNew(c, emu)));
         Intent i;
-        if (path != null) {
+        if (!useContent && path != null) {
             try {
                 android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().build());
             } catch (Throwable ignored) { }
@@ -638,12 +643,34 @@ public class IsoLib {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             lastPath = path;
         } else {
-            lastPath = "";
             i = new Intent(Intent.ACTION_VIEW, du);
             i.setClassName(emu, EMU_ACT);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.setClipData(android.content.ClipData.newRawUri("game", du));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            try {
+                c.grantUriPermission(emu, du, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) { }
+            lastPath = "";
         }
         return i;
+    }
+
+    /** PPSSPP versi 1.16 ke atas (termasuk 2.x) memakai akses penyimpanan terbatas */
+    private static boolean emuIsNew(Context c, String emu) {
+        try {
+            String vn = c.getPackageManager().getPackageInfo(emu, 0).versionName;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\.(\\d+)").matcher(vn == null ? "" : vn);
+            if (m.find()) {
+                int ma = Integer.parseInt(m.group(1)), mi = Integer.parseInt(m.group(2));
+                return ma > 1 || mi >= 16;
+            }
+        } catch (Throwable ignored) { }
+        return true; // versi tidak terbaca: anggap baru
+    }
+
+    public static String modeLabel(boolean en) {
+        return mode == 1 ? (en ? "File path" : "Path file") : mode == 2 ? (en ? "Content URI" : "URI konten") : (en ? "Auto" : "Otomatis");
     }
 
     /** buka halaman PPSSPP di toko jika belum terpasang */
