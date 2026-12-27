@@ -34,8 +34,8 @@ final class MiruRoom extends FrameLayout {
     private final Avatar chv;
     private final EditText input;
     private final android.os.Handler hd = new android.os.Handler();
-    private final Flow chipsH;
-    private Flow chipRow;
+    private final HorizontalScrollView chipsH;
+    private LinearLayout chipRow;
     private final LinearLayout inputRow;
     private int sideMax = 0;
 
@@ -73,13 +73,14 @@ final class MiruRoom extends FrameLayout {
         addView(logScroll, llp);
 
         // perintah cepat: baris kecil di kiri bawah
-        // di sisi kanan bawah, turun baris bila tidak muat
-        chipsH = new Flow(c, ui.dp(6));
-        chipRow = chipsH;
+        chipsH = new HorizontalScrollView(c);
+        chipsH.setHorizontalScrollBarEnabled(false);
+        chipRow = ui.hbox();
         fillChips();
-        LayoutParams clp = new LayoutParams(ui.dp(220), -2, Gravity.END | Gravity.BOTTOM);
-        clp.rightMargin = ui.dp(14);
-        clp.bottomMargin = ui.dp(10);
+        chipsH.addView(chipRow);
+        LayoutParams clp = new LayoutParams(ui.dp(220), -2, Gravity.START | Gravity.BOTTOM);
+        clp.leftMargin = ui.dp(14);
+        clp.bottomMargin = ui.dp(54);
         addView(chipsH, clp);
 
         // atas: kembali
@@ -180,24 +181,19 @@ final class MiruRoom extends FrameLayout {
         rl.width = Math.max(u.dp(240), (w - bodyW) / 2 - u.dp(6));
         LayoutParams cl = (LayoutParams) chipsH.getLayoutParams();
         cl.width = sideMax;
-        // riwayat chat hanya di kolom kiri; kolom kanan khusus pintasan
-        LayoutParams ll = (LayoutParams) logScroll.getLayoutParams();
-        ll.width = sideMax + u.dp(10);
     }
 
     private void fillChips() {
         chipRow.removeAllViews();
         for (final String s : bot.chips()) {
             TextView t = u.tv(s, 11, u.text, false);
-            t.setPadding(u.dp(8), u.dp(7), u.dp(8), u.dp(7));
-            t.setGravity(Gravity.CENTER);
-            t.setSingleLine(true);
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.setBackground(u.rr(0x99000000, 14));
+            t.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
+            t.setBackground(u.rr(0x88000000, 14));
             t.setOnClickListener(v -> send(I18n.tr(s)));
             u.press(t);
-            chipRow.addView(t, new LayoutParams(-2, -2));
+            chipRow.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
         }
+        chipsH.scrollTo(0, 0);
     }
 
     private String greeting() {
@@ -279,42 +275,5 @@ final class MiruRoom extends FrameLayout {
         }
         final String out = r;
         hd.postDelayed(() -> { botSay(out); fillChips(); if (bondPill != null) bondPill.setText(I18n.t(Bond.badge(store))); }, 350);
-    }
-
-    /** pintasan dalam kisi dua kolom yang rapi, menempel di sisi kanan */
-    static final class Flow extends android.view.ViewGroup {
-        private final int gap;
-        Flow(android.content.Context c, int gap) { super(c); this.gap = gap; }
-
-        @Override protected void onMeasure(int wSpec, int hSpec) {
-            int maxW = MeasureSpec.getSize(wSpec);
-            int colW = (maxW - gap) / 2;
-            int n = getChildCount(), h = 0;
-            for (int i = 0; i < n; i += 2) {
-                int rowH = 0;
-                for (int j = i; j < Math.min(n, i + 2); j++) {
-                    View v = getChildAt(j);
-                    v.measure(MeasureSpec.makeMeasureSpec(colW, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED);
-                    rowH = Math.max(rowH, v.getMeasuredHeight());
-                }
-                for (int j = i; j < Math.min(n, i + 2); j++) {
-                    getChildAt(j).measure(MeasureSpec.makeMeasureSpec(colW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rowH, MeasureSpec.EXACTLY));
-                }
-                h += rowH + (i + 2 < n ? gap : 0);
-            }
-            setMeasuredDimension(maxW, h);
-        }
-
-        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            int maxW = r - l, colW = (maxW - gap) / 2, n = getChildCount(), y = 0;
-            for (int i = 0; i < n; i += 2) {
-                int rowH = getChildAt(i).getMeasuredHeight();
-                for (int j = i; j < Math.min(n, i + 2); j++) {
-                    int x = (j - i) * (colW + gap);
-                    getChildAt(j).layout(x, y, x + colW, y + rowH);
-                }
-                y += rowH + gap;
-            }
-        }
     }
 }
