@@ -49,6 +49,11 @@ import java.util.zip.Inflater;
 public class IsoLib {
     public static final String PREFIX = "iso:";
     static final String ROOTS = "iso_roots";
+    static final String ROOTS2 = "iso_roots_ps2";
+    static final String[] EXT_PSP = {".iso", ".cso", ".pbp"};
+    static final String[] EXT_PS2 = {".iso", ".chd", ".cso", ".gz", ".bin"};
+    private static final String PS2_EMU = "xyz.aethersx2.android";
+    private static final String PS2_ACT = "xyz.aethersx2.android.EmulationActivity";
     static final String HIDDEN = "iso_hidden";
     private static final int MAX_FILES = 400;
     private static final int MAX_DEPTH = 5;
@@ -56,13 +61,15 @@ public class IsoLib {
     private static final String EMU_ACT = "org.ppsspp.ppsspp.PpssppActivity";
 
     public static class Entry {
-        String pkg, docUri, name, title, id, icon;
+        String pkg, docUri, name, title, id, icon, plat = "psp";
         long size, mod;
     }
 
     private static volatile Map<String, Entry> live = new HashMap<>();
     public static volatile String lastError = "";
     public static volatile String lastPath = "";
+    public static volatile boolean lastMissing = false;
+    private static volatile String lastEmuId = "org.ppsspp.ppsspp";
 
     private static String t(String id, String en) { return I18n.isEn() ? en : id; }
 
@@ -70,24 +77,30 @@ public class IsoLib {
 
     // ------------------------------------------------------------ folders
 
-    public static boolean hasRoots(Store s) { return !s.getSet(ROOTS).isEmpty(); }
+    public static boolean hasRoots(Store s) { return !s.getSet(ROOTS).isEmpty() || !s.getSet(ROOTS2).isEmpty(); }
 
-    public static void addRoot(Context c, Store s, Uri tree) {
+    public static void addRoot(Context c, Store s, Uri tree) { addRoot(c, s, tree, "psp"); }
+
+    public static void addRoot(Context c, Store s, Uri tree, String plat) {
         try {
             c.getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (Exception ignored) { }
-        Set<String> r = s.getSet(ROOTS);
+        String key = plat.equals("ps2") ? ROOTS2 : ROOTS;
+        Set<String> r = s.getSet(key);
         r.add(tree.toString());
-        s.putSet(ROOTS, r);
+        s.putSet(key, r);
     }
 
     public static void clearRoots(Context c, Store s) {
-        for (String u : s.getSet(ROOTS)) {
+        Set<String> all = s.getSet(ROOTS);
+        all.addAll(s.getSet(ROOTS2));
+        for (String u : all) {
             try {
                 c.getContentResolver().releasePersistableUriPermission(Uri.parse(u), Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } catch (Exception ignored) { }
         }
         s.putSet(ROOTS, new HashSet<String>());
+        s.putSet(ROOTS2, new HashSet<String>());
         s.putSet(HIDDEN, new HashSet<String>());
         new File(c.getFilesDir(), "iso_index2.json").delete();
         live = new HashMap<>();
@@ -129,7 +142,7 @@ public class IsoLib {
     private static android.graphics.drawable.Drawable iconFor(Context c, Entry e) {
         Bitmap b = null;
         if (e.icon != null && !e.icon.isEmpty()) b = BitmapFactory.decodeFile(new File(iconDir(c), e.icon).getAbsolutePath());
-        if (b == null) b = placeholder(e.title);
+        if (b == null) b = placeholder(e.title, e.plat.equals("ps2") ? "PS2" : "PSP");
         return new BitmapDrawable(c.getResources(), b);
     }
 
@@ -139,7 +152,7 @@ public class IsoLib {
         return d;
     }
 
-    private static Bitmap placeholder(String title) {
+    private static Bitmap placeholder(String title, String label) {
         int n = 256;
         Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
@@ -158,7 +171,7 @@ public class IsoLib {
         cv.drawText(ch, n / 2f, n / 2f + 20, p);
         p.setTextSize(30);
         p.setAlpha(190);
-        cv.drawText("PSP", n / 2f, n - 26, p);
+        cv.drawText(label, n / 2f, n - 26, p);
         return b;
     }
 
@@ -182,17 +195,21 @@ public class IsoLib {
 
     private static List<Entry> scan(Context c, Store s) {
         List<Entry> out = new ArrayList<>();
-        Set<String> roots = s.getSet(ROOTS);
-        if (roots.isEmpty()) return out;
+        Set<String> roots = s.getSet(ROOTS), roots2 = s.getSet(ROOTS2);
+        if (roots.isEmpty() && roots2.isEmpty()) return out;
         Map<String, Entry> old = readIndex(c);
         ContentResolver cr = c.getContentResolver();
-        int[] count = {0};
-        Set<String> seen = new HashSet<>();
-        for (String r : roots) {
-            Uri tree = Uri.parse(r);
-            try {
-                walk(c, cr, tree, DocumentsContract.getTreeDocumentId(tree), 0, old, out, count, seen);
-            } catch (Throwable ignored) { }
+        for (int pass = 0; pass < 2; pass++) {
+            String plat = pass == 0 ? "psp" : "ps2";
+            Set<String> rs = pass == 0 ? roots : roots2;
+            int[] count = {0};
+            Set<String> seen = new HashSet<>();
+            for (String r : rs) {
+                Uri tree = Uri.parse(r);
+                try {
+                    walk(c, cr, tree, DocumentsContract.getTreeDocumentId(tree), plat, old, out, count, seen);
+                } catch (Throwable ignored) { }
+            }
         }
         writeIndex(c, out);
         // buang ikon yang tidak terpakai
@@ -205,7 +222,7 @@ public class IsoLib {
         return out;
     }
 
-    private static void walk(Context c, ContentResolver cr, Uri tree, String rootId, int depth,
+    private static void walk(Context c, ContentResolver cr, Uri tree, String rootId, String plat,
                              Map<String, Entry> old, List<Entry> out, int[] count, Set<String> seen) {
         ArrayDeque<String[]> q = new ArrayDeque<>();
         q.add(new String[]{rootId, "0"});
@@ -228,14 +245,17 @@ public class IsoLib {
                         continue;
                     }
                     String low = name.toLowerCase();
-                    if (!(low.endsWith(".iso") || low.endsWith(".cso") || low.endsWith(".pbp"))) continue;
+                    boolean okExt = false;
+                    for (String x : plat.equals("ps2") ? EXT_PS2 : EXT_PSP) if (low.endsWith(x)) okExt = true;
+                    if (!okExt) continue;
                     Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, id);
                     String key = doc.toString();
                     if (!seen.add(key)) continue;
                     count[0]++;
                     Entry e = old.get(key);
+                    if (e != null && !e.plat.equals(plat)) e = null;
                     if (e == null || e.size != size || e.mod != mod) {
-                        e = parse(c, cr, doc, name, size, mod);
+                        e = parse(c, cr, doc, name, size, mod, plat);
                     }
                     if (e != null) out.add(e);
                 }
@@ -252,16 +272,18 @@ public class IsoLib {
         return b.replace('_', ' ').trim();
     }
 
-    private static Entry parse(Context c, ContentResolver cr, Uri doc, String name, long size, long mod) {
+    private static Entry parse(Context c, ContentResolver cr, Uri doc, String name, long size, long mod, String plat) {
         Entry e = new Entry();
+        e.plat = plat;
         e.docUri = doc.toString();
-        e.pkg = PREFIX + Integer.toHexString(e.docUri.hashCode()) + Long.toHexString(size);
+        e.pkg = PREFIX + (plat.equals("ps2") ? "p2" : "") + Integer.toHexString(e.docUri.hashCode()) + Long.toHexString(size);
         e.name = name;
         e.size = size;
         e.mod = mod;
         e.title = baseName(name);
         e.id = "";
         e.icon = "";
+        if (plat.equals("ps2")) return e; // judul dari nama berkas, tanpa membaca isi
         ParcelFileDescriptor pfd = null;
         try {
             pfd = cr.openFileDescriptor(doc, "r");
@@ -517,6 +539,7 @@ public class IsoLib {
                 e.icon = o.optString("c");
                 e.size = o.optLong("s");
                 e.mod = o.optLong("m");
+                e.plat = o.optString("k", "psp");
                 m.put(e.docUri, e);
             }
         } catch (Throwable ignored) { }
@@ -536,6 +559,7 @@ public class IsoLib {
                 o.put("c", e.icon);
                 o.put("s", e.size);
                 o.put("m", e.mod);
+                o.put("k", e.plat);
                 a.put(o);
             }
             FileOutputStream fo = new FileOutputStream(new File(c.getFilesDir(), "iso_index2.json"));
@@ -565,8 +589,28 @@ public class IsoLib {
                     "This game was not found anymore. Open Add > ISO folder and rescan.");
             return null;
         }
+        lastMissing = false;
+        if (e.plat.equals("ps2")) {
+            boolean has = false;
+            try { c.getPackageManager().getPackageInfo(PS2_EMU, 0); has = true; } catch (Throwable ignored) { }
+            if (!has) {
+                lastMissing = true;
+                lastEmuId = PS2_EMU;
+                lastError = t("Emulator PS2 (NetherSX2 / AetherSX2) belum terpasang.", "The PS2 emulator (NetherSX2 / AetherSX2) is not installed.");
+                return null;
+            }
+            // NetherSX2/AetherSX2 membaca tambahan teks bootPath berupa URI dokumen (folder harus sama dengan folder game di emulator)
+            Intent p = new Intent(Intent.ACTION_MAIN);
+            p.setClassName(PS2_EMU, PS2_ACT);
+            p.putExtra("bootPath", e.docUri);
+            p.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            lastPath = "";
+            return p;
+        }
+        lastEmuId = "org.ppsspp.ppsspp";
         String emu = emulatorPkg(c);
         if (emu == null) {
+            lastMissing = true;
             lastError = t("PPSSPP belum terpasang. Pasang PPSSPP dulu, lalu ketuk game ini lagi.",
                     "PPSSPP is not installed. Install PPSSPP first, then tap this game again.");
             return null;
@@ -605,10 +649,10 @@ public class IsoLib {
     /** buka halaman PPSSPP di toko jika belum terpasang */
     public static void openStore(Activity a) {
         try {
-            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=org.ppsspp.ppsspp")));
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + lastEmuId)));
         } catch (Throwable t) {
             try {
-                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.ppsspp.org/download/")));
+                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(lastEmuId.equals(PS2_EMU) ? "https://nethersx2.com/" : "https://www.ppsspp.org/download/")));
             } catch (Throwable ignored) { }
         }
     }

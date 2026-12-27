@@ -2880,7 +2880,7 @@ public class MainActivity extends Activity {
         if (i == null) {
             if (iso) {
                 toast(IsoLib.lastError);
-                if (IsoLib.emulatorPkg(this) == null) IsoLib.openStore(this);
+                if (IsoLib.lastMissing) IsoLib.openStore(this);
             } else toast("Tidak bisa membuka " + g.label);
             return;
         }
@@ -3316,6 +3316,7 @@ public class MainActivity extends Activity {
     }
 
     private static final int REQ_ISO = 9202;
+    private static final int REQ_ISO2 = 9205;
     private static final int REQ_PACK_X = 9203;
     private static final int REQ_PACK_I = 9204;
     private boolean[] packGroups;
@@ -3399,6 +3400,16 @@ public class MainActivity extends Activity {
                 startActivityForResult(it, REQ_ISO);
             } catch (Exception e) { toast(en ? "Folder picker unavailable." : "Pemilih folder tidak tersedia."); }
         });
+        labels.add(en ? "Add PS2 folder (NetherSX2)" : "Tambah folder PS2 (NetherSX2)");
+        acts.add(() -> {
+            try {
+                Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                toast(en ? "Pick the SAME folder that is set as the game folder in NetherSX2." : "Pilih folder yang SAMA dengan folder game di NetherSX2.");
+                startActivityForResult(it, REQ_ISO2);
+            } catch (Exception e) { toast(en ? "Folder picker unavailable." : "Pemilih folder tidak tersedia."); }
+        });
         if (IsoLib.hasRoots(store)) {
             labels.add(en ? "Rescan" : "Pindai ulang");
             acts.add(this::loadData);
@@ -3410,7 +3421,7 @@ public class MainActivity extends Activity {
             acts.add(() -> { IsoLib.clearRoots(this, store); loadData(); });
         }
         new AlertDialog.Builder(this, R.style.GameDialog)
-                .setTitle(en ? "PSP games (ISO / CSO / PBP)" : "Game PSP (ISO / CSO / PBP)")
+                .setTitle(en ? "PSP / PS2 games" : "Game PSP / PS2")
                 .setItems(labels.toArray(new String[0]), (d, w) -> acts.get(w).run())
                 .setNegativeButton(I18n.t("Batal"), null)
                 .show();
@@ -3421,6 +3432,12 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, d);
         if (requestCode == REQ_PACK_X && resultCode == RESULT_OK && d != null && d.getData() != null) { packWrite(d.getData()); return; }
         if (requestCode == REQ_PACK_I && resultCode == RESULT_OK && d != null && d.getData() != null) { packRead(d.getData()); return; }
+        if (requestCode == REQ_ISO2 && resultCode == RESULT_OK && d != null && d.getData() != null) {
+            IsoLib.addRoot(this, store, d.getData(), "ps2");
+            toast(I18n.isEn() ? "Scanning folder…" : "Memindai folder…");
+            loadData();
+            return;
+        }
         if (requestCode == REQ_ISO && resultCode == RESULT_OK && d != null && d.getData() != null) {
             IsoLib.addRoot(this, store, d.getData());
             toast(I18n.isEn() ? "Scanning folder…" : "Memindai folder…");
