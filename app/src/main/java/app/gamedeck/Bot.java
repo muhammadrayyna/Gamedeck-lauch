@@ -53,7 +53,7 @@ final class Bot {
     private final java.util.Random rnd = new java.util.Random();
     private int guess = 0, tries = 0;
 
-    private static final String[] JOKES = {
+    static final String[] JOKES = {
             "Kenapa laptop nggak pernah kedinginan? Karena banyak Windows-nya.",
             "Game apa yang paling sabar? Loading.",
             "Kenapa HP nggak bisa tidur? Karena banyak notifikasi.",
@@ -479,8 +479,15 @@ final class Bot {
         if (I18n.isEn()) q0 = normEn(q0).replaceAll("\\s+", " ").trim();
         String mem = Memory.command(store, raw);
         if (mem != null) return mem;
+        String smart = Smart.handle(store, host.games(), raw, q0, rnd, NameGate.get(store));
+        if (smart != null) {
+            final GameInfo lg = Smart.launch;
+            if (lg != null) later(() -> closer.run(() -> host.launch(lg)));
+            return smart;
+        }
         String sp = Persona.special(store, q0, rnd, () -> later(() -> closer.run(host::rebuild)));
         if (sp != null) return sp;
+        Smart.note(raw.toLowerCase(Locale.ROOT));
         String core = replyCore(raw);
         if (core == null) {
             for (int i = 0; i < Lines.TALK_PAT.length; i++) {
@@ -490,6 +497,11 @@ final class Bot {
                 }
             }
         }
+        if (core == null) {
+            String fx = Smart.correct(q0);
+            if (fx != null) core = replyCore(fx);
+        }
+        if (core == null) return Smart.clarify(store, q0, rnd);
         return Persona.voice(store, core, rnd);
     }
 
