@@ -34,8 +34,8 @@ final class MiruRoom extends FrameLayout {
     private final Avatar chv;
     private final EditText input;
     private final android.os.Handler hd = new android.os.Handler();
-    private final HorizontalScrollView chipsH;
-    private LinearLayout chipRow;
+    private final Flow chipsH;
+    private Flow chipRow;
     private final LinearLayout inputRow;
     private int sideMax = 0;
 
@@ -73,14 +73,13 @@ final class MiruRoom extends FrameLayout {
         addView(logScroll, llp);
 
         // perintah cepat: baris kecil di kiri bawah
-        chipsH = new HorizontalScrollView(c);
-        chipsH.setHorizontalScrollBarEnabled(false);
-        chipRow = ui.hbox();
+        // di sisi kanan bawah, turun baris bila tidak muat
+        chipsH = new Flow(c, ui.dp(6));
+        chipRow = chipsH;
         fillChips();
-        chipsH.addView(chipRow);
-        LayoutParams clp = new LayoutParams(ui.dp(220), -2, Gravity.START | Gravity.BOTTOM);
-        clp.leftMargin = ui.dp(14);
-        clp.bottomMargin = ui.dp(54);
+        LayoutParams clp = new LayoutParams(ui.dp(220), -2, Gravity.END | Gravity.BOTTOM);
+        clp.rightMargin = ui.dp(14);
+        clp.bottomMargin = ui.dp(10);
         addView(chipsH, clp);
 
         // atas: kembali
@@ -191,9 +190,8 @@ final class MiruRoom extends FrameLayout {
             t.setBackground(u.rr(0x88000000, 14));
             t.setOnClickListener(v -> send(I18n.tr(s)));
             u.press(t);
-            chipRow.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
+            chipRow.addView(t, new LayoutParams(-2, -2));
         }
-        chipsH.scrollTo(0, 0);
     }
 
     private String greeting() {
@@ -275,5 +273,54 @@ final class MiruRoom extends FrameLayout {
         }
         final String out = r;
         hd.postDelayed(() -> { botSay(out); fillChips(); if (bondPill != null) bondPill.setText(I18n.t(Bond.badge(store))); }, 350);
+    }
+
+    /** baris yang membungkus ke bawah dan rata kanan */
+    static final class Flow extends android.view.ViewGroup {
+        private final int gap;
+        Flow(android.content.Context c, int gap) { super(c); this.gap = gap; }
+
+        void removeAllChips() { removeAllViews(); }
+
+        @Override protected void onMeasure(int wSpec, int hSpec) {
+            int maxW = MeasureSpec.getSize(wSpec);
+            int x = 0, rowH = 0, h = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                v.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED);
+                int cw = v.getMeasuredWidth(), ch = v.getMeasuredHeight();
+                if (x > 0 && x + cw > maxW) { h += rowH + gap; x = 0; rowH = 0; }
+                x += cw + gap;
+                rowH = Math.max(rowH, ch);
+            }
+            h += rowH;
+            setMeasuredDimension(maxW, h);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int maxW = r - l;
+            java.util.List<int[]> rows = new java.util.ArrayList<>(); // {firstIndex, count, width, height}
+            int x = 0, rowH = 0, first = 0, cnt = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                int cw = v.getMeasuredWidth(), ch = v.getMeasuredHeight();
+                if (cnt > 0 && x + cw > maxW) {
+                    rows.add(new int[]{first, cnt, x - gap, rowH});
+                    first = i; cnt = 0; x = 0; rowH = 0;
+                }
+                x += cw + gap; rowH = Math.max(rowH, ch); cnt++;
+            }
+            if (cnt > 0) rows.add(new int[]{first, cnt, x - gap, rowH});
+            int y = 0;
+            for (int[] row : rows) {
+                int px = maxW - row[2];
+                for (int i = row[0]; i < row[0] + row[1]; i++) {
+                    View v = getChildAt(i);
+                    v.layout(px, y, px + v.getMeasuredWidth(), y + v.getMeasuredHeight());
+                    px += v.getMeasuredWidth() + gap;
+                }
+                y += row[3] + gap;
+            }
+        }
     }
 }
