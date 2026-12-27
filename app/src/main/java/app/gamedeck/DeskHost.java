@@ -22,6 +22,7 @@ final class DeskHost {
         void settings();
         default View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) { return null; }
         default void reloadGames() { }
+        default void smartPanel() { }
         default void packExport() { }
         default void packImport() { }
         default void console() { }

@@ -474,6 +474,7 @@ public class MainActivity extends Activity {
             public void tool(int kind) { showTool(kind); }
             public void addApps() { pickGamesDialog(); }
             public void remind(int minutes, String text) { scheduleReminder(minutes, text); }
+            public void smartPanel() { SmartPanelUi.show(MainActivity.this, store); }
         }, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
     }
 
@@ -607,6 +608,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (fxWeb != null) fxWeb.onResume();
         launching = false;
+        if (PanelService.running()) PanelService.stop(this);
         clearLaunchLayer();
         endFocus();
         loadData();
@@ -1199,6 +1201,7 @@ public class MainActivity extends Activity {
                 }
                 public void launch(GameInfo g) { MainActivity.this.launch(g); }
                 public void reloadGames() { MainActivity.this.loadData(); }
+                public void smartPanel() { SmartPanelUi.show(MainActivity.this, store); }
                 public void packExport() { MainActivity.this.packExportDialog(); }
                 public void packImport() { MainActivity.this.packImportPick(); }
                 public void gameMenu(GameInfo g) {
@@ -2885,6 +2888,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (launching) return;
+        if (store.getb("sp_on", false) && PanelService.canDraw(this)) PanelService.start(this, g.label, false);
         launching = true;
         sfx.play("ok");
         startFocusIfNeeded();

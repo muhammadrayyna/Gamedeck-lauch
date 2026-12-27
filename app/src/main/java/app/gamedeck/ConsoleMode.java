@@ -2973,6 +2973,7 @@ final class ConsoleMode extends FrameLayout {
                 u.lpm(-1, -2, 0, 4, 0, 0));
         col.addView(sToggle("Petunjuk tombol", "Bilah petunjuk di kanan bawah", store.getb("con_hints", true), b -> { store.putb("con_hints", b); rebuildStage(); }),
                 u.lpm(-1, -2, 0, 6, 0, 0));
+        col.addView(sBtn("Smart Panel (crosshair di atas game)", false, () -> { closeSettings(); host.smartPanel(); }), u.lpm(-1, -2, 0, 14, 0, 0));
         col.addView(sBtn("Buka Pencapaian", false, () -> { closeSettings(); openAch(); }), u.lpm(-1, -2, 0, 14, 0, 0));
         col.addView(sBtn("Atur ulang pengaturan Konsol", false, () -> { resetSettings(); closeSettings(); rebuildStage(); setBackground(wallGradient()); }), u.lpm(-1, -2, 0, 14, 0, 0));
         col.addView(sBtn("Pindah ke mode Desktop", true, this::exit), u.lpm(-1, -2, 0, 10, 0, 0));

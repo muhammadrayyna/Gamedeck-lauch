@@ -40,6 +40,7 @@ final class Bot {
         void remind(int minutes, String text);
         /** perintah untuk layar Konsol: lib, ach, settings, user, random, rebuild, tab0..tab2, desktop, close */
         default void conCmd(String cmd) { }
+        default void smartPanel() { }
     }
 
     /** menutup ruang obrolan sebelum membuka halaman lain */
@@ -725,6 +726,10 @@ final class Bot {
             return applied("Bentuk ikon diganti.");
         }
 
+        if (has(q, "smart panel", "panel pintar", "crosshair", "croshair", "panel game", "panel di atas game")) {
+            later(() -> closer.run(host::smartPanel));
+            return I18n.isEn() ? "Opening Smart Panel settings." : "Membuka pengaturan Smart Panel.";
+        }
         if (has(q, "tambah aplikasi", "tambah app", "tambah game", "tambahkan aplikasi", "tambahkan game")) {
             later(() -> closer.run(host::addApps));
             return "Membuka daftar aplikasi yang bisa ditambahkan.";
