@@ -100,22 +100,23 @@ final class MiniGameView extends FrameLayout {
         LinearLayout body = u.hbox();
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
         left = new FrameLayout(c);
-        body.addView(left, new LinearLayout.LayoutParams(0, -1, 3f));
+        body.addView(left, new LinearLayout.LayoutParams(0, -1, 3.2f));
         stage = new FrameLayout(c);
         stage.setPadding(u.dp(6), u.dp(4), u.dp(16), u.dp(10));
-        body.addView(stage, new LinearLayout.LayoutParams(0, -1, 7f));
+        body.addView(stage, new LinearLayout.LayoutParams(0, -1, 6.8f));
 
         ch = AvatarFactory.make(c, s, u.accent);
         ch.setOnTapListener(() -> ch.bounce());
-        left.addView(ch.view(), new LayoutParams(u.dp(130), u.dp(232), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        left.addView(ch.view(), new LayoutParams(-1, -1, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         bubble = plain("", 13, 0xFFFFFFFF, false);
         bubble.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
         bubble.setBackground(u.rr(0xAA000000, 14));
         bubble.setAlpha(0f);
-        LayoutParams blp = new LayoutParams(-1, -2, Gravity.TOP);
-        blp.leftMargin = u.dp(12);
-        blp.rightMargin = u.dp(4);
-        blp.topMargin = u.dp(2);
+        // gelembung di bawah (di atas gaun gelap), supaya wajah karakter tidak tertutup
+        LayoutParams blp = new LayoutParams(-1, -2, Gravity.BOTTOM);
+        blp.leftMargin = u.dp(10);
+        blp.rightMargin = u.dp(6);
+        blp.bottomMargin = u.dp(14);
         left.addView(bubble, blp);
 
         setAlpha(0f);
@@ -266,26 +267,28 @@ final class MiniGameView extends FrameLayout {
             final int k = i + 1;
             LinearLayout card = u.vbox();
             card.setGravity(Gravity.CENTER);
-            card.setPadding(u.dp(8), u.dp(10), u.dp(8), u.dp(10));
-            GradientDrawable g = u.rr(0x22FFFFFF, 18);
+            card.setPadding(u.dp(8), u.dp(16), u.dp(8), u.dp(16));
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{(col[i] & 0x00FFFFFF) | 0x40000000, 0x22000000});
+            g.setCornerRadius(u.dp(20));
             g.setStroke(u.dp(2), col[i]);
             card.setBackground(g);
             if (i == 0) {
                 HandView hv = new HandView(c);
                 hv.set(1, col[i], 0xFF3A2410, false);
-                card.addView(hv, new LinearLayout.LayoutParams(u.dp(64), u.dp(64)));
+                card.addView(hv, new LinearLayout.LayoutParams(u.dp(76), u.dp(76)));
             } else {
-                TextView gl = plain(i == 1 ? "\uD83C\uDFAF" : "\uD83D\uDCA1", 38, 0xFFFFFFFF, false);
+                TextView gl = plain(i == 1 ? "\uD83C\uDFAF" : "\uD83D\uDCA1", 44, 0xFFFFFFFF, false);
                 gl.setGravity(Gravity.CENTER);
-                card.addView(gl, new LinearLayout.LayoutParams(u.dp(64), u.dp(64)));
+                card.addView(gl, new LinearLayout.LayoutParams(u.dp(76), u.dp(76)));
             }
-            TextView tt = plain(ti[i], 14, 0xFFFFFFFF, true);
+            TextView tt = plain(ti[i], 16, 0xFFFFFFFF, true);
             tt.setGravity(Gravity.CENTER);
-            card.addView(tt, u.lpm(-1, -2, 0, 4, 0, 2));
-            TextView ss = plain(su[i], 10, 0xCCFFFFFF, false);
+            card.addView(tt, u.lpm(-1, -2, 0, 8, 0, 4));
+            TextView ss = plain(su[i], 11, 0xCCFFFFFF, false);
             ss.setGravity(Gravity.CENTER);
-            card.addView(ss, u.lpm(-1, -2, 0, 0, 0, 4));
-            TextView rr = plain(rec[i], 11, col[i], true);
+            card.addView(ss, u.lpm(-1, -2, 4, 0, 4, 8));
+            TextView rr = plain(rec[i], 12, col[i], true);
             rr.setGravity(Gravity.CENTER);
             card.addView(rr);
             u.press(card);
