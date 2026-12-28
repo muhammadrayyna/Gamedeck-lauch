@@ -431,10 +431,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** lompat saat aplikasi dibuka dari dock (seperti Mac) */
     private void bounce(final View v) {
-        v.animate().cancel();
-        v.animate().translationY(-u.dp(18)).setDuration(170).setInterpolator(new DecelerateInterpolator())
-                .withEndAction(() -> v.animate().translationY(0f).setDuration(420)
-                        .setInterpolator(new android.view.animation.BounceInterpolator()).start()).start();
+        // animator terpisah supaya tidak membatalkan animasi skala dock
+        android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(v, View.TRANSLATION_Y, 0f, -u.dp(16), 0f, -u.dp(6), 0f);
+        a.setDuration(620);
+        a.start();
     }
 
     DesktopV3(Context c, Ui ui, Store store, DeskHost.Host host) {
@@ -3742,7 +3742,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         openOverlay(0x40000000);
         LinearLayout box = u.vbox();
         box.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(10));
-        GradientDrawable bg = u.rr(0xB0B7C6E4, 22);
+        GradientDrawable bg = u.rr(0xF0C3CEE4, 22);
         bg.setStroke(u.dp(1), 0x88FFFFFF);
         box.setBackground(bg);
         box.setElevation(u.dp(16));
@@ -3760,7 +3760,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         appGrid(res, "", cols, 40, 0xFF11131A, false);
         onType(et, () -> appGrid(res, et.getText().toString(), cols, 40, 0xFF11131A, false));
         int availH = Math.max(u.dp(140), getHeight() - insT - insB - topH - botH - u.dp(24));
-        LayoutParams lp = new LayoutParams(Math.min(u.dp(400), getWidth() - insL - insR - u.dp(40)), Math.min(availH, u.dp(300)));
+        LayoutParams lp = new LayoutParams(Math.min(u.dp(400), getWidth() - insL - insR - u.dp(40)), Math.min(availH, u.dp(360)));
         lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
         lp.topMargin = insT + topH + u.dp(12);
         overlay.addView(box, lp);
