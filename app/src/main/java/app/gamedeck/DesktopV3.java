@@ -97,7 +97,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         TextView grip;
         boolean min, max;
         int x, y, w, h;
-        float gx, gy;
     }
 
     /** bingkai jendela: menaikkan jendela ke depan saat disentuh di mana saja */
@@ -356,85 +355,35 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** dock dengan efek membesar mengikuti jari (gaya Mac) */
     private final class MagDock extends LinearLayout {
-        float downX, downY;
-        TextView tip;
         MagDock(Context c) {
             super(c);
             setOrientation(HORIZONTAL);
             setClipChildren(false);
             setClipToPadding(false);
         }
-        private void tipFor(View hit, float x) {
-            String name = hit == null || hit.getTag() == null ? null : String.valueOf(hit.getTag());
-            if (name == null) { hideTip(); return; }
-            if (tip == null) {
-                tip = u.tv("", 11, 0xFFFFFFFF, true);
-                tip.setPadding(u.dp(9), u.dp(4), u.dp(9), u.dp(4));
-                tip.setBackground(u.rr(0xE61C1E28, 8));
-                tip.setElevation(u.dp(12));
-                tip.setIncludeFontPadding(false);
-            }
-            if (tip.getParent() == null) DesktopV3.this.addView(tip, new LayoutParams(-2, -2));
-            if (!name.contentEquals(tip.getText())) tip.setText(I18n.t(name));
-            tip.bringToFront();
-            int[] a = new int[2];
-            hit.getLocationInWindow(a);
-            int[] b = new int[2];
-            DesktopV3.this.getLocationInWindow(b);
-            tip.measure(0, 0);
-            LayoutParams lp = (LayoutParams) tip.getLayoutParams();
-            lp.gravity = Gravity.TOP | Gravity.START;
-            lp.leftMargin = Math.max(u.dp(4), a[0] - b[0] + (int) (hit.getWidth() * hit.getScaleX() / 2f) - tip.getMeasuredWidth() / 2);
-            lp.topMargin = a[1] - b[1] - u.dp(8) - tip.getMeasuredHeight() - (int) (hit.getHeight() * (hit.getScaleY() - 1f));
-            tip.setLayoutParams(lp);
-            tip.setVisibility(VISIBLE);
-        }
-        void hideTip() { if (tip != null) tip.setVisibility(GONE); }
         @Override
         public boolean dispatchTouchEvent(MotionEvent e) {
             int a = e.getActionMasked();
-            if (a == MotionEvent.ACTION_DOWN) { downX = e.getX(); downY = e.getY(); }
             if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) {
                 float x = e.getX();
-                View hit = null;
-                float best = 1e9f;
                 for (int i = 0; i < getChildCount(); i++) {
                     View c = getChildAt(i);
                     float cx = c.getLeft() + c.getWidth() / 2f;
-                    float dd = Math.abs(x - cx);
-                    if (dd < best) { best = dd; hit = c; }
-                    float d = Math.min(1f, dd / u.dp(70));
-                    float k = (float) (0.5 + 0.5 * Math.cos(Math.PI * d));
-                    float s = 1f + 0.7f * k;
+                    float d = Math.abs(x - cx) / u.dp(48);
+                    float s = 1f + 0.6f * Math.max(0f, 1f - d);
                     c.setPivotX(c.getWidth() / 2f);
                     c.setPivotY(c.getHeight());
                     c.setScaleX(s);
                     c.setScaleY(s);
                 }
-                if (best > u.dp(40)) hit = null;
-                tipFor(hit, x);
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                hideTip();
                 for (int i = 0; i < getChildCount(); i++) {
-                    getChildAt(i).animate().scaleX(1f).scaleY(1f).setDuration(280)
+                    getChildAt(i).animate().scaleX(1f).scaleY(1f).setDuration(260)
                             .setInterpolator(new OvershootInterpolator(2.2f)).start();
-                }
-                if (a == MotionEvent.ACTION_UP && downY - e.getY() > u.dp(55)
-                        && Math.abs(e.getX() - downX) < u.dp(70)) {
-                    post(DesktopV3.this::missionControl);
-                    return true;
                 }
             }
             return super.dispatchTouchEvent(e);
         }
-    }
-
-    /** lompat saat aplikasi dibuka dari dock (seperti Mac) */
-    private void bounce(final View v) {
-        v.animate().cancel();
-        v.animate().translationY(-u.dp(18)).setDuration(170).setInterpolator(new DecelerateInterpolator())
-                .withEndAction(() -> v.animate().translationY(0f).setDuration(420)
-                        .setInterpolator(new android.view.animation.BounceInterpolator()).start()).start();
     }
 
     DesktopV3(Context c, Ui ui, Store store, DeskHost.Host host) {
@@ -3272,30 +3221,22 @@ final class DesktopV3 extends FrameLayout implements Shell {
         logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang AQXO", "Pengaturan…", "Mulai ulang"},
                 new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), host::settings, this::boot}));
         topBarV.addView(logo, u.lpm(-2, -1, 0, 0, 10, 0));
-        final Win fw = focused != null && !focused.min ? focused : null;
-        TextView appName = u.tv(fw != null ? TITLES[fw.page] : "AQXO", 12, 0xFFFFFFFF, true);
+        TextView appName = u.tv(focused != null && !focused.min ? TITLES[focused.page] : "AQXO", 12, 0xFFFFFFFF, true);
         appName.setIncludeFontPadding(false);
         appName.setGravity(Gravity.CENTER);
-        appName.setOnClickListener(v -> {
-            if (fw == null) menuAt(v, new String[]{I18n.t("Tentang AQXO"), I18n.t("Pengaturan…")},
-                    new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), host::settings});
-            else menuAt(v, new String[]{I18n.t("Tentang") + " " + I18n.t(TITLES[fw.page]), I18n.t("Sembunyikan"), I18n.t("Tutup") + " " + I18n.t(TITLES[fw.page])},
-                    new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), () -> minimize(fw), () -> close(fw)});
-        });
-        u.press(appName);
         topBarV.addView(appName, u.lpm(-2, -1, 0, 0, 12, 0));
         String[] names = {"Berkas", "Sunting", "Tampilan\u200B", "Jendela", "Bantuan"};
         final Runnable[][] acts = {
-                {() -> open(1), () -> open(5), this::reload, () -> { if (fw != null) close(fw); }},
+                {() -> open(1), () -> open(5), this::reload},
                 {host::random, host::settings},
                 {this::styleMenu},
-                {this::minimizeAll, this::closeAll, () -> open(4), this::missionControl, this::showApps},
+                {this::minimizeAll, this::closeAll, () -> open(4)},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
-                {"Buka Pustaka", "Buka Album", "Segarkan desktop", "Tutup jendela"},
+                {"Buka Pustaka", "Buka Album", "Segarkan desktop"},
                 {"Acak game", "Pengaturan…"},
                 {"Ganti gaya desktop…"},
-                {"Perkecil semua", "Tutup semua", "Studio", "Mission Control", "Launchpad"},
+                {"Perkecil semua", "Tutup semua", "Studio"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
             final int k = i;
@@ -3309,10 +3250,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         }
         topBarV.addView(new View(getContext()), u.lp(0, 1, 1f));
         topBarV.addView(u.tv(batteryText(), 11, 0xFFFFFFFF, false), u.lpm(-2, -2, 0, 0, 10, 0));
-        TextView mc = u.tv("▦", 14, 0xFFFFFFFF, true);
-        mc.setOnClickListener(v -> { host.tick(); missionControl(); });
-        u.press(mc);
-        topBarV.addView(mc, u.lpm(-2, -2, 0, 0, 10, 0));
         TextView sp = u.tv("⌕", 15, 0xFFFFFFFF, true);
         sp.setOnClickListener(v -> { host.tick(); showSpotlight(); });
         u.press(sp);
@@ -3343,21 +3280,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         View dot = new View(getContext());
         dot.setBackground(u.rr(showDot ? dotColor : 0x00000000, 2));
         item.addView(dot, u.lpm(u.dp(4), u.dp(4), 0, 2, 0, 0));
-        item.setTag(dockName(it));
-        item.setOnClickListener(v -> {
-            if (style == MAC && !(it instanceof Integer && find((Integer) it) != null)) bounce(v);
-            activate(it);
-        });
+        item.setOnClickListener(v -> activate(it));
         item.setOnLongClickListener(v -> {
             if (it instanceof GameInfo) host.gameMenu((GameInfo) it);
             return true;
         });
         return item;
-    }
-
-    private String dockName(Object it) {
-        if (it instanceof Integer) return TITLES[(Integer) it];
-        return ((GameInfo) it).label;
     }
 
     private void macDockContent() {
@@ -3369,8 +3297,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         first.setGravity(Gravity.CENTER_HORIZONTAL);
         first.addView(lp, new LinearLayout.LayoutParams(u.dp(34), u.dp(34)));
         first.addView(new View(getContext()), u.lpm(u.dp(4), u.dp(4), 0, 2, 0, 0));
-        first.setTag("Launchpad");
-        first.setOnClickListener(v -> { host.tick(); bounce(v); showApps(); });
+        first.setOnClickListener(v -> { host.tick(); showApps(); });
         dockRow.addView(first, u.lpm(-2, -2, 0, 0, 8, 0));
         List<Object> items = pinned(pins(3));
         for (int i = 0; i < items.size(); i++) {
@@ -3658,83 +3585,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void fadeIn(View v) {
         v.setAlpha(0f);
         v.animate().alpha(1f).setDuration(200).start();
-    }
-
-    // Mac: Mission Control — semua jendela terbuka sebagai kartu (geser ke atas di dock untuk membuka)
-    private void missionControl() {
-        openOverlay(0xDD090B12);
-        final LinearLayout box = u.vbox();
-        box.setGravity(Gravity.CENTER);
-        TextView head = u.tv("Mission Control", 13, 0xCCFFFFFF, true);
-        box.addView(head, u.lpm(-2, -2, 0, 0, 0, 10));
-        if (wins.isEmpty()) {
-            box.addView(u.tv("Belum ada jendela terbuka. Buka aplikasi dari dock.", 12, 0x99FFFFFF, false));
-        } else {
-            int n = wins.size();
-            int per = n <= 3 ? n : (n + 1) / 2;
-            int cw = Math.min(u.dp(190), (getWidth() - insL - insR - u.dp(80)) / Math.max(1, per) - u.dp(12));
-            int ch = cw * 3 / 4;
-            LinearLayout row = null;
-            for (int i = 0; i < n; i++) {
-                if (i % per == 0) {
-                    row = u.hbox();
-                    row.setGravity(Gravity.CENTER);
-                    box.addView(row, u.lpm(-2, -2, 0, 0, 0, 10));
-                }
-                final Win w = wins.get(i);
-                FrameLayout card = new FrameLayout(getContext());
-                GradientDrawable cg = u.rr(0xFF1A1D28, 12);
-                cg.setStroke(u.dp(w == focused && !w.min ? 2 : 1), w == focused && !w.min ? u.accent : 0x44FFFFFF);
-                card.setBackground(cg);
-                boolean shown = false;
-                if (!w.min && w.frame != null && w.frame.getWidth() > 0) {
-                    try {
-                        float sc = (float) cw / w.frame.getWidth();
-                        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(cw, Math.max(1, (int) (w.frame.getHeight() * sc)), android.graphics.Bitmap.Config.ARGB_8888);
-                        android.graphics.Canvas cv = new android.graphics.Canvas(bm);
-                        cv.scale(sc, sc);
-                        w.frame.draw(cv);
-                        ImageView iv = new ImageView(getContext());
-                        iv.setImageBitmap(bm);
-                        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                        iv.setPadding(u.dp(3), u.dp(3), u.dp(3), u.dp(3));
-                        card.addView(iv, new LayoutParams(-1, -1));
-                        shown = true;
-                    } catch (Throwable ignored) { }
-                }
-                if (!shown) {
-                    TextView gl = u.tv(GLYPH[w.page], 30, u.accent, true);
-                    gl.setGravity(Gravity.CENTER);
-                    card.addView(gl, new LayoutParams(-1, -1));
-                }
-                TextView x = u.tv("×", 14, 0xFF05060A, true);
-                x.setGravity(Gravity.CENTER);
-                GradientDrawable xg = new GradientDrawable();
-                xg.setShape(GradientDrawable.OVAL);
-                xg.setColor(0xFFFF5F57);
-                x.setBackground(xg);
-                x.setOnClickListener(v -> { host.tick(); close(w); missionControl(); });
-                card.addView(x, new LayoutParams(u.dp(22), u.dp(22), Gravity.TOP | Gravity.START));
-                card.setOnClickListener(v -> { closeOverlay(); host.tick(); if (w.min) restore(w); else focus(w); });
-                LinearLayout cell = u.vbox();
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.addView(card, new LinearLayout.LayoutParams(cw, ch));
-                TextView nm = u.tv(TITLES[w.page] + (w.min ? " · " + I18n.t("diperkecil") : ""), 11, 0xFFFFFFFF, true);
-                nm.setGravity(Gravity.CENTER);
-                cell.addView(nm, u.lpm(-2, -2, 0, 5, 0, 0));
-                row.addView(cell, u.lpm(-2, -2, 6, 0, 6, 0));
-            }
-        }
-        LayoutParams lp = new LayoutParams(-1, -1);
-        lp.leftMargin = insL + u.dp(30);
-        lp.rightMargin = insR + u.dp(30);
-        lp.topMargin = insT + topH + u.dp(6);
-        lp.bottomMargin = insB + botH + u.dp(6);
-        overlay.addView(box, lp);
-        box.setScaleX(1.1f);
-        box.setScaleY(1.1f);
-        box.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(EASE).start();
-        fadeIn(box);
     }
 
     // Mac: Launchpad layar penuh
@@ -4335,26 +4185,6 @@ final class DesktopV3 extends FrameLayout implements Shell {
         f.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(300).setInterpolator(EASE).withLayer().start();
     }
 
-    /** lampu lalu lintas Mac dengan simbol kecil di dalamnya */
-    private View dotG(int color, String glyph, final Runnable r) {
-        FrameLayout f = new FrameLayout(getContext());
-        TextView d = new TextView(getContext());
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        g.setColor(color);
-        g.setStroke(1, 0x33000000);
-        d.setBackground(g);
-        d.setText(glyph);
-        d.setTextSize(9);
-        d.setTextColor(0xB3000000);
-        d.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        d.setGravity(Gravity.CENTER);
-        d.setIncludeFontPadding(false);
-        f.addView(d, new LayoutParams(u.dp(14), u.dp(14), Gravity.CENTER));
-        f.setOnClickListener(v -> { host.tick(); r.run(); });
-        return f;
-    }
-
     private View dot(int color, final Runnable r) {
         FrameLayout f = new FrameLayout(getContext());
         View d = new View(getContext());
@@ -4383,9 +4213,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case MAC: {
                 t.setBackgroundColor(0x33FFFFFF);
                 t.setPadding(u.dp(6), 0, 0, 0);
-                t.addView(dotG(0xFFFF5F57, "×", () -> close(w)), new LinearLayout.LayoutParams(u.dp(26), -1));
-                t.addView(dotG(0xFFFEBC2E, "–", () -> minimize(w)), new LinearLayout.LayoutParams(u.dp(26), -1));
-                t.addView(dotG(0xFF28C840, "+", () -> toggleMax(w)), new LinearLayout.LayoutParams(u.dp(26), -1));
+                t.addView(dot(0xFFFF5F57, () -> close(w)), new LinearLayout.LayoutParams(u.dp(22), -1));
+                t.addView(dot(0xFFFEBC2E, () -> minimize(w)), new LinearLayout.LayoutParams(u.dp(22), -1));
+                t.addView(dot(0xFF28C840, () -> toggleMax(w)), new LinearLayout.LayoutParams(u.dp(22), -1));
                 TextView tt = u.tv(name, 12, u.text, true);
                 tt.setGravity(Gravity.CENTER);
                 t.addView(tt, u.lp(0, -2, 1f));
@@ -4570,25 +4400,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void minimize(final Win w) {
         w.min = true;
-        if (style == MAC && dockRow != null && dockRow.getWidth() > 0) {
-            // efek "genie" sederhana: jendela menyusut ke arah dock
-            int[] a = new int[2];
-            dockRow.getLocationInWindow(a);
-            int[] b = new int[2];
-            w.frame.getLocationInWindow(b);
-            float tx = a[0] + dockRow.getWidth() / 2f - (b[0] + w.frame.getWidth() / 2f);
-            float ty = a[1] + dockRow.getHeight() / 2f - (b[1] + w.frame.getHeight() / 2f);
-            w.gx = tx;
-            w.gy = ty;
-            w.frame.setPivotX(w.frame.getWidth() / 2f);
-            w.frame.setPivotY(w.frame.getHeight() / 2f);
-            w.frame.animate().alpha(0.1f).scaleX(0.08f).scaleY(0.04f).translationX(tx).translationY(ty).setDuration(340)
-                    .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
-                    .withEndAction(() -> w.frame.setVisibility(GONE)).start();
-        } else {
-            w.frame.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).translationY(u.dp(70)).setDuration(220)
-                    .setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f)).withEndAction(() -> w.frame.setVisibility(GONE)).start();
-        }
+        w.frame.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).translationY(u.dp(70)).setDuration(220)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator(1.4f)).withEndAction(() -> w.frame.setVisibility(GONE)).start();
         if (focused == w) {
             focused = null;
             for (int i = wins.size() - 1; i >= 0; i--) if (!wins.get(i).min) { focused = wins.get(i); break; }
@@ -4599,25 +4412,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void restore(Win w) {
         w.min = false;
         w.frame.setVisibility(VISIBLE);
-        if (style == MAC && (w.gx != 0f || w.gy != 0f)) {
-            w.frame.setAlpha(0.1f);
-            w.frame.setScaleX(0.08f);
-            w.frame.setScaleY(0.04f);
-            w.frame.setTranslationX(w.gx);
-            w.frame.setTranslationY(w.gy);
-            w.frame.animate().alpha(1f).scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setDuration(340)
-                    .setInterpolator(new OvershootInterpolator(0.8f)).withLayer().start();
-            w.gx = 0f;
-            w.gy = 0f;
-        } else {
-            w.frame.setAlpha(0f);
-            w.frame.setScaleX(0.88f);
-            w.frame.setScaleY(0.88f);
-            w.frame.setTranslationX(0f);
-            w.frame.setTranslationY(u.dp(50));
-            w.frame.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(280)
-                    .setInterpolator(EASE).withLayer().start();
-        }
+        w.frame.setAlpha(0f);
+        w.frame.setScaleX(0.88f);
+        w.frame.setScaleY(0.88f);
+        w.frame.setTranslationY(u.dp(50));
+        w.frame.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(280)
+                .setInterpolator(EASE).withLayer().start();
         focused = w;
         w.frame.bringToFront();
         chromeFront();
