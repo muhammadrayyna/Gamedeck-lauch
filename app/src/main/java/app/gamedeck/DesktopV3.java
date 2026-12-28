@@ -405,7 +405,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     if (dd < best) { best = dd; hit = c; }
                     float d = Math.min(1f, dd / u.dp(70));
                     float k = (float) (0.5 + 0.5 * Math.cos(Math.PI * d));
-                    float s = 1f;
+                    float s = 1f + 0.7f * k;
                     c.setPivotX(c.getWidth() / 2f);
                     c.setPivotY(c.getHeight());
                     c.setScaleX(s);
@@ -416,8 +416,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 hideTip();
                 for (int i = 0; i < getChildCount(); i++) {
-                    getChildAt(i).setScaleX(1f);
-                    getChildAt(i).setScaleY(1f);
+                    getChildAt(i).animate().scaleX(1f).scaleY(1f).setDuration(280)
+                            .setInterpolator(new OvershootInterpolator(2.2f)).start();
                 }
                 if (a == MotionEvent.ACTION_UP && downY - e.getY() > u.dp(55)
                         && Math.abs(e.getX() - downX) < u.dp(70)) {
