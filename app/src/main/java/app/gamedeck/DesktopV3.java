@@ -86,7 +86,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private int deskRows = 1, deskTotal = 0, selIdx = -1;
     private static final int[] SYSORD = {1, 2, 3, 5, 4, 8, 9, 6, 7, 10};
     private static final int[] WINORD = {1, 9, 8, 6};
-    private int[] sysOrd() { return style == WIN ? WINORD : SYSORD; }
+    /** Mac: ikon desktop hanya yang tidak ada di dock (Pustaka, Statistik, Fokus, Album ada di dock; Studio ada di Pengaturan) */
+    private static final int[] MACORD = {8, 9, 6, 7, 10};
+    private int[] sysOrd() { return style == WIN ? WINORD : style == MAC ? MACORD : SYSORD; }
     private static android.graphics.Bitmap FACE;
 
     private final class Win {
@@ -1673,7 +1675,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     /** item yang disematkan di dock: halaman sistem lalu beberapa game terbaru */
     private List<Object> pinned(int games) {
         List<Object> l = new ArrayList<>();
-        for (int p : new int[]{1, 2, 3, 5, 4}) l.add(p);
+        for (int p : style == MAC ? new int[]{1, 2, 3, 5} : new int[]{1, 2, 3, 5, 4}) l.add(p);
         List<GameInfo> g = new ArrayList<>(host.games());
         Collections.sort(g, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
         for (int i = 0; i < Math.min(games, g.size()); i++) l.add(g.get(i));
@@ -2972,6 +2974,17 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 u.press(row);
                 cats.addView(row, u.lpm(-1, -2, 0, 0, 0, 2));
             }
+            LinearLayout st = u.hbox();
+            st.setGravity(Gravity.CENTER_VERTICAL);
+            st.setPadding(u.dp(6), u.dp(5), u.dp(6), u.dp(5));
+            TextView stTile = u.tv("\u2726", 11, 0xFFFFFFFF, true);
+            stTile.setGravity(Gravity.CENTER);
+            stTile.setBackground(u.rr(0xFFB16CFF, 6));
+            st.addView(stTile, u.lpm(u.dp(22), u.dp(22), 0, 0, 9, 0));
+            st.addView(u.tv("Studio", 12.5f, u.text, false));
+            st.setOnClickListener(v -> { host.tick(); open(4); });
+            u.press(st);
+            cats.addView(st, u.lpm(-1, -2, 0, 6, 0, 2));
             wsPane(pane, refresh[0]);
         };
         wsRefresh = refresh[0];
@@ -3267,10 +3280,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void openPersonal() { wsCat = 2; openSettings(); }
 
-    private void openSettings() { if (style == WIN) open(6); else host.settings(); }
+    private void openSettings() { if (style == WIN || style == MAC) open(6); else host.settings(); }
 
     boolean openWinSettings() {
-        if (style != WIN) return false;
+        if (style != WIN && style != MAC) return false;
         open(6);
         return true;
     }
@@ -3413,7 +3426,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         logo.setIncludeFontPadding(false);
         logo.setGravity(Gravity.CENTER);
         logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang AQXO", "Pengaturan…", "Mulai ulang"},
-                new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), host::settings, this::boot}));
+                new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), this::openSettings, this::boot}));
         topBarV.addView(logo, u.lpm(-2, -1, 0, 0, 10, 0));
         final Win fw = focused != null && !focused.min ? focused : null;
         TextView appName = u.tv(fw != null ? TITLES[fw.page] : "AQXO", 12, 0xFFFFFFFF, true);
@@ -3421,7 +3434,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         appName.setGravity(Gravity.CENTER);
         appName.setOnClickListener(v -> {
             if (fw == null) menuAt(v, new String[]{I18n.t("Tentang AQXO"), I18n.t("Pengaturan…")},
-                    new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), host::settings});
+                    new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), this::openSettings});
             else menuAt(v, new String[]{I18n.t("Tentang") + " " + I18n.t(TITLES[fw.page]), I18n.t("Sembunyikan"), I18n.t("Tutup") + " " + I18n.t(TITLES[fw.page])},
                     new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), () -> minimize(fw), () -> close(fw)});
         });
@@ -3429,16 +3442,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         topBarV.addView(appName, u.lpm(-2, -1, 0, 0, 12, 0));
         String[] names = {"Berkas", "Sunting", "Tampilan\u200B", "Jendela", "Bantuan"};
         final Runnable[][] acts = {
-                {() -> open(1), () -> open(5), this::reload, () -> { if (fw != null) close(fw); }},
-                {host::random, host::settings},
+                {this::reload, () -> { if (fw != null) close(fw); }},
+                {host::random},
                 {this::styleMenu},
-                {this::minimizeAll, this::closeAll, () -> open(4), this::missionControl, this::showApps},
+                {this::minimizeAll, this::closeAll, this::missionControl},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
-                {"Buka Pustaka", "Buka Album", "Segarkan desktop", "Tutup jendela"},
-                {"Acak game", "Pengaturan…"},
+                {"Segarkan desktop", "Tutup jendela"},
+                {"Acak game"},
                 {"Ganti gaya desktop…"},
-                {"Perkecil semua", "Tutup semua", "Studio", "Mission Control", "Launchpad"},
+                {"Perkecil semua", "Tutup semua", "Mission Control"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
             final int k = i;
@@ -3454,15 +3467,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         topBarV.addView(u.tv(batteryText(), 11, 0xFFFFFFFF, false), u.lpm(-2, -2, 0, 0, 6, 0));
         topBarV.addView(new GIcon(getContext(), 23, 0xFFFFFFFF), u.lpm(u.dp(20), u.dp(13), 0, 0, 10, 0));
         topBarV.addView(new GIcon(getContext(), 22, 0xFFFFFFFF), u.lpm(u.dp(14), u.dp(14), 0, 0, 10, 0));
-        TextView mc = u.tv("▦", 14, 0xFFFFFFFF, true);
-        mc.setOnClickListener(v -> { host.tick(); missionControl(); });
-        u.press(mc);
-        topBarV.addView(mc, u.lpm(-2, -2, 0, 0, 10, 0));
         TextView sp = u.tv("⌕", 15, 0xFFFFFFFF, true);
         sp.setOnClickListener(v -> { host.tick(); showSpotlight(); });
         u.press(sp);
         topBarV.addView(sp, u.lpm(-2, -2, 0, 0, 10, 0));
-        TextView cc = u.tv("☰", 14, 0xFFFFFFFF, true);
+        TextView cc = u.tv("◐", 14, 0xFFFFFFFF, true);
         cc.setOnClickListener(v -> { host.tick(); host.quick(); });
         u.press(cc);
         topBarV.addView(cc, u.lpm(-2, -2, 0, 0, 10, 0));
@@ -3530,7 +3539,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         List<Object> items = pinned(pins(3));
         for (int i = 0; i < items.size(); i++) {
             Object it = items.get(i);
-            if (i == 5) {
+            if (i == 4) {
                 View sep = new View(getContext());
                 sep.setBackgroundColor(0x55FFFFFF);
                 dockRow.addView(sep, u.lpm(u.dp(1), u.dp(30), 0, 2, 8, 0));
