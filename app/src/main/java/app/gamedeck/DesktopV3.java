@@ -1634,6 +1634,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             boolean on = w == focused && !w.min;
             if (bg instanceof GradientDrawable) {
                 if (style == WIN) ((GradientDrawable) bg).setStroke(0, 0);
+                else if (style == MAC) ((GradientDrawable) bg).setStroke(u.dp(1), on ? 0x66FFFFFF : 0x33FFFFFF);
                 else ((GradientDrawable) bg).setStroke(u.dp(on ? 2 : 1), on ? u.accent : 0x44FFFFFF);
             }
             w.frame.setElevation(u.dp(on ? (style == MAC ? 28 : 16) : 6));
@@ -1793,7 +1794,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private final Runnable peekOff = () -> { barPeek = false; updateBar(); };
 
     private boolean anyMaxVisible() {
-        if (style != WIN) return false;
+        if (style != WIN && style != MAC) return false;
         for (Win w : wins) if (w.max && !w.min) return true;
         return false;
     }
@@ -1823,6 +1824,22 @@ final class DesktopV3 extends FrameLayout implements Shell {
         LayoutParams lp = new LayoutParams(u.dp(180), u.dp(22), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin = insB;
         addView(hit, lp);
+    }
+
+    /** Mac: layar penuh menyembunyikan menu bar dan dock; ketuk pegangan di bawah untuk memunculkannya sebentar */
+    private void macBars() {
+        if (dockRow == null || topBarV == null) return;
+        boolean fs = anyMaxVisible();
+        if (!fs) { barPeek = false; removeCallbacks(peekOff); }
+        boolean hide = fs && !barPeek;
+        topBarV.animate().translationY(hide ? -(topH + insT + u.dp(6)) : 0f).setDuration(220).setInterpolator(EASE).start();
+        dockRow.animate().translationY(hide ? u.dp(90) + insB : 0f).setDuration(220).setInterpolator(EASE).start();
+        if (barHandle == null) buildBarHandle();
+        barHandle.setVisibility(hide ? VISIBLE : GONE);
+        LayoutParams hl = (LayoutParams) barHandle.getLayoutParams();
+        if (hl.bottomMargin != insB) { hl.bottomMargin = insB; barHandle.setLayoutParams(hl); }
+        barHandle.bringToFront();
+        refitMax();
     }
 
     private void peekBar() {
@@ -2146,6 +2163,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void updateBar() {
+        if (style == MAC) { macBars(); return; }
         if (winBarView == null) return;
         boolean fs = anyMaxVisible();
         if (!fs) { barPeek = false; removeCallbacks(peekOff); }
@@ -4564,8 +4582,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         String name = TITLES[w.page];
         switch (style) {
             case MAC: {
-                t.setBackgroundColor(0x33FFFFFF);
-                t.setPadding(u.dp(6), 0, 0, 0);
+                t.setBackgroundColor(0x40000000);
+                t.setPadding(u.dp(8), 0, 0, 0);
                 t.addView(dotG(0xFFFF5F57, "×", () -> close(w)), new LinearLayout.LayoutParams(u.dp(26), -1));
                 t.addView(dotG(0xFFFEBC2E, "–", () -> minimize(w)), new LinearLayout.LayoutParams(u.dp(26), -1));
                 t.addView(dotG(0xFF28C840, "+", () -> toggleMax(w)), new LinearLayout.LayoutParams(u.dp(26), -1));
@@ -4632,7 +4650,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** jendela penuh dipasang ulang bila posisi/ukuran area berubah (mis. inset layar) */
     private void refitMax() {
-        if (style != WIN || winLayer.getHeight() <= 0) return;
+        if ((style != WIN && style != MAC) || winLayer.getHeight() <= 0) return;
         for (Win w : wins) {
             if (!w.max || w.frame == null) continue;
             LayoutParams cur = (LayoutParams) w.frame.getLayoutParams();
@@ -4646,7 +4664,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private LayoutParams frameParams(Win w) {
         LayoutParams lp;
-        if (w.max && style == WIN && winLayer.getHeight() > 0) {
+        if (w.max && (style == WIN || style == MAC) && winLayer.getHeight() > 0) {
             int[] a = new int[2], b = new int[2];
             getLocationInWindow(a);
             winLayer.getLocationInWindow(b);
@@ -4823,9 +4841,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         updateBar();
     }
 
+
     /** Windows: jendela penuh menutupi seluruh layar di atas bilah tugas; ukuran kecil bersudut bulat */
     private void winMaxLook(Win w) {
-        if (style != WIN || w.frame == null) return;
+        if ((style != WIN && style != MAC) || w.frame == null) return;
         WinFrame f = (WinFrame) w.frame;
         f.rad = w.max ? 0 : u.dp(winRadius());
         Drawable bg = f.getBackground();
