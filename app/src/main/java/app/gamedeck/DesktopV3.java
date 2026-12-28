@@ -112,6 +112,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN && win != null && win != focused) focus(win);
             return false;
         }
+        /** sentuhan di area kosong jendela tidak boleh menembus ke ikon di belakangnya */
+        @Override
+        public boolean onTouchEvent(MotionEvent e) { return true; }
     }
 
     /** ikon garis buatan sendiri (digambar dengan kanvas, tanpa font) */
@@ -520,7 +523,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         area.setPadding(insL + m, insT, insR + m, insB);
         setMargins(desk, leftW, topH + u.dp(6), 0, botH + u.dp(4));
         setMargins(charBox, leftW, topH + u.dp(6), 0, botH + u.dp(4));
-        setMargins(winLayer, leftW + u.dp(4), topH + u.dp(4), u.dp(4), botH + u.dp(4));
+        layoutWinLayer();
         // bilah penuh lebar ditempel di tepi aman
         for (View v : chrome) {
             LayoutParams lp = (LayoutParams) v.getLayoutParams();
@@ -1795,6 +1798,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private boolean barPeek, barDown;
     private final Runnable peekOff = () -> { barPeek = false; updateBar(); };
 
+    /** jendela layar penuh harus berada di dalam batas winLayer agar sentuhannya sampai; saat penuh, winLayer memenuhi area */
+    private void layoutWinLayer() {
+        if (anyMaxVisible()) setMargins(winLayer, 0, 0, 0, 0);
+        else setMargins(winLayer, leftW + u.dp(4), topH + u.dp(4), u.dp(4), botH + u.dp(4));
+    }
+
     private boolean anyMaxVisible() {
         if (style != WIN && style != MAC) return false;
         for (Win w : wins) if (w.max && !w.min) return true;
@@ -2165,6 +2174,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void updateBar() {
+        layoutWinLayer();
         if (style == MAC) { macBars(); return; }
         if (winBarView == null) return;
         boolean fs = anyMaxVisible();
@@ -4673,14 +4683,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private LayoutParams frameParams(Win w) {
         LayoutParams lp;
-        if (w.max && (style == WIN || style == MAC) && winLayer.getHeight() > 0) {
-            int[] a = new int[2], b = new int[2];
-            getLocationInWindow(a);
-            winLayer.getLocationInWindow(b);
-            lp = new LayoutParams(getWidth(), anyMaxVisible() ? getHeight() : winLayer.getHeight() + (b[1] - a[1]));
-            lp.leftMargin = a[0] - b[0];
-            lp.topMargin = a[1] - b[1];
-        } else if (w.max) {
+        if (w.max) {
             lp = new LayoutParams(-1, -1);
         } else {
             lp = new LayoutParams(w.w, w.h);

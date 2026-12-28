@@ -20,6 +20,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -52,6 +53,8 @@ final class FilesView extends FrameLayout {
     private final TextView pathTv;
     private final TextView backBtn, newBtn, addBtn;
     private Uri tree;
+    /** mode penyimpanan perangkat: menelusuri semua folder lewat java.io.File (butuh izin Akses semua berkas) */
+    private boolean local;
     private final List<String> ids = new ArrayList<>();
     private final List<String> names = new ArrayList<>();
     private View viewer;
@@ -140,11 +143,91 @@ final class FilesView extends FrameLayout {
         } catch (Exception e) { return uri; }
     }
 
+    private boolean hasAll() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) return android.os.Environment.isExternalStorageManager();
+        return c.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askAll() {
+        toast("Izinkan \"Akses semua berkas\" untuk AQXO, lalu kembali ke sini.");
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + c.getPackageName()));
+                c.startActivity(i);
+            } else if (c instanceof android.app.Activity) {
+                ((android.app.Activity) c).requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 9301);
+            }
+        } catch (Exception ex) {
+            try { c.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); } catch (Exception ignored) { }
+        }
+    }
+
+    private void openLocal(String path, String name) {
+        if (!hasAll()) { askAll(); return; }
+        File f = new File(path);
+        if (!f.isDirectory()) { toast("Folder tidak ditemukan."); return; }
+        tree = null;
+        local = true;
+        ids.clear();
+        names.clear();
+        File root = android.os.Environment.getExternalStorageDirectory();
+        ids.add(root.getAbsolutePath());
+        names.add("Penyimpanan");
+        if (!f.getAbsolutePath().equals(root.getAbsolutePath()) && f.getAbsolutePath().startsWith(root.getAbsolutePath())) {
+            ids.add(f.getAbsolutePath());
+            names.add(name);
+        }
+        refresh();
+    }
+
+    private String curLocal() { return local && !ids.isEmpty() ? ids.get(ids.size() - 1) : null; }
+
+    private List<Ent> queryLocal(String path) {
+        List<Ent> out = new ArrayList<>();
+        File[] fs = new File(path).listFiles();
+        if (fs != null) for (File f : fs) {
+            Ent e = new Ent();
+            e.id = f.getAbsolutePath();
+            e.name = f.getName();
+            e.dir = f.isDirectory();
+            e.size = f.length();
+            e.mod = f.lastModified();
+            String n = e.name.toLowerCase(Locale.ROOT);
+            int dot = n.lastIndexOf('.');
+            String ext = dot >= 0 ? n.substring(dot + 1) : "";
+            e.mime = e.dir ? DocumentsContract.Document.MIME_TYPE_DIR : android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            out.add(e);
+        }
+        Collections.sort(out, (a, b) -> a.dir != b.dir ? (a.dir ? -1 : 1) : a.name.compareToIgnoreCase(b.name));
+        return out;
+    }
+
     private void sidebar() {
         if (side == null) return;
         side.removeAllViews();
-        TextView h = u.tv("Favorit", 10, u.muted, true);
+        TextView h = u.tv("Perangkat", 10, u.muted, true);
         side.addView(h, u.lpm(-2, -2, 6, 0, 0, 4));
+        File ext = android.os.Environment.getExternalStorageDirectory();
+        String[][] fav = {{"Penyimpanan", ext.getAbsolutePath()}, {"Download", new File(ext, "Download").getAbsolutePath()},
+                {"DCIM", new File(ext, "DCIM").getAbsolutePath()}, {"Dokumen", new File(ext, "Documents").getAbsolutePath()},
+                {"Gambar", new File(ext, "Pictures").getAbsolutePath()}, {"Musik", new File(ext, "Music").getAbsolutePath()},
+                {"Film", new File(ext, "Movies").getAbsolutePath()}};
+        for (final String[] fv : fav) {
+            boolean on = local && curLocal() != null && curLocal().equals(fv[1]);
+            LinearLayout it = u.hbox();
+            it.setGravity(Gravity.CENTER_VERTICAL);
+            it.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
+            if (on) it.setBackground(u.rr(0x33FFFFFF, 7));
+            it.addView(u.tv("▤", 14, 0xFF4DA3FF, true), u.lpm(u.dp(20), -2, 0, 0, 6, 0));
+            TextView n = u.tv(fv[0], 12, u.text, false);
+            n.setSingleLine(true);
+            it.addView(n);
+            it.setOnClickListener(v -> openLocal(fv[1], fv[0]));
+            u.press(it);
+            side.addView(it, u.lpm(-1, -2, 0, 0, 0, 2));
+        }
+        TextView h2 = u.tv("Favorit", 10, u.muted, true);
+        side.addView(h2, u.lpm(-2, -2, 6, 8, 0, 4));
         for (final String r : roots()) {
             boolean on = tree != null && r.equals(tree.toString());
             LinearLayout it = u.hbox();
@@ -170,13 +253,16 @@ final class FilesView extends FrameLayout {
     private void refresh() {
         sidebar();
         list.removeAllViews();
-        final boolean home = tree == null;
+        final boolean home = tree == null && !local;
         backBtn.setVisibility(home ? GONE : VISIBLE);
         newBtn.setVisibility(home ? GONE : VISIBLE);
         addBtn.setVisibility(home ? VISIBLE : GONE);
         if (home) {
             pathTv.setText("Berkas");
             List<String> rs = roots();
+            LinearLayout lrow = row("▤", "Penyimpanan perangkat", "", true);
+            lrow.setOnClickListener(v -> openLocal(android.os.Environment.getExternalStorageDirectory().getAbsolutePath(), "Penyimpanan"));
+            list.addView(lrow);
             if (rs.isEmpty()) {
                 list.addView(u.tv("Belum ada folder. Ketuk \"Pilih folder\" lalu izinkan satu folder (misalnya DCIM, Download > subfolder, atau Documents).", 12, u.muted, false), u.lpm(-1, -2, 4, 10, 4, 0));
                 list.addView(u.tv("Catatan: Android 11 ke atas tidak mengizinkan memilih akar penyimpanan atau folder Download itu sendiri.", 11, u.muted, false), u.lpm(-1, -2, 4, 8, 4, 0));
@@ -212,8 +298,9 @@ final class FilesView extends FrameLayout {
         final int g = ++gen;
         final String parent = ids.get(ids.size() - 1);
         final Uri t = tree;
+        final boolean lc = local;
         new Thread(() -> {
-            final List<Ent> es = query(t, parent);
+            final List<Ent> es = lc ? queryLocal(parent) : query(t, parent);
             post(() -> { if (g == gen) fill(es); });
         }).start();
     }
@@ -313,6 +400,7 @@ final class FilesView extends FrameLayout {
 
     private void openRoot(String uri) {
         tree = Uri.parse(uri);
+        local = false;
         ids.clear();
         names.clear();
         ids.add(DocumentsContract.getTreeDocumentId(tree));
@@ -322,17 +410,17 @@ final class FilesView extends FrameLayout {
 
     private void up() {
         if (ids.size() > 1) { ids.remove(ids.size() - 1); names.remove(names.size() - 1); }
-        else { tree = null; ids.clear(); names.clear(); }
+        else { tree = null; local = false; ids.clear(); names.clear(); }
         refresh();
     }
 
     boolean back() {
         if (viewer != null) { closeViewer(); return true; }
-        if (tree != null) { up(); return true; }
+        if (tree != null || local) { up(); return true; }
         return false;
     }
 
-    private Uri docUri(String id) { return DocumentsContract.buildDocumentUriUsingTree(tree, id); }
+    private Uri docUri(String id) { return local ? Uri.fromFile(new File(id)) : DocumentsContract.buildDocumentUriUsingTree(tree, id); }
 
     private void toast(String s) { I18n.makeText(c, s, Toast.LENGTH_SHORT).show(); }
 
@@ -350,6 +438,7 @@ final class FilesView extends FrameLayout {
 
     private void external(Uri d, String mime) {
         try {
+            if ("file".equals(d.getScheme())) android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().build());
             Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(d, mime == null ? "*/*" : mime)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             c.startActivity(i);
@@ -424,12 +513,18 @@ final class FilesView extends FrameLayout {
             String s = it[w];
             if (s.startsWith("Buka")) external(d, e.mime);
             else if (s.equals("Ganti nama")) ask("Ganti nama", e.name, n -> {
-                try { DocumentsContract.renameDocument(c.getContentResolver(), d, n); } catch (Exception ex) { toast("Gagal mengganti nama."); }
+                try {
+                    if (local) { if (!new File(e.id).renameTo(new File(new File(e.id).getParentFile(), n))) toast("Gagal mengganti nama."); }
+                    else DocumentsContract.renameDocument(c.getContentResolver(), d, n);
+                } catch (Exception ex) { toast("Gagal mengganti nama."); }
                 refresh();
             });
             else new AlertDialog.Builder(c, R.style.GameDialog).setTitle(I18n.t("Hapus ") + e.name + "?")
                     .setPositiveButton(I18n.t("Hapus"), (d2, w2) -> {
-                        try { DocumentsContract.deleteDocument(c.getContentResolver(), d); } catch (Exception ex) { toast("Gagal menghapus."); }
+                        try {
+                            if (local) { if (!delRec(new File(e.id))) toast("Gagal menghapus."); }
+                            else DocumentsContract.deleteDocument(c.getContentResolver(), d);
+                        } catch (Exception ex) { toast("Gagal menghapus."); }
                         refresh();
                     }).setNegativeButton(I18n.t("Batal"), null).show();
         }).show();
@@ -446,7 +541,18 @@ final class FilesView extends FrameLayout {
                 .setNegativeButton(I18n.t("Batal"), null).show();
     }
 
+    private boolean delRec(File f) {
+        File[] ch = f.listFiles();
+        if (ch != null) for (File x : ch) if (!delRec(x)) return false;
+        return f.delete();
+    }
+
     private void newFolder() {
+        if (local && curLocal() != null) {
+            final String base = curLocal();
+            ask("Folder baru", "", n -> { if (!new File(base, n).mkdirs()) toast("Gagal membuat folder."); refresh(); });
+            return;
+        }
         if (tree == null) return;
         final Uri parent = docUri(ids.get(ids.size() - 1));
         ask("Folder baru", "", n -> {
