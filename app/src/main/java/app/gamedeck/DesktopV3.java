@@ -3581,6 +3581,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void openOverlay(int scrimColor) {
+        gridTab = 0;
         stopQsRx();
         overlay.removeAllViews();
         overlay.setVisibility(VISIBLE);
@@ -3612,11 +3613,15 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     /** kisi ikon aplikasi untuk peluncur (Launchpad, Aktivitas, Chromebook, menu Start) */
+    /** tab Launchpad: 0 semua, 1 game, 2 aplikasi lain */
+    private int gridTab;
+
     private void appGrid(LinearLayout res, String q, int cols, int icon, int textColor, boolean header) {
         res.removeAllViews();
         String s = q.trim().toLowerCase();
-        List<GameInfo> src = new ArrayList<>(deskGames());
-        if (!s.isEmpty() || style != WIN || winAllApps) src.addAll(host.others());
+        List<GameInfo> src = new ArrayList<>();
+        if (gridTab != 2) src.addAll(deskGames());
+        if ((!s.isEmpty() || style != WIN || winAllApps) && gridTab != 1) src.addAll(host.others());
         if (header) res.addView(u.tv(s.isEmpty() ? "GAME" : "HASIL", 10, u.muted, true), u.lpm(-2, -2, 2, 0, 0, 4));
         LinearLayout row = null;
         int n = 0;
@@ -3757,8 +3762,27 @@ final class DesktopV3 extends FrameLayout implements Shell {
         sv.addView(res);
         box.addView(sv, u.lp(-1, 0, 1f));
         final int cols = 5;
-        appGrid(res, "", cols, 40, 0xFF11131A, false);
-        onType(et, () -> appGrid(res, et.getText().toString(), cols, 40, 0xFF11131A, false));
+        gridTab = 0;
+        final Runnable[] redo = new Runnable[1];
+        final LinearLayout tabs = u.hbox();
+        final String[] tn = {"Semua", "Game", "Lainnya"};
+        final TextView[] tv = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            tv[i] = u.tv(tn[i], 11, 0xFF11131A, true);
+            tv[i].setPadding(u.dp(12), u.dp(4), u.dp(12), u.dp(4));
+            tv[i].setOnClickListener(v -> {
+                gridTab = k;
+                for (int j = 0; j < 3; j++) tv[j].setBackground(u.rr(j == k ? 0x88FFFFFF : 0x22FFFFFF, 12));
+                redo[0].run();
+            });
+            tabs.addView(tv[i], u.lpm(-2, -2, 0, 0, 6, 0));
+        }
+        for (int j = 0; j < 3; j++) tv[j].setBackground(u.rr(j == 0 ? 0x88FFFFFF : 0x22FFFFFF, 12));
+        box.addView(tabs, 2, u.lpm(-2, -2, 0, 0, 0, 6));
+        redo[0] = () -> appGrid(res, et.getText().toString(), cols, 40, 0xFF11131A, false);
+        redo[0].run();
+        onType(et, redo[0]);
         int availH = Math.max(u.dp(140), getHeight() - insT - insB - topH - botH - u.dp(24));
         LayoutParams lp = new LayoutParams(Math.min(u.dp(400), getWidth() - insL - insR - u.dp(40)), Math.min(availH, u.dp(360)));
         lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
@@ -4555,7 +4579,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
             case 8: v = new BrowserView(getContext(), u, store); break;
             case 6: v = winSettings(); break;
-            case 9: v = style == WIN ? new WinExplorer(getContext(), u) : new FilesView(getContext(), u, store, host::pickFolder); break;
+            case 9:
+                if (style == WIN) v = new WinExplorer(getContext(), u);
+                else { FilesView fv = new FilesView(getContext(), u, store, host::pickFolder); fv.grid = style == MAC; v = fv; }
+                break;
             default:
                 v = new AlbumPage(getContext(), u, new AlbumPage.Host() {
                     public boolean granted() { return host.mediaGranted(); }

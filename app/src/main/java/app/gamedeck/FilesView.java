@@ -56,6 +56,8 @@ final class FilesView extends FrameLayout {
     private final List<String> names = new ArrayList<>();
     private View viewer;
     private int gen;
+    /** tampilan kisi ikon ala Finder (dipakai gaya Mac) */
+    boolean grid;
 
     FilesView(Context ctx, Ui ui, Store st, Host h) {
         super(ctx);
@@ -183,8 +185,25 @@ final class FilesView extends FrameLayout {
     private void fill(List<Ent> es) {
         list.removeAllViews();
         if (es.isEmpty()) list.addView(u.tv("Folder kosong.", 12, u.muted, false), u.lpm(-1, -2, 4, 10, 4, 0));
+        LinearLayout grow = null;
+        int gn = 0;
+        final int gcols = 4;
         for (final Ent e : es) {
             String sub = e.dir ? "" : size(e.size);
+            if (grid) {
+                if (gn % gcols == 0) {
+                    grow = u.hbox();
+                    list.addView(grow, u.lpm(-1, -2, 0, 0, 0, 6));
+                }
+                gn++;
+                LinearLayout tile = tile(e.dir ? "▤" : e.mime != null && e.mime.startsWith("image/") ? "▨" : "▫", e.name, e.dir);
+                tile.setOnClickListener(v -> {
+                    if (e.dir) { ids.add(e.id); names.add(e.name); refresh(); } else open(e);
+                });
+                tile.setOnLongClickListener(v -> { menu(e); return true; });
+                grow.addView(tile, new LinearLayout.LayoutParams(0, -2, 1f));
+                continue;
+            }
             LinearLayout row = row(e.dir ? "▤" : e.mime != null && e.mime.startsWith("image/") ? "▨" : "▫", e.name, sub, e.dir);
             row.setOnClickListener(v -> {
                 if (e.dir) { ids.add(e.id); names.add(e.name); refresh(); } else open(e);
@@ -192,6 +211,23 @@ final class FilesView extends FrameLayout {
             row.setOnLongClickListener(v -> { menu(e); return true; });
             list.addView(row);
         }
+    }
+
+    private LinearLayout tile(String glyph, String name, boolean dir) {
+        LinearLayout t = u.vbox();
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(u.dp(3), u.dp(6), u.dp(3), u.dp(6));
+        TextView g = u.tv(glyph, 30, dir ? u.accent : u.muted, true);
+        g.setGravity(Gravity.CENTER);
+        t.addView(g, new LinearLayout.LayoutParams(-2, -2));
+        TextView n = u.tv(name, 10.5f, u.text, false);
+        n.setMaxLines(2);
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        n.setGravity(Gravity.CENTER);
+        t.addView(n, u.lpm(-1, -2, 0, 2, 0, 0));
+        t.setBackground(u.rr(0x0DFFFFFF, 8));
+        u.press(t);
+        return t;
     }
 
     private LinearLayout row(String glyph, String name, String sub, boolean dir) {
