@@ -59,9 +59,14 @@ final class FilesView extends FrameLayout {
     /** tampilan kisi ikon ala Finder (dipakai gaya Mac) */
     boolean grid;
 
-    FilesView(Context ctx, Ui ui, Store st, Host h) {
+    private LinearLayout side;
+
+    FilesView(Context ctx, Ui ui, Store st, Host h) { this(ctx, ui, st, h, false); }
+
+    FilesView(Context ctx, Ui ui, Store st, Host h, boolean mac) {
         super(ctx);
         c = ctx; u = ui; store = st; host = h;
+        grid = mac;
         LinearLayout col = u.vbox();
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -84,7 +89,22 @@ final class FilesView extends FrameLayout {
         list = u.vbox();
         sv.addView(list);
         col.addView(sv, u.lp(-1, 0, 1f));
-        addView(col, new LayoutParams(-1, -1));
+        if (mac) {
+            LinearLayout both = u.hbox();
+            side = u.vbox();
+            side.setPadding(u.dp(8), u.dp(8), u.dp(6), u.dp(6));
+            side.setBackgroundColor(0x33000000);
+            ScrollView ss = new ScrollView(c);
+            ss.setVerticalScrollBarEnabled(false);
+            ss.addView(side);
+            both.addView(ss, new LinearLayout.LayoutParams(u.dp(118), -1));
+            both.addView(col, u.lpm(0, -1, 0, 0, 0, 0));
+            ((LinearLayout.LayoutParams) col.getLayoutParams()).weight = 1f;
+            col.setPadding(u.dp(8), u.dp(4), u.dp(4), u.dp(2));
+            addView(both, new LayoutParams(-1, -1));
+        } else {
+            addView(col, new LayoutParams(-1, -1));
+        }
         refresh();
     }
 
@@ -120,7 +140,35 @@ final class FilesView extends FrameLayout {
         } catch (Exception e) { return uri; }
     }
 
+    private void sidebar() {
+        if (side == null) return;
+        side.removeAllViews();
+        TextView h = u.tv("Favorit", 10, u.muted, true);
+        side.addView(h, u.lpm(-2, -2, 6, 0, 0, 4));
+        for (final String r : roots()) {
+            boolean on = tree != null && r.equals(tree.toString());
+            LinearLayout it = u.hbox();
+            it.setGravity(Gravity.CENTER_VERTICAL);
+            it.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
+            if (on) it.setBackground(u.rr(0x33FFFFFF, 7));
+            it.addView(u.tv("▤", 14, 0xFF4DA3FF, true), u.lpm(u.dp(20), -2, 0, 0, 6, 0));
+            TextView n = u.tv(rootName(r), 12, u.text, false);
+            n.setSingleLine(true);
+            n.setEllipsize(TextUtils.TruncateAt.END);
+            it.addView(n);
+            it.setOnClickListener(v -> openRoot(r));
+            u.press(it);
+            side.addView(it, u.lpm(-1, -2, 0, 0, 0, 2));
+        }
+        TextView add = u.tv("＋ Pilih folder", 11.5f, 0xFF4DA3FF, true);
+        add.setPadding(u.dp(6), u.dp(8), u.dp(6), u.dp(8));
+        add.setOnClickListener(v -> host.pickFolder());
+        u.press(add);
+        side.addView(add);
+    }
+
     private void refresh() {
+        sidebar();
         list.removeAllViews();
         final boolean home = tree == null;
         backBtn.setVisibility(home ? GONE : VISIBLE);
@@ -133,7 +181,17 @@ final class FilesView extends FrameLayout {
                 list.addView(u.tv("Belum ada folder. Ketuk \"Pilih folder\" lalu izinkan satu folder (misalnya DCIM, Download > subfolder, atau Documents).", 12, u.muted, false), u.lpm(-1, -2, 4, 10, 4, 0));
                 list.addView(u.tv("Catatan: Android 11 ke atas tidak mengizinkan memilih akar penyimpanan atau folder Download itu sendiri.", 11, u.muted, false), u.lpm(-1, -2, 4, 8, 4, 0));
             }
+            LinearLayout hrow = null;
+            int hn = 0;
             for (final String r : rs) {
+                if (grid) {
+                    if (hn % 4 == 0) { hrow = u.hbox(); list.addView(hrow, u.lpm(-1, -2, 0, 0, 0, 6)); }
+                    hn++;
+                    LinearLayout tl = tile("▤", rootName(r), true);
+                    tl.setOnClickListener(v -> openRoot(r));
+                    hrow.addView(tl, new LinearLayout.LayoutParams(0, -2, 1f));
+                    continue;
+                }
                 LinearLayout row = row("▤", rootName(r), "", true);
                 row.setOnClickListener(v -> openRoot(r));
                 row.setOnLongClickListener(v -> {

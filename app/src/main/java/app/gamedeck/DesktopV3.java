@@ -4380,7 +4380,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (style == CLS) {
             f.setBackground(bevel(true));
         } else {
-            GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : 0xF40E1016), (lock && w.max) ? 0 : winRadius());
+            GradientDrawable bg = u.rr(winAlpha(style == CHR ? 0xFA14161C : style == MAC ? 0xF51F2024 : 0xF40E1016), (lock && w.max) ? 0 : winRadius());
             if (style != WIN) bg.setStroke(u.dp(1), 0x44FFFFFF);
             f.setBackground(bg);
         }
@@ -4647,7 +4647,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case 6: v = winSettings(); break;
             case 9:
                 if (style == WIN) v = new WinExplorer(getContext(), u);
-                else { FilesView fv = new FilesView(getContext(), u, store, host::pickFolder); fv.grid = style == MAC; v = fv; }
+                else v = new FilesView(getContext(), u, store, host::pickFolder, style == MAC);
                 break;
             default:
                 v = new AlbumPage(getContext(), u, new AlbumPage.Host() {
