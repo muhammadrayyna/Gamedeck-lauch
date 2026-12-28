@@ -405,7 +405,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     if (dd < best) { best = dd; hit = c; }
                     float d = Math.min(1f, dd / u.dp(70));
                     float k = (float) (0.5 + 0.5 * Math.cos(Math.PI * d));
-                    float s = 1f + 0.7f * k;
+                    float s = 1f;
                     c.setPivotX(c.getWidth() / 2f);
                     c.setPivotY(c.getHeight());
                     c.setScaleX(s);
@@ -416,8 +416,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 hideTip();
                 for (int i = 0; i < getChildCount(); i++) {
-                    getChildAt(i).animate().scaleX(1f).scaleY(1f).setDuration(280)
-                            .setInterpolator(new OvershootInterpolator(2.2f)).start();
+                    getChildAt(i).setScaleX(1f);
+                    getChildAt(i).setScaleY(1f);
                 }
                 if (a == MotionEvent.ACTION_UP && downY - e.getY() > u.dp(55)
                         && Math.abs(e.getX() - downX) < u.dp(70)) {
@@ -431,6 +431,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** lompat saat aplikasi dibuka dari dock (seperti Mac) */
     private void bounce(final View v) {
+        if (true) return; // animasi getar/pantul dihapus atas permintaan pengguna
         // animator terpisah supaya tidak membatalkan animasi skala dock
         android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(v, View.TRANSLATION_Y, 0f, -u.dp(16), 0f, -u.dp(6), 0f);
         a.setDuration(620);
@@ -469,7 +470,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         getViewTreeObserver().addOnGlobalLayoutListener(this::refitMax);
 
         switch (style) {
-            case MAC: topH = ui.dp(24); botH = ui.dp(64); break;
+            case MAC: topH = ui.dp(22); botH = ui.dp(58); break;
             case UBU: topH = ui.dp(22); leftW = ui.dp(42); break;
             case CHR: botH = ui.dp(42); break;
             case CLS: botH = ui.dp(30); break;
@@ -1147,28 +1148,38 @@ final class DesktopV3 extends FrameLayout implements Shell {
         // kartu kalender
         LinearLayout cal = u.vbox();
         cal.setGravity(Gravity.CENTER_HORIZONTAL);
-        cal.setPadding(u.dp(10), u.dp(8), u.dp(10), u.dp(8));
+        cal.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
+        cal.setGravity(Gravity.CENTER);
         cal.setBackground(u.rr(0xF2F4F6FB, 16));
         TextClock mo = clock("MMM", 10, 0xFFE5484D, true);
         mo.setAllCaps(true);
         cal.addView(mo);
-        cal.addView(clock("d", 30, 0xFF11131A, true));
+        TextClock dd = clock("d", 34, 0xFF11131A, true);
+        dd.setIncludeFontPadding(false);
+        cal.addView(dd);
         cal.addView(clock("EEE", 10, 0xFF5A6072, false));
-        row.addView(cal, new LinearLayout.LayoutParams(u.dp(76), u.dp(86)));
+        row.addView(cal, new LinearLayout.LayoutParams(u.dp(84), u.dp(92)));
         // kartu jam
         LinearLayout ck = u.vbox();
-        ck.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(10));
+        ck.setPadding(u.dp(14), u.dp(8), u.dp(14), u.dp(8));
+        ck.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable cg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x99436BFF, 0x992B3A8F});
         cg.setCornerRadius(u.dp(16));
         cg.setStroke(u.dp(1), 0x55FFFFFF);
         ck.setBackground(cg);
-        ck.addView(clock("HH:mm", 30, 0xFFFFFFFF, true));
-        ck.addView(clock("EEEE, d MMMM", 11, 0xFFE3E8FF, false));
-        ck.addView(u.tv("Halo, " + who() + "!", 12, 0xFFFFFFFF, true), u.lpm(-2, -2, 0, 4, 0, 0));
-        ck.addView(u.tv(batteryText(), 11, 0xFFE3E8FF, false));
-        row.addView(ck, u.lpm(-2, u.dp(86), 8, 0, 0, 0));
+        TextClock big = clock("HH:mm", 34, 0xFFFFFFFF, true);
+        big.setIncludeFontPadding(false);
+        ck.addView(big);
+        TextClock dl = clock("EEEE, d MMM", 11, 0xFFE3E8FF, false);
+        ck.addView(dl, u.lpm(-2, -2, 0, 2, 0, 0));
+        LinearLayout bt = u.hbox();
+        bt.setGravity(Gravity.CENTER_VERTICAL);
+        bt.addView(u.tv("Halo, " + who(), 11.5f, 0xFFFFFFFF, true), u.lp(0, -2, 1f));
+        bt.addView(u.tv(batteryText(), 10.5f, 0xFFE3E8FF, false));
+        ck.addView(bt, u.lpm(-1, -2, 0, 6, 0, 0));
+        row.addView(ck, u.lpm(u.dp(176), u.dp(92), 8, 0, 0, 0));
         row.setOnClickListener(v -> { host.tick(); host.quick(); });
-        boolean left = store.geti("deskWidgetPos", 1) == 1;
+        boolean left = iconsRight(); // kartu di sisi yang berlawanan dengan ikon desktop agar tidak menutupi
         LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
         lp.setMargins(u.dp(10), u.dp(8), u.dp(10), 0);
         row.setAlpha(0f);
@@ -4425,7 +4436,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void open(final int page) {
         if (page == 10) { host.console(); return; }
-        if (page == 6 && style != WIN) { host.settings(); return; }
+        if (page == 6 && style != WIN && style != MAC) { host.settings(); return; }
         if (!((page >= 1 && page <= 6) || page == 8 || page == 9)) return;
         Win ex = find(page);
         if (ex != null) {
@@ -4439,11 +4450,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int aw = winLayer.getWidth();
         int ah = winLayer.getHeight();
         if (aw <= 0 || ah <= 0) { winLayer.post(() -> open(page)); return; }
-        boolean setWin = page == 6 && style == WIN;
+        boolean setWin = page == 6 && (style == WIN || style == MAC);
         boolean lock = style == WIN;
         boolean compact = ah < u.dp(330) && !lock;
-        w.w = compact ? aw : Math.min(aw, u.dp(560));
-        w.h = compact ? ah : lock ? Math.min(ah - u.dp(8), u.dp(300)) : Math.min(ah, u.dp(300));
+        boolean big = style == MAC && !compact;
+        w.w = compact ? aw : big ? Math.min(aw - u.dp(12), u.dp(820)) : Math.min(aw, u.dp(560));
+        w.h = compact ? ah : lock ? Math.min(ah - u.dp(8), u.dp(300)) : big ? ah - u.dp(6) : Math.min(ah, u.dp(300));
         int off = lock ? u.dp(14) : u.dp(14) * wins.size();
         w.x = compact ? 0 : Math.max(0, Math.min(aw - w.w, (aw - w.w) / 2 + off - u.dp(14)));
         w.y = compact ? 0 : Math.max(0, Math.min(ah - w.h, (ah - w.h) / 2 + off - u.dp(14)));
