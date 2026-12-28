@@ -2879,6 +2879,81 @@ final class DesktopV3 extends FrameLayout implements Shell {
         if (wsSearchEt != null) wsSearchEt.setText("");
     }
 
+    /** Mac: Pengaturan bergaya System Settings (sidebar kaca, ikon kotak berwarna). Isi panel memakai logika yang sama, tata letaknya terpisah. */
+    private View macSettings() {
+        final LinearLayout root = u.hbox();
+        LinearLayout side = u.vbox();
+        side.setBackgroundColor(0x40000000);
+        side.setPadding(u.dp(10), u.dp(10), u.dp(8), u.dp(6));
+        // pencarian
+        LinearLayout sb = u.hbox();
+        sb.setGravity(Gravity.CENTER_VERTICAL);
+        sb.setBackground(u.rr(0x26FFFFFF, 9));
+        sb.setPadding(u.dp(8), 0, u.dp(6), 0);
+        sb.addView(u.tv("\u2315", 12, u.muted, false));
+        final EditText et = searchBox("Cari", 0x00000000, u.text, 0);
+        et.setBackground(null);
+        et.setTextSize(12);
+        et.setPadding(u.dp(6), 0, u.dp(4), 0);
+        sb.addView(et, u.lp(0, -1, 1f));
+        side.addView(sb, u.lpm(-1, u.dp(26), 0, 0, 0, 8));
+        wsQuery = "";
+        wsSearchEt = et;
+        // profil
+        LinearLayout prof = u.hbox();
+        prof.setGravity(Gravity.CENTER_VERTICAL);
+        prof.setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4));
+        prof.addView(avatar(36, 18, false), new LinearLayout.LayoutParams(u.dp(36), u.dp(36)));
+        LinearLayout pn = u.vbox();
+        pn.addView(u.tv(who(), 13, u.text, true));
+        pn.addView(u.tv("Akun Lokal", 10.5f, u.muted, false));
+        prof.addView(pn, u.lpm(-2, -2, 10, 0, 0, 0));
+        side.addView(prof, u.lpm(-1, -2, 0, 0, 0, 8));
+        final LinearLayout cats = u.vbox();
+        ScrollView ss = new ScrollView(getContext());
+        ss.setVerticalScrollBarEnabled(false);
+        ss.addView(cats);
+        side.addView(ss, u.lp(-1, 0, 1f));
+        root.addView(side, new LinearLayout.LayoutParams(u.dp(168), -1));
+        final LinearLayout pane = u.vbox();
+        ScrollView ps = new ScrollView(getContext());
+        ps.setVerticalScrollBarEnabled(false);
+        ps.setPadding(u.dp(16), u.dp(8), u.dp(16), u.dp(8));
+        ps.addView(pane);
+        root.addView(ps, u.lp(0, -1, 1f));
+        final Runnable[] refresh = new Runnable[1];
+        refresh[0] = () -> {
+            cats.removeAllViews();
+            for (int i = 0; i < WS_CAT.length; i++) {
+                final int k = i;
+                boolean on = k == wsCat && wsQuery.isEmpty();
+                LinearLayout row = u.hbox();
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(u.dp(6), u.dp(5), u.dp(6), u.dp(5));
+                if (on) row.setBackground(u.rr(0xFF2F6BFF, 8));
+                TextView tile = u.tv(WS_GLY[i], 11, 0xFFFFFFFF, true);
+                tile.setGravity(Gravity.CENTER);
+                tile.setBackground(u.rr(WS_COL[i] & 0xFFE0E0E0 | 0xFF000000, 6));
+                row.addView(tile, u.lpm(u.dp(22), u.dp(22), 0, 0, 9, 0));
+                TextView t = u.tv(WS_CAT[i], 12.5f, on ? 0xFFFFFFFF : u.text, on);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(t);
+                row.setOnClickListener(v -> { host.tick(); wsCat = k; wsClearSearch(); refresh[0].run(); });
+                u.press(row);
+                cats.addView(row, u.lpm(-1, -2, 0, 0, 0, 2));
+            }
+            wsPane(pane, refresh[0]);
+        };
+        wsRefresh = refresh[0];
+        onType(et, () -> {
+            wsQuery = et.getText().toString().trim();
+            if (wsRefresh != null) wsRefresh.run();
+        });
+        refresh[0].run();
+        return root;
+    }
+
     private View winSettings() {
         final LinearLayout root = u.hbox();
         LinearLayout side = u.vbox();
@@ -4644,7 +4719,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case 3: v = host.page(2); break;
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
             case 8: v = new BrowserView(getContext(), u, store); break;
-            case 6: v = winSettings(); break;
+            case 6: v = style == MAC ? macSettings() : winSettings(); break;
             case 9:
                 if (style == WIN) v = new WinExplorer(getContext(), u);
                 else v = new FilesView(getContext(), u, store, host::pickFolder, style == MAC);
