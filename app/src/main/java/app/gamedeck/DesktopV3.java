@@ -350,6 +350,61 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     }
                     break;
                 }
+                case 40: { // folder (isi)
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    float fw = s * 0.86f, fh = s * 0.60f, fx = cx - fw / 2f, fy = cy - fh / 2f + s * 0.04f;
+                    android.graphics.Path fp = new android.graphics.Path();
+                    fp.addRoundRect(new android.graphics.RectF(fx, fy - s * 0.09f, fx + fw * 0.42f, fy + s * 0.2f), s * 0.05f, s * 0.05f, android.graphics.Path.Direction.CW);
+                    cv.drawPath(fp, p);
+                    cv.drawRoundRect(new android.graphics.RectF(fx, fy, fx + fw, fy + fh), s * 0.07f, s * 0.07f, p);
+                    p.setColor(0x33FFFFFF);
+                    cv.drawRoundRect(new android.graphics.RectF(fx, fy, fx + fw, fy + fh * 0.30f), s * 0.07f, s * 0.07f, p);
+                    break;
+                }
+                case 41: case 42: case 43: case 44: case 45: case 46: { // berkas: umum, gambar, musik, video, arsip, aplikasi
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    float pw = s * 0.60f, ph = s * 0.78f, px = cx - pw / 2f, py = cy - ph / 2f;
+                    cv.drawRoundRect(new android.graphics.RectF(px, py, px + pw, py + ph), s * 0.07f, s * 0.07f, p);
+                    p.setColor(0xFFFFFFFF);
+                    float gx = cx, gy = cy + s * 0.04f, k = s * 0.14f;
+                    if (type == 42) {
+                        android.graphics.Path mt = new android.graphics.Path();
+                        mt.moveTo(gx - k * 1.3f, gy + k); mt.lineTo(gx - k * 0.3f, gy - k * 0.6f); mt.lineTo(gx + k * 0.3f, gy + k * 0.2f);
+                        mt.lineTo(gx + k * 0.8f, gy - k * 0.2f); mt.lineTo(gx + k * 1.3f, gy + k); mt.close();
+                        cv.drawPath(mt, p);
+                        cv.drawCircle(gx + k * 0.6f, gy - k * 0.9f, k * 0.32f, p);
+                    } else if (type == 43) {
+                        cv.drawCircle(gx - k * 0.5f, gy + k * 0.7f, k * 0.5f, p);
+                        cv.drawRect(gx - k * 0.05f, gy - k * 1.1f, gx + k * 0.2f, gy + k * 0.7f, p);
+                        cv.drawRect(gx - k * 0.05f, gy - k * 1.1f, gx + k * 1.1f, gy - k * 0.7f, p);
+                    } else if (type == 44) {
+                        android.graphics.Path tr = new android.graphics.Path();
+                        tr.moveTo(gx - k * 0.6f, gy - k * 0.9f); tr.lineTo(gx + k * 0.9f, gy); tr.lineTo(gx - k * 0.6f, gy + k * 0.9f); tr.close();
+                        cv.drawPath(tr, p);
+                    } else if (type == 45) {
+                        for (int i = 0; i < 4; i++) cv.drawRect(gx - k * 0.2f, gy - k * 1.2f + i * k * 0.6f, gx + k * 0.2f, gy - k * 0.9f + i * k * 0.6f, p);
+                    } else if (type == 46) {
+                        cv.drawRoundRect(new android.graphics.RectF(gx - k * 0.9f, gy - k * 0.2f, gx + k * 0.9f, gy + k * 0.9f), k * 0.3f, k * 0.3f, p);
+                        cv.drawArc(new android.graphics.RectF(gx - k * 0.9f, gy - k * 1.0f, gx + k * 0.9f, gy + k * 0.8f), 180, 180, true, p);
+                    } else {
+                        for (int i = 0; i < 3; i++) cv.drawRect(px + pw * 0.2f, py + ph * (0.34f + i * 0.17f), px + pw * 0.8f, py + ph * (0.34f + i * 0.17f) + s * 0.035f, p);
+                    }
+                    break;
+                }
+                case 47: { // Launchpad: kisi titik 3x3
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    float gp = s * 0.24f;
+                    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) cv.drawCircle(cx + i * gp, cy + j * gp, s * 0.07f, p);
+                    break;
+                }
+                case 48: { // Mission Control: tiga jendela
+                    float mw = s * 0.74f, mh = s * 0.20f;
+                    cv.drawRoundRect(new android.graphics.RectF(cx - mw / 2f, cy - s * 0.34f, cx + mw / 2f, cy - s * 0.34f + mh), s * 0.04f, s * 0.04f, p);
+                    float w2 = s * 0.34f, h2 = s * 0.24f;
+                    cv.drawRoundRect(new android.graphics.RectF(cx - mw / 2f, cy - s * 0.02f, cx - mw / 2f + w2, cy - s * 0.02f + h2), s * 0.04f, s * 0.04f, p);
+                    cv.drawRoundRect(new android.graphics.RectF(cx + mw / 2f - w2, cy - s * 0.02f, cx + mw / 2f, cy - s * 0.02f + h2), s * 0.04f, s * 0.04f, p);
+                    break;
+                }
                 default:
                     cv.drawCircle(cx, cy, r * 1.05f, p);
                     cv.drawLine(cx, cy, cx, cy - r * 0.6f, p);
@@ -475,7 +530,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         getViewTreeObserver().addOnGlobalLayoutListener(this::refitMax);
 
         switch (style) {
-            case MAC: topH = ui.dp(22); botH = ui.dp(58); break;
+            case MAC: topH = ui.dp(22); botH = ui.dp(dockSz() + 20); break;
             case UBU: topH = ui.dp(22); leftW = ui.dp(42); break;
             case CHR: botH = ui.dp(42); break;
             case CLS: botH = ui.dp(30); break;
@@ -1148,45 +1203,42 @@ final class DesktopV3 extends FrameLayout implements Shell {
     /** Mac: dua kartu kaca di kiri atas (kalender dan jam), gaya widget macOS */
     private void macWidgets(int colCount) {
         float dpw = desk.getWidth() / u.dp(1);
-        if (colCount * colWdp() + 260 > dpw) return;
+        if (colCount * colWdp() + 200 > dpw) return;
         LinearLayout row = u.hbox();
-        // kartu kalender
+        // kartu kalender (kecil)
         LinearLayout cal = u.vbox();
-        cal.setGravity(Gravity.CENTER_HORIZONTAL);
-        cal.setPadding(u.dp(8), u.dp(6), u.dp(8), u.dp(6));
         cal.setGravity(Gravity.CENTER);
-        cal.setBackground(u.rr(0xF2F4F6FB, 16));
-        TextClock mo = clock("MMM", 10, 0xFFE5484D, true);
+        cal.setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4));
+        cal.setBackground(u.rr(0xEEF4F6FB, 12));
+        TextClock mo = clock("MMM", 8.5f, 0xFFE5484D, true);
         mo.setAllCaps(true);
         cal.addView(mo);
-        TextClock dd = clock("d", 34, 0xFF11131A, true);
+        TextClock dd = clock("d", 22, 0xFF11131A, true);
         dd.setIncludeFontPadding(false);
         cal.addView(dd);
-        cal.addView(clock("EEE", 10, 0xFF5A6072, false));
-        row.addView(cal, new LinearLayout.LayoutParams(u.dp(84), u.dp(92)));
-        // kartu jam
+        cal.addView(clock("EEE", 8.5f, 0xFF5A6072, false));
+        row.addView(cal, new LinearLayout.LayoutParams(u.dp(52), u.dp(56)));
+        // kartu jam (ringkas)
         LinearLayout ck = u.vbox();
-        ck.setPadding(u.dp(14), u.dp(8), u.dp(14), u.dp(8));
         ck.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable cg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x99436BFF, 0x992B3A8F});
-        cg.setCornerRadius(u.dp(16));
-        cg.setStroke(u.dp(1), 0x55FFFFFF);
+        ck.setPadding(u.dp(10), u.dp(4), u.dp(10), u.dp(4));
+        GradientDrawable cg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x88436BFF, 0x882B3A8F});
+        cg.setCornerRadius(u.dp(12));
+        cg.setStroke(u.dp(1), 0x44FFFFFF);
         ck.setBackground(cg);
-        TextClock big = clock("HH:mm", 34, 0xFFFFFFFF, true);
+        TextClock big = clock("HH:mm", 22, 0xFFFFFFFF, true);
         big.setIncludeFontPadding(false);
         ck.addView(big);
-        TextClock dl = clock("EEEE, d MMM", 11, 0xFFE3E8FF, false);
-        ck.addView(dl, u.lpm(-2, -2, 0, 2, 0, 0));
         LinearLayout bt = u.hbox();
         bt.setGravity(Gravity.CENTER_VERTICAL);
-        bt.addView(u.tv("Halo, " + who(), 11.5f, 0xFFFFFFFF, true), u.lp(0, -2, 1f));
-        bt.addView(u.tv(batteryText(), 10.5f, 0xFFE3E8FF, false));
-        ck.addView(bt, u.lpm(-1, -2, 0, 6, 0, 0));
-        row.addView(ck, u.lpm(u.dp(176), u.dp(92), 8, 0, 0, 0));
+        bt.addView(clock("EEE, d MMM", 9.5f, 0xFFE3E8FF, false), u.lp(0, -2, 1f));
+        bt.addView(u.tv(batteryText(), 9.5f, 0xFFE3E8FF, false), u.lpm(-2, -2, 8, 0, 0, 0));
+        ck.addView(bt, u.lpm(-1, -2, 0, 1, 0, 0));
+        row.addView(ck, u.lpm(u.dp(118), u.dp(56), 6, 0, 0, 0));
         row.setOnClickListener(v -> { host.tick(); host.quick(); });
-        boolean left = iconsRight(); // kartu di sisi yang berlawanan dengan ikon desktop agar tidak menutupi
+        boolean left = iconsRight();
         LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
-        lp.setMargins(u.dp(10), u.dp(8), u.dp(10), 0);
+        lp.setMargins(u.dp(8), u.dp(6), u.dp(8), 0);
         row.setAlpha(0f);
         row.setTranslationY(-u.dp(10));
         desk.addView(row, lp);
@@ -2972,9 +3024,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(u.dp(6), u.dp(5), u.dp(6), u.dp(5));
                 if (on) row.setBackground(u.rr(0xFF2F6BFF, 8));
-                TextView tile = u.tv(WS_GLY[i], 11, 0xFFFFFFFF, true);
-                tile.setGravity(Gravity.CENTER);
+                FrameLayout tile = new FrameLayout(getContext());
                 tile.setBackground(u.rr(WS_COL[i] & 0xFFE0E0E0 | 0xFF000000, 6));
+                tile.setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4));
+                tile.addView(new GIcon(getContext(), WS_ICO[i], 0xFFFFFFFF), new FrameLayout.LayoutParams(-1, -1));
                 row.addView(tile, u.lpm(u.dp(22), u.dp(22), 0, 0, 9, 0));
                 TextView t = u.tv(WS_CAT[i], 12.5f, on ? 0xFFFFFFFF : u.text, on);
                 t.setSingleLine(true);
@@ -2987,9 +3040,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
             LinearLayout st = u.hbox();
             st.setGravity(Gravity.CENTER_VERTICAL);
             st.setPadding(u.dp(6), u.dp(5), u.dp(6), u.dp(5));
-            TextView stTile = u.tv("\u2726", 11, 0xFFFFFFFF, true);
-            stTile.setGravity(Gravity.CENTER);
+            FrameLayout stTile = new FrameLayout(getContext());
             stTile.setBackground(u.rr(0xFFB16CFF, 6));
+            stTile.setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4));
+            stTile.addView(new GIcon(getContext(), 25, 0xFFFFFFFF), new FrameLayout.LayoutParams(-1, -1));
             st.addView(stTile, u.lpm(u.dp(22), u.dp(22), 0, 0, 9, 0));
             st.addView(u.tv("Studio", 12.5f, u.text, false));
             st.setOnClickListener(v -> { host.tick(); open(4); });
@@ -3454,13 +3508,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final Runnable[][] acts = {
                 {this::reload, () -> { if (fw != null) close(fw); }},
                 {host::random},
-                {this::styleMenu},
+                {this::styleMenu, () -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)},
                 {this::minimizeAll, this::closeAll, this::missionControl},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
                 {"Segarkan desktop", "Tutup jendela"},
                 {"Acak game"},
-                {"Ganti gaya desktop…"},
+                {"Ganti gaya desktop…", "Dock: kecil", "Dock: sedang", "Dock: besar"},
                 {"Perkecil semua", "Tutup semua", "Mission Control"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
@@ -3492,9 +3546,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         MagDock dock = new MagDock(getContext());
         dockRow = dock;
         dock.setGravity(Gravity.BOTTOM);
-        dock.setPadding(u.dp(12), u.dp(7), u.dp(12), u.dp(5));
+        dock.setPadding(u.dp(10), u.dp(5), u.dp(10), u.dp(3));
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x66F2F6FF, 0x40C9D6EE});
-        g.setCornerRadius(u.dp(24));
+        g.setCornerRadius(u.dp(20));
         g.setStroke(u.dp(1), 0x88FFFFFF);
         dock.setBackground(g);
         dock.setElevation(u.dp(8));
@@ -3528,6 +3582,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         return item;
     }
 
+    /** ukuran ikon dock Mac (dp): kecil 28, sedang 34, besar 40; bisa diganti dari menu Tampilan */
+    private int dockSz() { int k = store.geti("macDockSz", 0); return k == 2 ? 40 : k == 1 ? 34 : 28; }
+
+    private void setDockSize(int k) {
+        store.puti("macDockSz", k);
+        botH = u.dp(dockSz() + 20);
+        applyLayout();
+        buildChromeContent();
+    }
+
     private String dockName(Object it) {
         if (it instanceof Integer) return TITLES[(Integer) it];
         return ((GameInfo) it).label;
@@ -3535,38 +3599,39 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void macDockContent() {
         dockRow.removeAllViews();
-        TextView lp = u.tv("☰", 18, 0xFF05060A, true);
-        lp.setGravity(Gravity.CENTER);
+        FrameLayout lp = new FrameLayout(getContext());
         lp.setBackground(u.rr(0xFFE6E8F0, 10));
-        lp.setTextSize(20);
+        lp.addView(new GIcon(getContext(), 47, 0xFF30343F), new FrameLayout.LayoutParams(-1, -1));
+        lp.setPadding(u.dp(dockSz() / 5), u.dp(dockSz() / 5), u.dp(dockSz() / 5), u.dp(dockSz() / 5));
         LinearLayout first = u.vbox();
         first.setGravity(Gravity.CENTER_HORIZONTAL);
-        first.addView(lp, new LinearLayout.LayoutParams(u.dp(40), u.dp(40)));
+        first.addView(lp, new LinearLayout.LayoutParams(u.dp(dockSz()), u.dp(dockSz())));
         first.addView(new View(getContext()), u.lpm(u.dp(4), u.dp(4), 0, 2, 0, 0));
         first.setTag("Launchpad");
         first.setOnClickListener(v -> { host.tick(); bounce(v); showApps(); });
-        dockRow.addView(first, u.lpm(-2, -2, 0, 0, 8, 0));
+        dockRow.addView(first, u.lpm(-2, -2, 0, 0, 6, 0));
         List<Object> items = pinned(pins(3));
         for (int i = 0; i < items.size(); i++) {
             Object it = items.get(i);
             if (i == 4) {
                 View sep = new View(getContext());
                 sep.setBackgroundColor(0x55FFFFFF);
-                dockRow.addView(sep, u.lpm(u.dp(1), u.dp(30), 0, 2, 8, 0));
+                dockRow.addView(sep, u.lpm(u.dp(1), u.dp(dockSz() - 6), 0, 2, 6, 0));
             }
-            dockRow.addView(dockItem(it, 40, running(it), 0xFFFFFFFF), u.lpm(-2, -2, 0, 0, 8, 0));
+            dockRow.addView(dockItem(it, dockSz(), running(it), 0xFFFFFFFF), u.lpm(-2, -2, 0, 0, 6, 0));
         }
         View sep2 = new View(getContext());
         sep2.setBackgroundColor(0x55FFFFFF);
-        dockRow.addView(sep2, u.lpm(u.dp(1), u.dp(34), 0, 2, 8, 0));
-        TextView mcT = u.tv("▦", 18, 0xFF11131A, true);
-        mcT.setGravity(Gravity.CENTER);
+        dockRow.addView(sep2, u.lpm(u.dp(1), u.dp(dockSz() - 6), 0, 2, 6, 0));
+        FrameLayout mcT = new FrameLayout(getContext());
         GradientDrawable mg = u.rr(0xCCDDE6F5, 10);
         mg.setStroke(1, 0x55FFFFFF);
         mcT.setBackground(mg);
+        mcT.setPadding(u.dp(dockSz() / 5), u.dp(dockSz() / 5), u.dp(dockSz() / 5), u.dp(dockSz() / 5));
+        mcT.addView(new GIcon(getContext(), 48, 0xFF30343F), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout mci = u.vbox();
         mci.setGravity(Gravity.CENTER_HORIZONTAL);
-        mci.addView(mcT, new LinearLayout.LayoutParams(u.dp(40), u.dp(40)));
+        mci.addView(mcT, new LinearLayout.LayoutParams(u.dp(dockSz()), u.dp(dockSz())));
         mci.addView(new View(getContext()), u.lpm(u.dp(4), u.dp(4), 0, 2, 0, 0));
         mci.setTag("Mission Control");
         mci.setOnClickListener(v -> { host.tick(); bounce(v); missionControl(); });

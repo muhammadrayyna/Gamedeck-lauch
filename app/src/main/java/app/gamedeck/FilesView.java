@@ -218,7 +218,7 @@ final class FilesView extends FrameLayout {
             it.setGravity(Gravity.CENTER_VERTICAL);
             it.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
             if (on) it.setBackground(u.rr(0x33FFFFFF, 7));
-            it.addView(u.tv("▤", 14, 0xFF4DA3FF, true), u.lpm(u.dp(20), -2, 0, 0, 6, 0));
+            it.addView(fileIcon("", true, null, 20), u.lpm(u.dp(20), u.dp(20), 0, 0, 8, 0));
             TextView n = u.tv(fv[0], 12, u.text, false);
             n.setSingleLine(true);
             it.addView(n);
@@ -234,7 +234,7 @@ final class FilesView extends FrameLayout {
             it.setGravity(Gravity.CENTER_VERTICAL);
             it.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
             if (on) it.setBackground(u.rr(0x33FFFFFF, 7));
-            it.addView(u.tv("▤", 14, 0xFF4DA3FF, true), u.lpm(u.dp(20), -2, 0, 0, 6, 0));
+            it.addView(fileIcon("", true, null, 20), u.lpm(u.dp(20), u.dp(20), 0, 0, 8, 0));
             TextView n = u.tv(rootName(r), 12, u.text, false);
             n.setSingleLine(true);
             n.setEllipsize(TextUtils.TruncateAt.END);
@@ -358,13 +358,28 @@ final class FilesView extends FrameLayout {
         }
     }
 
+    private View fileIcon(String glyph, boolean dir, String name, int dp) {
+        int type = 41, col = 0xFF8A93A8;
+        if (dir) { type = 40; col = 0xFF4DA3FF; }
+        else if (name != null) {
+            String n = name.toLowerCase(Locale.ROOT);
+            if (n.matches(".*\\.(png|jpe?g|gif|webp|bmp|heic)$")) { type = 42; col = 0xFF34C47C; }
+            else if (n.matches(".*\\.(mp3|wav|ogg|flac|m4a|aac|opus)$")) { type = 43; col = 0xFFFF6B8B; }
+            else if (n.matches(".*\\.(mp4|mkv|webm|avi|mov|3gp)$")) { type = 44; col = 0xFFB16CFF; }
+            else if (n.matches(".*\\.(zip|rar|7z|tar|gz|iso|cso)$")) { type = 45; col = 0xFFFFA14E; }
+            else if (n.matches(".*\\.(apk|xapk|apks)$")) { type = 46; col = 0xFF6EE0A8; }
+            else if (n.matches(".*\\.(txt|md|json|log|xml|csv|ini|cfg|pdf)$")) { type = 41; col = 0xFF59B7FF; }
+        }
+        View v = new DesktopV3.GIcon(c, type, col);
+        v.setLayoutParams(new LinearLayout.LayoutParams(u.dp(dp), u.dp(dp)));
+        return v;
+    }
+
     private LinearLayout tile(String glyph, String name, boolean dir) {
         LinearLayout t = u.vbox();
         t.setGravity(Gravity.CENTER_HORIZONTAL);
         t.setPadding(u.dp(3), u.dp(6), u.dp(3), u.dp(6));
-        TextView g = u.tv(glyph, 30, dir ? u.accent : u.muted, true);
-        g.setGravity(Gravity.CENTER);
-        t.addView(g, new LinearLayout.LayoutParams(-2, -2));
+        t.addView(fileIcon(glyph, dir, name, 38));
         TextView n = u.tv(name, 10.5f, u.text, false);
         n.setMaxLines(2);
         n.setEllipsize(TextUtils.TruncateAt.END);
@@ -379,7 +394,9 @@ final class FilesView extends FrameLayout {
         LinearLayout r = u.hbox();
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(u.dp(8), u.dp(7), u.dp(8), u.dp(7));
-        r.addView(u.tv(glyph, 16, dir ? u.accent : u.muted, true), u.lpm(u.dp(24), -2, 0, 0, 6, 0));
+        View ic = fileIcon(glyph, dir, name, 24);
+        ((LinearLayout.LayoutParams) ic.getLayoutParams()).rightMargin = u.dp(8);
+        r.addView(ic);
         TextView n = u.tv(name, 12.5f, u.text, false);
         n.setSingleLine(true);
         n.setEllipsize(TextUtils.TruncateAt.END);
