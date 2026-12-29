@@ -10,6 +10,7 @@ import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** browser mini di dalam AQXO: WebView dengan tampilan desktop (bisa dialihkan ke seluler) */
@@ -35,10 +36,13 @@ final class BrowserView extends LinearLayout {
     private WebChromeClient.CustomViewCallback customCb;
     private static BrowserView fsActive;
     private final Ui ui;
+    private final Store st;
+    private TextView starBtn;
 
     BrowserView(Context c, Ui u, Store store) {
         super(c);
         ui = u;
+        st = store;
         setOrientation(VERTICAL);
         LinearLayout bar = u.hbox();
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -79,6 +83,9 @@ final class BrowserView extends LinearLayout {
         TextView ext = chip(u, "\u2197", () -> { if (wv != null && wv.getUrl() != null && !wv.getUrl().startsWith("file:")) openExternal(wv.getUrl()); });
         bar.addView(ext, u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
         bar.addView(chip(u, "\u26F6", () -> toggleFull()), u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
+        starBtn = chip(u, "\u2606", this::toggleBook);
+        bar.addView(starBtn, u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
+        bar.addView(chip(u, "\u2630", this::showLib), u.lpm(u.dp(28), u.dp(28), 4, 0, 0, 0));
         modeBtn = chip(u, "Desktop", () -> setMode((mode + 1) % 3));
         modeBtn.setPadding(u.dp(10), 0, u.dp(10), 0);
         bar.addView(modeBtn, u.lpm(-2, u.dp(28), 6, 0, 0, 0));
@@ -135,6 +142,8 @@ final class BrowserView extends LinearLayout {
                     if (u2 != null && !u2.startsWith("data:")) LAST = h ? home() : u2;
                     url.setText(h ? "" : u2);
                     pb.setVisibility(GONE);
+                    if (u2 != null && !u2.startsWith("data:") && !u2.startsWith("file:")) addHist(v.getTitle(), u2);
+                    refreshStar();
                 }
                 @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) {
                     if (!rq.isForMainFrame()) return;
@@ -388,6 +397,107 @@ final class BrowserView extends LinearLayout {
         mode = m;
         applyMode();
         if (wv != null) wv.reload();
+    }
+
+    // ---- bookmark dan riwayat (disimpan di HP ini)
+    private java.util.List<String[]> readList(String key) {
+        java.util.List<String[]> l = new java.util.ArrayList<>();
+        for (String line : st.gets(key, "").split("\n")) {
+            String[] p = line.split("\t", 2);
+            if (p.length == 2 && !p[1].isEmpty()) l.add(p);
+        }
+        return l;
+    }
+
+    private void writeList(String key, java.util.List<String[]> l) {
+        StringBuilder sb = new StringBuilder();
+        for (String[] e : l) sb.append(e[0]).append('\t').append(e[1]).append('\n');
+        st.puts(key, sb.toString());
+    }
+
+    private static String clean(String s) { return s == null ? "" : s.replace('\t', ' ').replace('\n', ' ').trim(); }
+
+    private boolean booked(String u2) {
+        if (u2 == null) return false;
+        for (String[] e : readList("brBook")) if (e[1].equals(u2)) return true;
+        return false;
+    }
+
+    private void refreshStar() {
+        if (starBtn == null || wv == null) return;
+        boolean on = booked(wv.getUrl());
+        starBtn.setText(on ? "\u2605" : "\u2606");
+        starBtn.setTextColor(on ? 0xFFFFC94D : ui.text);
+    }
+
+    private void toggleBook() {
+        if (wv == null) return;
+        String cu = wv.getUrl();
+        if (cu == null || cu.startsWith("file:") || cu.startsWith("data:")) return;
+        java.util.List<String[]> l = readList("brBook");
+        boolean had = false;
+        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i)[1].equals(cu)) { l.remove(i); had = true; }
+        if (!had) l.add(0, new String[]{clean(wv.getTitle()), cu});
+        writeList("brBook", l);
+        refreshStar();
+        android.widget.Toast.makeText(getContext(), I18n.t(had ? "Bookmark dihapus" : "Bookmark disimpan"), android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void addHist(String title, String u2) {
+        java.util.List<String[]> l = readList("brHist");
+        if (!l.isEmpty() && l.get(0)[1].equals(u2)) return;
+        l.add(0, new String[]{clean(title), u2});
+        while (l.size() > 60) l.remove(l.size() - 1);
+        writeList("brHist", l);
+    }
+
+    private void showLib() {
+        final android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog);
+        final LinearLayout box = ui.vbox();
+        box.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(4));
+        final LinearLayout list = ui.vbox();
+        final int[] tab = {0};
+        final android.app.AlertDialog[] dlg = new android.app.AlertDialog[1];
+        final Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            list.removeAllViews();
+            final String key = tab[0] == 0 ? "brBook" : "brHist";
+            final java.util.List<String[]> l = readList(key);
+            if (l.isEmpty()) list.addView(ui.tv(I18n.t(tab[0] == 0 ? "Belum ada bookmark. Ketuk \u2606 untuk menyimpan halaman." : "Belum ada riwayat."), 13, ui.muted, false), ui.lpm(-2, -2, 2, 8, 0, 0));
+            for (final String[] e : l) {
+                LinearLayout r = ui.vbox();
+                r.setPadding(ui.dp(10), ui.dp(7), ui.dp(10), ui.dp(7));
+                r.setBackground(ui.rr(0x14FFFFFF, 10));
+                TextView t1 = ui.tv(e[0].isEmpty() ? e[1] : e[0], 13, ui.text, true);
+                t1.setSingleLine(true);
+                t1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                TextView t2 = ui.tv(e[1], 10, ui.muted, false);
+                t2.setSingleLine(true);
+                t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                r.addView(t1);
+                r.addView(t2);
+                r.setOnClickListener(v -> { if (dlg[0] != null) dlg[0].dismiss(); load(e[1]); });
+                r.setOnLongClickListener(v -> {
+                    java.util.List<String[]> cur = readList(key);
+                    for (int i = cur.size() - 1; i >= 0; i--) if (cur.get(i)[1].equals(e[1])) cur.remove(i);
+                    writeList(key, cur);
+                    refreshStar();
+                    draw[0].run();
+                    return true;
+                });
+                ui.press(r);
+                list.addView(r, ui.lpm(-1, -2, 0, 0, 0, 5));
+            }
+        };
+        box.addView(ui.chips(new String[]{I18n.t("Bookmark"), I18n.t("Riwayat")}, 0, i -> { tab[0] = i; draw[0].run(); }));
+        ScrollView sv = new ScrollView(getContext());
+        sv.addView(list);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, ui.dp(150)));
+        box.addView(ui.tv(I18n.t("Tekan lama untuk menghapus satu item."), 10, ui.muted, false), ui.lpm(-2, -2, 2, 6, 0, 0));
+        draw[0].run();
+        b.setView(box).setNegativeButton(I18n.t("Tutup"), null)
+                .setNeutralButton(I18n.t("Hapus riwayat"), (d, w) -> st.puts("brHist", ""));
+        dlg[0] = b.show();
     }
 
     private void go(String q) {

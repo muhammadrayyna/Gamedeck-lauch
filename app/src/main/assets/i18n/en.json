@@ -2303,5 +2303,13 @@
  "Total minggu ini": "Total this week",
  "Kemarin": "Yesterday",
  "Minggu ini": "This week",
- "item": "items"
+ "item": "items",
+ "Bookmark": "Bookmarks",
+ "Riwayat": "History",
+ "Bookmark dihapus": "Bookmark removed",
+ "Bookmark disimpan": "Bookmark saved",
+ "Belum ada bookmark. Ketuk ☆ untuk menyimpan halaman.": "No bookmarks yet. Tap ☆ to save a page.",
+ "Belum ada riwayat.": "No history yet.",
+ "Tekan lama untuk menghapus satu item.": "Long-press to delete an item.",
+ "Hapus riwayat": "Clear history"
 }
