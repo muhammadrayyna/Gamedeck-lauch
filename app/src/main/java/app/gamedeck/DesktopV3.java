@@ -5048,25 +5048,72 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final FrameLayout sl = new FrameLayout(getContext());
         sl.setBackgroundColor(0xFF000000);
         sl.setClickable(true);
-        TextClock tc = clock("HH:mm", 40, 0x55FFFFFF, true);
-        sl.addView(tc, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        TextView hint = u.tv(I18n.isEn() ? "Tap to wake" : "Ketuk untuk membangunkan", 11, 0x33FFFFFF, false);
+        sl.setElevation(u.dp(200));
+        sl.setTranslationZ(u.dp(200));
+        LinearLayout mid = u.vbox();
+        mid.setGravity(Gravity.CENTER_HORIZONTAL);
+        mid.addView(clock("HH:mm", 64, 0x99FFFFFF, false));
+        TextClock dt = clock("EEEE, d MMMM", 15, 0x66FFFFFF, false);
+        mid.addView(dt, u.lpm(-2, -2, 0, 2, 0, 0));
+        sl.addView(mid, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        TextView hint = u.tv(I18n.isEn() ? "Tap anywhere to wake" : "Ketuk di mana saja untuk bangun", 12, 0x44FFFFFF, false);
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        hp.bottomMargin = u.dp(24);
+        hp.bottomMargin = u.dp(28);
         sl.addView(hint, hp);
         sl.setAlpha(0f);
         addView(sl, new LayoutParams(-1, -1));
-        sl.animate().alpha(1f).setDuration(350).start();
+        sl.animate().alpha(1f).setDuration(400).start();
         sl.setOnClickListener(v -> v.animate().alpha(0f).setDuration(250).withEndAction(() -> removeView(sl)).start());
     }
 
+    /** Mac: kartu konfirmasi bergaya kaca (pengganti dialog bawaan Android) */
+    private void macConfirm(int icon, int col, String title, String sub, String ok, final Runnable act) {
+        openOverlay(0x99000000);
+        LinearLayout card = u.vbox();
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(u.dp(22), u.dp(20), u.dp(22), u.dp(16));
+        GradientDrawable cg = u.rr(0xF2181B24, 18);
+        cg.setStroke(u.dp(1), 0x33FFFFFF);
+        card.setBackground(cg);
+        card.setElevation(u.dp(24));
+        card.setClickable(true);
+        FrameLayout badge = new FrameLayout(getContext());
+        badge.setBackground(u.rr(col, 14));
+        badge.addView(new GIcon(getContext(), icon, 0xFFFFFFFF), new FrameLayout.LayoutParams(u.dp(24), u.dp(24), Gravity.CENTER));
+        card.addView(badge, u.lpm(u.dp(46), u.dp(46), 0, 0, 0, 10));
+        card.addView(u.tv(title, 16, u.text, true));
+        TextView st = u.tv(sub, 12, u.muted, false);
+        st.setGravity(Gravity.CENTER);
+        card.addView(st, u.lpm(-2, -2, 0, 4, 0, 14));
+        LinearLayout row = u.hbox();
+        TextView no = u.tv(I18n.t("Batal"), 13, u.text, true);
+        no.setGravity(Gravity.CENTER);
+        no.setBackground(u.rr(0x26FFFFFF, 10));
+        no.setOnClickListener(v -> { host.tick(); closeOverlay(); });
+        u.press(no);
+        TextView yes = u.tv(I18n.t(ok), 13, 0xFFFFFFFF, true);
+        yes.setGravity(Gravity.CENTER);
+        yes.setBackground(u.rr(0xFFE5484D, 10));
+        yes.setOnClickListener(v -> { host.tick(); closeOverlay(); act.run(); });
+        u.press(yes);
+        row.addView(no, u.lpm(0, u.dp(38), 0, 0, 5, 0));
+        ((LinearLayout.LayoutParams) no.getLayoutParams()).weight = 1;
+        row.addView(yes, u.lpm(0, u.dp(38), 5, 0, 0, 0));
+        ((LinearLayout.LayoutParams) yes.getLayoutParams()).weight = 1;
+        card.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        LayoutParams lp = new LayoutParams(u.dp(270), -2);
+        lp.gravity = Gravity.CENTER;
+        overlay.addView(card, lp);
+        card.setAlpha(0f);
+        card.setScaleX(0.92f);
+        card.setScaleY(0.92f);
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(170).start();
+    }
+
     private void macShutdown() {
-        new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog)
-                .setTitle(I18n.t("Matikan AQXO?"))
-                .setPositiveButton(I18n.t("Matikan"), (d, w) -> {
-                    if (getContext() instanceof android.app.Activity) ((android.app.Activity) getContext()).finishAffinity();
-                })
-                .setNegativeButton(I18n.t("Batal"), null).show();
+        macConfirm(0, 0xFFE5484D, "Matikan AQXO?", "Semua jendela ditutup dan aplikasi keluar.", "Matikan", () -> {
+            if (getContext() instanceof android.app.Activity) ((android.app.Activity) getContext()).finishAffinity();
+        });
     }
 
     private void toggleFloatPref() {
