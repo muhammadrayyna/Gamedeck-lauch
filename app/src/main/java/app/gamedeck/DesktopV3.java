@@ -5536,7 +5536,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private View macLibrary() {
         final FrameLayout root = new FrameLayout(getContext());
         final LinearLayout col = u.vbox();
-        col.setPadding(u.dp(14), u.dp(8), u.dp(14), u.dp(10));
+        col.setPadding(u.dp(14), u.dp(8), u.dp(14), u.dp(26));
         final ScrollView sv = new ScrollView(getContext());
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(col);
@@ -5594,7 +5594,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             for (GameInfo g : src) if (store.lastPlayed(g.pkg) > 0) rec.add(g);
             Collections.sort(rec, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
             if (!rec.isEmpty()) {
-                col.addView(macHero(rec.get(0)), u.lpm(-1, u.dp(112), 0, 0, 0, 12));
+                col.addView(macHero(rec.get(0)), u.lpm(-1, -2, 0, 0, 0, 12));
                 if (rec.size() > 1) {
                     col.addView(macSection(bi("Baru dimainkan", "Recently played")), u.lpm(-2, -2, 2, 0, 0, 6));
                     android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
@@ -5655,14 +5655,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
         f.setBackground(bg);
         LinearLayout row = u.hbox();
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(10));
+        row.setPadding(u.dp(14), u.dp(12), u.dp(14), u.dp(12));
         ImageView iv = new ImageView(getContext());
         iv.setImageDrawable(host.cover(g));
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        iv.setBackground(u.rr(0xFF0B0C12, 18));
-        roundClip(iv, 18);
+        iv.setBackground(u.rr(0xFF0B0C12, 16));
+        roundClip(iv, 16);
         iv.setElevation(u.dp(6));
-        row.addView(iv, new LinearLayout.LayoutParams(u.dp(84), u.dp(84)));
+        row.addView(iv, new LinearLayout.LayoutParams(u.dp(76), u.dp(76)));
         LinearLayout info = u.vbox();
         info.addView(u.tv(bi("LANJUTKAN BERMAIN", "CONTINUE PLAYING"), 9.5f, 0xCCFFFFFF, true));
         TextView nm = u.tv(g.label, 20, 0xFFFFFFFF, true);
@@ -5671,14 +5671,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         info.addView(nm, u.lpm(-2, -2, 0, 2, 0, 0));
         info.addView(u.tv(agoText(store.lastPlayed(g.pkg)) + "  ·  " + store.launchCount(g.pkg) + bi("x dimainkan", "x played"), 11, 0xDDFFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 8));
         TextView play = u.tv("▶  " + bi("Main", "Play"), 12.5f, 0xFF11131A, true);
-        play.setPadding(u.dp(18), u.dp(6), u.dp(18), u.dp(6));
-        play.setBackground(u.rr(0xFFFFFFFF, 14));
+        play.setPadding(u.dp(20), u.dp(8), u.dp(20), u.dp(8));
+        play.setGravity(Gravity.CENTER);
+        play.setIncludeFontPadding(false);
+        play.setBackground(u.rr(0xFFFFFFFF, 16));
         play.setOnClickListener(v -> { host.tick(); host.launch(g); });
         u.press(play);
         info.addView(play, new LinearLayout.LayoutParams(-2, -2));
         row.addView(info, u.lpm(0, -2, 14, 0, 0, 0));
         ((LinearLayout.LayoutParams) info.getLayoutParams()).weight = 1f;
-        f.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        f.addView(row, new FrameLayout.LayoutParams(-1, -2));
         f.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
         return f;
     }
