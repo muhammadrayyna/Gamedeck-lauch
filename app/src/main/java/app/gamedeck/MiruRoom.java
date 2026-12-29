@@ -42,6 +42,59 @@ final class MiruRoom extends FrameLayout {
     private final boolean mac;
     private FrameLayout avatarBox;
     private TextView macName;
+    private FrameLayout winView;
+    private boolean macBig;
+    private final List<View> accentViews = new ArrayList<>();
+
+    /** warna aksen terkini (berubah saat tema diganti lewat obrolan) */
+    private int acc() { return store.accent(); }
+
+    private static int onColor(int c) {
+        double lum = 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
+        return lum > 150 ? 0xFF05060A : 0xFFFFFFFF;
+    }
+
+    private void tint(View v, int radiusDp) {
+        v.setTag(radiusDp);
+        accentViews.add(v);
+        applyAccent();
+    }
+
+    /** memasang ulang warna aksen pada gelembung, tombol kirim, dan lencana */
+    private void applyAccent() {
+        int a = acc();
+        for (View v : accentViews) {
+            Object r = v.getTag();
+            v.setBackground(u.rr(a, r instanceof Integer ? (Integer) r : 14));
+            if (v instanceof TextView) ((TextView) v).setTextColor(onColor(a));
+            else if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) g.getChildAt(i).invalidate();
+            }
+        }
+    }
+
+    /** panah kirim yang digambar sendiri (huruf panah tidak ada di semua font) */
+    private final class UpArrow extends View {
+        private final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        UpArrow(Context c) {
+            super(c);
+            pt.setStyle(android.graphics.Paint.Style.STROKE);
+            pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            pt.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            pt.setStrokeWidth(u.dp(2));
+        }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            pt.setColor(onColor(acc()));
+            float w = getWidth(), h = getHeight(), cx = w / 2f;
+            cv.drawLine(cx, h * 0.72f, cx, h * 0.30f, pt);
+            android.graphics.Path p = new android.graphics.Path();
+            p.moveTo(cx - w * 0.17f, h * 0.46f);
+            p.lineTo(cx, h * 0.29f);
+            p.lineTo(cx + w * 0.17f, h * 0.46f);
+            cv.drawPath(p, pt);
+        }
+    }
 
     MiruRoom(Context c, Ui ui, Store store, Bot.Host host, Runnable tick) { this(c, ui, store, host, tick, false); }
 
@@ -210,6 +263,7 @@ final class MiruRoom extends FrameLayout {
         win.setClipToOutline(true);
         win.setElevation(ui.dp(24));
         win.setClickable(true);
+        winView = win;
         LayoutParams wlp = new LayoutParams(Math.min(dm.widthPixels - ui.dp(48), ui.dp(880)), -1, Gravity.CENTER_HORIZONTAL);
         wlp.topMargin = ui.dp(12);
         wlp.bottomMargin = ui.dp(12);
@@ -224,12 +278,16 @@ final class MiruRoom extends FrameLayout {
         dots.setGravity(Gravity.CENTER_VERTICAL);
         int[] dc = {0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840};
         for (int i = 0; i < 3; i++) {
+            final int k = i;
+            FrameLayout cell = new FrameLayout(c);
             View d = new View(c);
             d.setBackground(ui.rr(dc[i], 7));
-            if (i == 0) d.setOnClickListener(v -> dismiss());
-            dots.addView(d, ui.lpm(ui.dp(13), ui.dp(13), 0, 0, 8, 0));
+            cell.addView(d, new LayoutParams(ui.dp(13), ui.dp(13), Gravity.CENTER));
+            cell.setOnClickListener(v -> { tick.run(); if (k == 2) toggleMacSize(); else dismiss(); });
+            ui.press(cell);
+            dots.addView(cell, new LinearLayout.LayoutParams(ui.dp(26), -1));
         }
-        dots.setPadding(ui.dp(12), 0, 0, 0);
+        dots.setPadding(ui.dp(6), 0, 0, 0);
         bar.addView(dots, new LayoutParams(-2, -1, Gravity.START));
         TextView ttl = ui.tv(Persona.name(store), 13, ui.text, true);
         bar.addView(ttl, new LayoutParams(-2, -2, Gravity.CENTER));
@@ -252,8 +310,8 @@ final class MiruRoom extends FrameLayout {
         side.addView(macName, ui.lpm(-2, -2, 0, 4, 0, 4));
         bondPill = ui.tv(Bond.badge(store), 10, 0xFFFFFFFF, true);
         bondPill.setPadding(ui.dp(10), ui.dp(3), ui.dp(10), ui.dp(3));
-        bondPill.setBackground(ui.rr(0xFF2F6BFF, 10));
         bondPill.setOnClickListener(v -> send(I18n.isEn() ? "closeness" : "kedekatan"));
+        tint(bondPill, 10);
         side.addView(bondPill);
         body.addView(side, new LinearLayout.LayoutParams(ui.dp(168), -1));
 
@@ -289,15 +347,27 @@ final class MiruRoom extends FrameLayout {
         input.setBackground(ui.rr(0x26FFFFFF, 18));
         input.setOnEditorActionListener((v, a, e) -> { send(input.getText().toString()); return true; });
         row.addView(input, ui.lp(0, -2, 1f));
-        TextView go = ui.tv("\u2191", 16, 0xFFFFFFFF, true);
-        go.setGravity(Gravity.CENTER);
-        go.setBackground(ui.rr(0xFF2F6BFF, 16));
+        FrameLayout go = new FrameLayout(c);
+        go.addView(new UpArrow(c), new LayoutParams(-1, -1));
         go.setOnClickListener(v -> send(input.getText().toString()));
         ui.press(go);
+        tint(go, 16);
         row.addView(go, ui.lpm(ui.dp(32), ui.dp(32), 8, 0, 0, 0));
         inputRow = row;
         chat.addView(row, new LinearLayout.LayoutParams(-1, -2));
         sideMax = ui.dp(300);
+    }
+
+    /** tombol hijau: jendela memenuhi layar atau kembali ke ukuran biasa */
+    private void toggleMacSize() {
+        if (winView == null) return;
+        macBig = !macBig;
+        LayoutParams lp = (LayoutParams) winView.getLayoutParams();
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        lp.width = macBig ? -1 : Math.min(dm.widthPixels - u.dp(48), u.dp(880));
+        lp.topMargin = lp.bottomMargin = macBig ? 0 : u.dp(12);
+        winView.setLayoutParams(lp);
+        requestLayout();
     }
 
     /** ukuran karakter dan lebar gelembung mengikuti ukuran layar */
@@ -316,7 +386,7 @@ final class MiruRoom extends FrameLayout {
         LayoutParams lp = (LayoutParams) chv.view().getLayoutParams();
         lp.width = aw;
         lp.height = ah;
-        int winW = Math.min(w - u.dp(48), u.dp(880));
+        int winW = macBig ? w : Math.min(w - u.dp(48), u.dp(880));
         int nsm = Math.max(u.dp(160), Math.round((winW - u.dp(168) - u.dp(28)) * 0.72f));
         if (nsm != sideMax) {
             sideMax = nsm;
@@ -368,7 +438,8 @@ final class MiruRoom extends FrameLayout {
         t.setLineSpacing(0f, 1.18f);
         t.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
         t.setMaxWidth(sideMax > 0 ? sideMax : u.dp(200));
-        t.setBackground(mac ? u.rr(me ? 0xFF2F6BFF : 0xFF3A3C44, 16) : u.rr(me ? u.accent : 0x66000000, 14));
+        t.setBackground(mac ? u.rr(me ? acc() : 0xFF3A3C44, 16) : u.rr(me ? u.accent : 0x66000000, 14));
+        if (mac && me) tint(t, 16);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.gravity = me ? Gravity.END : Gravity.START;
         lp.bottomMargin = u.dp(6);
@@ -380,11 +451,19 @@ final class MiruRoom extends FrameLayout {
         if (game != null) return;
         android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (im != null) im.hideSoftInputFromWindow(getWindowToken(), 0);
-        game = new MiniGameView(getContext(), u, store, host.games(), tick, () -> { game = null; fillChips(); if (bondPill != null) bondPill.setText(Bond.badge(store)); }, kind);
+        game = new MiniGameView(getContext(), u, store, host.games(), tick, () -> {
+            game = null;
+            if (winView != null) winView.setVisibility(VISIBLE);
+            fillChips();
+            if (bondPill != null) bondPill.setText(Bond.badge(store));
+        }, kind);
+        // tata letak Mac: jendela obrolan disembunyikan selama game berjalan supaya tidak menutupi game
+        if (winView != null) winView.setVisibility(INVISIBLE);
         addView(game, new LayoutParams(-1, -1));
     }
 
     private void botSay(String s) {
+        if (mac) applyAccent();
         bubble(s, false);
         HIST.add(new String[]{"bot", s});
         chv.setTalking(true);
