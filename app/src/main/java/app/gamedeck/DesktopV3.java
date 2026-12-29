@@ -3011,8 +3011,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         ctxMenu(x, y, new String[]{"Tambah ikon…", "Atur ulang ikon", "Segarkan", "Jendela mengambang ›", "Gaya dan pengaturan ›"},
                 new Runnable[]{() -> winPicker(true), () -> { store.puts(deskKey(), defDesk()); buildDesktop(); }, this::reload,
                         () -> floatMenu(fx, fy),
-                        () -> ctxMenu(fx, fy, new String[]{"Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi"},
-                                new Runnable[]{this::styleMenu, this::openSettings, this::openPersonal})});
+                        () -> ctxMenu(fx, fy, new String[]{"Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi", "Mode adem ›"},
+                                new Runnable[]{this::styleMenu, this::openSettings, this::openPersonal, () -> coolMenu(fx, fy)})});
     }
 
     // ---- Jendela Pengaturan gaya Windows
@@ -3580,13 +3580,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 {this::styleMenu,
                         () -> floatMenu(u.dp(300), topH + insT + u.dp(4)),
                         () -> ctxMenu(u.dp(300), topH + insT + u.dp(4), new String[]{"Model widget jam…", "Ukuran widget jam…"}, new Runnable[]{this::macClockModelDialog, this::macClockSizeDialog}),
-                        () -> ctxMenu(u.dp(300), topH + insT + u.dp(4), new String[]{"Dock: kecil", "Dock: sedang", "Dock: besar"}, new Runnable[]{() -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)})},
+                        () -> ctxMenu(u.dp(300), topH + insT + u.dp(4), new String[]{"Dock: kecil", "Dock: sedang", "Dock: besar"}, new Runnable[]{() -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)}),
+                        () -> coolMenu(u.dp(300), topH + insT + u.dp(4))},
                 {this::minimizeAll, this::closeAll, this::missionControl},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
                 {"Segarkan desktop", "Tutup jendela"},
                 {"Acak game"},
-                {"Ganti gaya desktop…", "Jendela mengambang ›", "Widget jam ›", "Ukuran dock ›"},
+                {"Ganti gaya desktop…", "Jendela mengambang ›", "Widget jam ›", "Ukuran dock ›", "Mode adem ›"},
                 {"Perkecil semua", "Tutup semua", "Mission Control"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
@@ -4986,6 +4987,22 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void minimizeAll() {
         for (Win w : wins) if (!w.min) minimize(w);
+    }
+
+    /** Mode Adem: pilih Mati, Hemat, Maksimal, atau Otomatis (suhu) */
+    private void coolMenu(int x, int y) {
+        String[] nm = Cool.NAMES;
+        String[] lb = new String[nm.length];
+        Runnable[] ac = new Runnable[nm.length];
+        for (int i = 0; i < nm.length; i++) {
+            final int k = i;
+            lb[i] = (Cool.pref() == i ? "\u2713 " : "") + "Mode adem: " + nm[i];
+            ac[i] = () -> {
+                Cool.set(getContext(), store, k);
+                toast(k == 0 ? "Mode adem mati" : "Mode adem: " + nm[k] + " \u00B7 " + Cool.info());
+            };
+        }
+        ctxMenu(x, y, lb, ac);
     }
 
     /** mode jendela: penuh (bawaan) atau mengambang (kecil, bisa digeser dan diubah ukurannya) */

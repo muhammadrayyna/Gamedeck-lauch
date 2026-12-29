@@ -499,6 +499,7 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) { }
             try { Profiles.evaluate(MainActivity.this, store); } catch (Exception ignored) { }
+            try { Cool.refresh(MainActivity.this); } catch (Exception ignored) { }
             popHd.postDelayed(this, 20000);
         }
     };
@@ -606,6 +607,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Cool.attach(this);
+        Cool.load(this, store);
         if (fxWeb != null) fxWeb.onResume();
         launching = false;
         if (PanelService.running()) PanelService.stop(this);
@@ -1171,12 +1174,19 @@ public class MainActivity extends Activity {
             backdrop.setAlpha(0f);
             outer.addView(backdrop, new FrameLayout.LayoutParams(MP, MP));
         }
-        if (store.fxMode() > 0) {
+        Cool.attach(this);
+        Cool.load(this, store);
+        // Desktop berlatar penuh menutupi efek di belakangnya; menggambarnya tiap frame hanya membuang daya dan membuat HP panas
+        int wm = store.geti("v2wall", 5);
+        boolean conStart = store.geti("startMode", 0) == 1 && store.setupDone() && !NameGate.get(store).isEmpty();
+        boolean deskCovers = store.design() != 0 && !conStart
+                && (wm == 0 || wm == 1 || wm == 2 || wm == 5 || (wm == 3 && store.img("wall.jpg").exists()) || (wm == 4 && store.img("wallv.mp4").exists()));
+        if (store.fxMode() > 0 && !deskCovers) {
             FxView fx = new FxView(this);
             fx.config(store.fxMode(), accent, accent2());
             outer.addView(fx, new FrameLayout.LayoutParams(MP, MP));
         }
-        if (store.particles()) {
+        if (store.particles() && !deskCovers) {
             ParticleView pv = new ParticleView(this);
             pv.setColor(accent);
             try {

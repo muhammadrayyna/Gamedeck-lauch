@@ -68,8 +68,10 @@ public class FxView extends View {
         int w = getWidth();
         int h = getHeight();
         if (w == 0 || h == 0 || mode == 0) return;
+        int cl = Cool.level();
+        if (cl >= 2) { last = 0; return; }
         long now = System.nanoTime();
-        float dt = last == 0 ? 0.016f : Math.min(0.05f, (now - last) / 1e9f);
+        float dt = last == 0 ? 0.016f : Math.min(0.08f, (now - last) / 1e9f);
         last = now;
         time += dt;
         switch (mode) {
@@ -81,7 +83,22 @@ public class FxView extends View {
             case 6: grid(c, w, h); break;
             default: break;
         }
-        postInvalidateOnAnimation();
+        if (cl == 1) postInvalidateDelayed(66);
+        else postInvalidateOnAnimation();
+    }
+
+    private final Runnable coolCb = this::invalidate;
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Cool.listen(coolCb);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        Cool.unlisten(coolCb);
+        super.onDetachedFromWindow();
     }
 
     private void waves(Canvas c, int w, int h) {

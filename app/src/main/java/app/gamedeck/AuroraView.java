@@ -46,6 +46,22 @@ final class AuroraView extends View {
             cv.drawCircle(0, 0, r, ps[i]);
             cv.restore();
         }
-        postInvalidateOnAnimation();
+        int cl = Cool.level();
+        if (cl == 0) postInvalidateOnAnimation();
+        else if (cl == 1) postInvalidateDelayed(66);
+    }
+
+    private final Runnable coolCb = this::invalidate;
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Cool.listen(coolCb);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        Cool.unlisten(coolCb);
+        super.onDetachedFromWindow();
     }
 }

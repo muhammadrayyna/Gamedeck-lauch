@@ -2288,5 +2288,15 @@
  "Matikan AQXO…": "Shut down AQXO…",
  "Matikan AQXO?": "Shut down AQXO?",
  "Semua jendela ditutup dan aplikasi keluar.": "All windows will close and the app will exit.",
- "Ketuk di mana saja untuk bangun": "Tap anywhere to wake"
+ "Ketuk di mana saja untuk bangun": "Tap anywhere to wake",
+ "Mode adem ›": "Cool mode ›",
+ "Mode adem: Mati": "Cool mode: Off",
+ "Mode adem: Hemat": "Cool mode: Saver",
+ "Mode adem: Maksimal": "Cool mode: Maximum",
+ "Mode adem: Otomatis": "Cool mode: Auto",
+ "Mode adem mati": "Cool mode off",
+ "Maksimal": "Maximum",
+ "Suhu dan performa": "Temperature and performance",
+ "Kalau HP terasa panas saat AQXO dibuka, pilih Mode Adem. Hemat: animasi latar 15 fps dan layar 60 Hz. Maksimal: semua animasi latar berhenti dan layar 30 Hz bila didukung HP. Otomatis: Hemat mulai 40°C, Maksimal mulai 43°C (suhu baterai).": "If your phone gets hot while AQXO is open, pick Cool mode. Saver: background animations at 15 fps and a 60 Hz screen. Maximum: all background animations stop and the screen drops to 30 Hz if your phone supports it. Auto: Saver from 40°C, Maximum from 43°C (battery temperature).",
+ "Efek suara, Mode Adem (anti panas), dan pengaturan layar.": "Sound effects, Cool mode (anti-heat), and screen settings."
 }

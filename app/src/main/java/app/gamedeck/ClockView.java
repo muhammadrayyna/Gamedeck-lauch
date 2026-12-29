@@ -87,8 +87,9 @@ public class ClockView extends View {
         int w = getWidth();
         int h = getHeight();
         if (style == 2) {
-            drawAnalog(c, hh, mm, ss, ms, w, h);
-            postInvalidateDelayed(33);
+            boolean cool = Cool.level() > 0;
+            drawAnalog(c, hh, mm, ss, cool ? 0 : ms, w, h);
+            postInvalidateDelayed(cool ? Math.max(60, 1000 - ms + 5) : 33);
             return;
         }
         boolean colon = style == 4 || ss % 2 == 0;

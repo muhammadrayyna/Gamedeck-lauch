@@ -88,12 +88,38 @@ final class CharacterView extends View implements Avatar {
             phase = (float) a.getAnimatedValue();
             invalidate();
         });
-        anim.start();
+        going = false;
+        Cool.listen(coolCb);
+        sync();
+    }
+
+    private boolean going;
+    private final Runnable coolCb = this::sync;
+
+    /** animasi hanya jalan bila layar terlihat dan Mode Adem mati */
+    private void sync() {
+        if (anim == null) return;
+        boolean run = Cool.level() == 0 && getWindowVisibility() == VISIBLE && isAttachedToWindow();
+        if (run && !going) {
+            if (anim.isStarted()) anim.resume(); else anim.start();
+            going = true;
+        } else if (!run && going) {
+            anim.pause();
+            going = false;
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int v) {
+        super.onWindowVisibilityChanged(v);
+        sync();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        Cool.unlisten(coolCb);
         if (anim != null) anim.cancel();
+        going = false;
         super.onDetachedFromWindow();
     }
 

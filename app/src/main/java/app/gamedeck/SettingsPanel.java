@@ -31,7 +31,7 @@ final class SettingsPanel extends FrameLayout {
             "Namamu di AQXO dan pengaturan pendamping Miru.",
             "Gaya desktop, widget jam, dan latar.",
             "Tambah aplikasi ke rak, serta browser dan berkas bawaan.",
-            "Efek suara dan pengaturan layar.",
+            "Efek suara, Mode Adem (anti panas), dan pengaturan layar.",
             "Cara memakai setiap bagian AQXO, bab demi bab.",
             "Versi aplikasi, fitur, dan privasi."};
     private final Ui u;
@@ -316,6 +316,14 @@ final class SettingsPanel extends FrameLayout {
             if (b) sfx.play("ok");
             host.changed();
         }));
+        sect("Suhu dan performa");
+        hint("Kalau HP terasa panas saat AQXO dibuka, pilih Mode Adem. Hemat: animasi latar 15 fps dan layar 60 Hz. Maksimal: semua animasi latar berhenti dan layar 30 Hz bila didukung HP. Otomatis: Hemat mulai 40\u00B0C, Maksimal mulai 43\u00B0C (suhu baterai).");
+        final TextView info = u.tv(Cool.info(), 11, u.accent, true);
+        add(chipsV(new String[]{"Mati", "Hemat", "Maksimal", "Otomatis"}, Cool.pref(), i -> {
+            Cool.set(getContext(), store, i);
+            info.setText(Cool.info());
+        }));
+        pane.addView(info, u.lpm(-1, -2, 2, 0, 0, 8));
     }
 
     // ---------------------------------------------------------------- Panduan

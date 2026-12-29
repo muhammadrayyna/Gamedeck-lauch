@@ -52,6 +52,7 @@ final class VideoWallView extends FrameLayout implements TextureView.SurfaceText
                 vh = m.getVideoHeight();
                 fit();
                 if (wantPlay) m.start();
+                if (Cool.level() > 0) postDelayed(this::applyPlay, 300);
             });
             mp.setOnErrorListener((m, w, e) -> true);
             mp.prepareAsync();
@@ -80,17 +81,33 @@ final class VideoWallView extends FrameLayout implements TextureView.SurfaceText
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) { release(); return true; }
     @Override public void onSurfaceTextureUpdated(SurfaceTexture st) { }
 
+    /** diputar hanya bila terlihat dan Mode Adem mati; selain itu berhenti di bingkai terakhir */
+    private void applyPlay() {
+        try {
+            if (mp == null || !prepared) return;
+            if (wantPlay && Cool.level() == 0) { if (!mp.isPlaying()) mp.start(); }
+            else if (mp.isPlaying()) mp.pause();
+        } catch (Exception ignored) { }
+    }
+
+    private final Runnable coolCb = this::applyPlay;
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Cool.listen(coolCb);
+    }
+
     @Override
     protected void onWindowVisibilityChanged(int v) {
         super.onWindowVisibilityChanged(v);
         wantPlay = v == View.VISIBLE;
-        try {
-            if (mp != null && prepared) { if (wantPlay) mp.start(); else mp.pause(); }
-        } catch (Exception ignored) { }
+        applyPlay();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        Cool.unlisten(coolCb);
         release();
         super.onDetachedFromWindow();
     }

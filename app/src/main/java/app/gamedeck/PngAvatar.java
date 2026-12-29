@@ -205,12 +205,43 @@ final class PngAvatar extends FrameLayout implements Avatar {
             setScaleY(1f + 0.012f * f);
             setScaleX(1f + 0.004f * f);
         });
-        breath.start();
+        going = false;
+        Cool.listen(coolCb);
+        sync();
+    }
+
+    private boolean going;
+    private final Runnable coolCb = this::sync;
+
+    /** napas halus hanya jalan bila layar terlihat dan Mode Adem mati */
+    private void sync() {
+        if (breath == null) return;
+        boolean run = Cool.level() == 0 && getWindowVisibility() == VISIBLE && isAttachedToWindow();
+        if (run && !going) {
+            if (breath.isStarted()) breath.resume(); else breath.start();
+            going = true;
+        } else if (!run && going) {
+            breath.pause();
+            going = false;
+            setScaleX(1f);
+            setScaleY(1f);
+        } else if (!run) {
+            setScaleX(1f);
+            setScaleY(1f);
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int v) {
+        super.onWindowVisibilityChanged(v);
+        sync();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         hd.removeCallbacksAndMessages(null);
+        Cool.unlisten(coolCb);
+        going = false;
         if (breath != null) { breath.cancel(); breath = null; }
         super.onDetachedFromWindow();
     }

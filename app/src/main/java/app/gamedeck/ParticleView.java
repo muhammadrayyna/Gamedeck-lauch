@@ -57,6 +57,7 @@ public class ParticleView extends View {
         int w = getWidth();
         int h = getHeight();
         if (w == 0 || h == 0) return;
+        if (Cool.level() >= 1) { last = 0; return; }
         if (!ready) init(w, h);
         if (hasTex) c.drawRect(0, 0, w, h, texPaint);
         long now = System.nanoTime();
@@ -73,5 +74,19 @@ public class ParticleView extends View {
             c.drawCircle(x[i] + (float) Math.sin(ph[i]) * 14 * d, y[i], r[i] * d * 0.6f, paint);
         }
         postInvalidateOnAnimation();
+    }
+
+    private final Runnable coolCb = this::invalidate;
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Cool.listen(coolCb);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        Cool.unlisten(coolCb);
+        super.onDetachedFromWindow();
     }
 }
