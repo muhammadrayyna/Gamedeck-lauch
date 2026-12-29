@@ -26,7 +26,8 @@ final class BrowserView extends LinearLayout {
     private final EditText url;
     private final ProgressBar pb;
     private final TextView modeBtn;
-    private boolean desktop = true;
+    private int mode; // 0 Desktop, 1 Tablet, 2 Seluler
+    private String tabletUa;
     private String mobileUa;
     private android.widget.FrameLayout fsLayer;
     private android.view.View customView;
@@ -77,7 +78,7 @@ final class BrowserView extends LinearLayout {
         TextView ext = chip(u, "\u2197", () -> { if (wv != null && wv.getUrl() != null && !wv.getUrl().startsWith("file:")) openExternal(wv.getUrl()); });
         bar.addView(ext, u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
         bar.addView(chip(u, "\u26F6", () -> toggleFull()), u.lpm(u.dp(28), u.dp(28), 6, 0, 0, 0));
-        modeBtn = chip(u, "Desktop", () -> setDesktop(!desktop));
+        modeBtn = chip(u, "Desktop", () -> setMode((mode + 1) % 3));
         modeBtn.setPadding(u.dp(10), 0, u.dp(10), 0);
         bar.addView(modeBtn, u.lpm(-2, u.dp(28), 6, 0, 0, 0));
         addView(bar, new LayoutParams(-1, -2));
@@ -106,6 +107,7 @@ final class BrowserView extends LinearLayout {
             s.setLoadWithOverviewMode(true);
             s.setUseWideViewPort(true);
             mobileUa = s.getUserAgentString();
+            tabletUa = mobileUa.replace(" Mobile", "");
             try {
                 java.util.regex.Matcher mm = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(mobileUa);
                 if (mm.find()) desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + mm.group(1) + ".0.0.0 Safari/537.36";
@@ -335,16 +337,18 @@ final class BrowserView extends LinearLayout {
     private void applyMode() {
         if (wv == null) return;
         WebSettings s = wv.getSettings();
-        boolean wide = desktop && !ytMode;
-        s.setUserAgentString(wide ? desktopUa : mobileUa);
+        // YouTube tidak memakai UA desktop palsu (pemutar error): Desktop jadi Tablet di sana
+        int em = ytMode && mode == 0 ? 1 : mode;
+        boolean wide = em == 0;
+        s.setUserAgentString(em == 0 ? desktopUa : em == 1 ? tabletUa : mobileUa);
         s.setUseWideViewPort(wide);
         s.setLoadWithOverviewMode(wide);
-        modeBtn.setText(desktop ? "Desktop" : "Seluler");
+        modeBtn.setText(mode == 0 ? "Desktop" : mode == 1 ? "Tablet" : "Seluler");
     }
 
     /** memperlebar viewport halaman supaya tampilan desktop terlihat lebih kecil dan muat di layar */
     private void fitWidth() {
-        if (wv == null || !desktop || ytMode) return;
+        if (wv == null || mode != 0 || ytMode) return;
         String u = wv.getUrl();
         if (u == null || u.startsWith("file:") || u.startsWith("data:")) return;
         wv.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}m.content='width=" + CSSW + "';})()", null);
@@ -374,8 +378,8 @@ final class BrowserView extends LinearLayout {
         wv.loadUrl(u);
     }
 
-    private void setDesktop(boolean d) {
-        desktop = d;
+    private void setMode(int m) {
+        mode = m;
         applyMode();
         if (wv != null) wv.reload();
     }
