@@ -31,6 +31,7 @@ final class BrowserView extends LinearLayout {
     private String mobileUa;
     private android.widget.FrameLayout fsLayer;
     private android.view.View customView;
+    private boolean customOnTop;
     private WebChromeClient.CustomViewCallback customCb;
     private static BrowserView fsActive;
     private final Ui ui;
@@ -154,7 +155,15 @@ final class BrowserView extends LinearLayout {
                     if (customView != null) { cb.onCustomViewHidden(); return; }
                     customView = view;
                     customCb = cb;
-                    showFsLayer(view, false);
+                    if (fsLayer != null) {
+                        // browser sudah layar penuh: video ditumpuk di atasnya, jadi saat video keluar layar penuh browser tetap penuh
+                        if (view.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) view.getParent()).removeView(view);
+                        fsLayer.addView(view, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                        customOnTop = true;
+                    } else {
+                        customOnTop = false;
+                        showFsLayer(view, false);
+                    }
                 }
                 @Override public void onHideCustomView() { hideCustom(); }
                 @Override public boolean onJsPrompt(WebView v, String u2, String msg, String def, android.webkit.JsPromptResult res) {
@@ -260,11 +269,13 @@ final class BrowserView extends LinearLayout {
         if (customView == null) return;
         android.view.View v = customView;
         customView = null;
-        if (fsLayer != null) fsLayer.removeView(v);
-        if (wv != null && wv.getParent() == null && fsLayer != null) {
-            // halaman sedang layar penuh: pulihkan WebView ke layer
-            fsLayer.addView(wv, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (customOnTop) {
+            // hanya video yang dilepas; halaman browser tetap layar penuh
+            customOnTop = false;
+            if (fsLayer != null) fsLayer.removeView(v);
+            if (wv != null) wv.requestFocus();
         } else {
+            if (fsLayer != null) fsLayer.removeView(v);
             leaveLayer();
         }
         try { if (customCb != null) customCb.onCustomViewHidden(); } catch (Exception ignored) { }
