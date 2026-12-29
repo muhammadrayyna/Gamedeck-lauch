@@ -858,6 +858,27 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private static final String DEF_BAR = "p9,p6,p1,p8";
     private LinearLayout deskCols;
 
+    private boolean custom() { return style == WIN || style == MAC; }
+    private String deskKey() { return style == MAC ? "macDeskList" : "winDeskList"; }
+    private String barKey() { return style == MAC ? "macDockList" : "winTaskList"; }
+
+    /** bawaan Mac: desktop = Browser, Berkas, Pengaturan, Miru, Konsol + semua game; dock = Pustaka, Statistik, Fokus, Album + 3 game terbaru */
+    private String defDesk() {
+        if (style != MAC) return DEF_DESK;
+        StringBuilder b = new StringBuilder("p8,p9,p6,p7,p10");
+        for (GameInfo g : deskGames()) b.append(",g:").append(g.pkg);
+        return b.toString();
+    }
+
+    private String defBar() {
+        if (style != MAC) return DEF_BAR;
+        StringBuilder b = new StringBuilder("p1,p2,p3,p5");
+        List<GameInfo> g = new ArrayList<>(host.games());
+        Collections.sort(g, (a, c) -> Long.compare(store.lastPlayed(c.pkg), store.lastPlayed(a.pkg)));
+        for (int i = 0; i < Math.min(3, g.size()); i++) b.append(",g:").append(g.get(i).pkg);
+        return b.toString();
+    }
+
     private Object resolveTok(String t) {
         try {
             if (t.startsWith("p")) return Integer.parseInt(t.substring(1));
@@ -884,7 +905,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void relistWin(boolean desktop) {
-        if (desktop) buildDesktop(); else winTasks();
+        if (desktop) buildDesktop(); else if (style == MAC) macDockContent(); else winTasks();
     }
 
     private String labelOf(Object o) {
@@ -894,11 +915,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     /** daftar semua yang bisa ditaruh di desktop atau bilah; centang untuk menampilkan */
     private void winPicker(final boolean desktop) {
-        final String key = desktop ? "winDeskList" : "winTaskList";
-        final List<String> cur = tokList(key, desktop ? DEF_DESK : DEF_BAR);
+        final String key = desktop ? deskKey() : barKey();
+        final String defS = desktop ? defDesk() : defBar();
+        final List<String> cur = tokList(key, defS);
         final List<String> toks = new ArrayList<>();
         final List<String> names = new ArrayList<>();
-        for (int p : new int[]{1, 2, 3, 5, 9, 8, 6, 7, 10}) { toks.add("p" + p); names.add(labelOf(p)); }
+        for (int p : style == MAC ? new int[]{1, 2, 3, 5, 4, 9, 8, 6, 7, 10} : new int[]{1, 2, 3, 5, 9, 8, 6, 7, 10}) { toks.add("p" + p); names.add(labelOf(p)); }
         for (GameInfo g : host.games()) { toks.add("g:" + g.pkg); names.add(g.label); }
         for (GameInfo g : host.others()) { String t = "g:" + g.pkg; if (!toks.contains(t)) { toks.add(t); names.add(g.label); } }
         final boolean[] chk = new boolean[toks.size()];
@@ -906,7 +928,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         String[] nm = new String[names.size()];
         for (int i = 0; i < nm.length; i++) nm[i] = I18n.t(names.get(i));
         new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog)
-                .setTitle(I18n.t(desktop ? "Ikon di desktop" : "Ikon di bilah tugas"))
+                .setTitle(I18n.t(desktop ? "Ikon di desktop" : style == MAC ? "Ikon di dock" : "Ikon di bilah tugas"))
                 .setMultiChoiceItems(nm, chk, (d, i, c) -> chk[i] = c)
                 .setPositiveButton(I18n.t("Simpan"), (d, w) -> {
                     List<String> out = new ArrayList<>();
@@ -915,7 +937,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     saveToks(key, out);
                     relistWin(desktop);
                 })
-                .setNeutralButton(I18n.t("Atur ulang"), (d, w) -> { saveToks(key, tokList("", desktop ? DEF_DESK : DEF_BAR)); store.puts(key, desktop ? DEF_DESK : DEF_BAR); relistWin(desktop); })
+                .setNeutralButton(I18n.t("Atur ulang"), (d, w) -> { store.puts(key, defS); relistWin(desktop); })
                 .setNegativeButton(I18n.t("Batal"), null).show();
     }
 
@@ -988,12 +1010,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void winItemMenu(final Object it, final boolean bar, float rx, float ry) {
-        final String key = bar ? "winTaskList" : "winDeskList";
-        final String def = bar ? DEF_BAR : DEF_DESK;
+        final String key = bar ? barKey() : deskKey();
+        final String def = bar ? defBar() : defDesk();
         List<String> labels = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         labels.add(bar ? "Lepas dari bilah" : "Hapus dari desktop");
         acts.add(() -> { List<String> l = tokList(key, def); l.remove(tokOf(it)); saveToks(key, l); relistWin(!bar); });
+        if (style == MAC) { labels.set(0, bar ? "Lepas dari dock" : "Hapus dari desktop"); }
         if (it instanceof GameInfo) { labels.add("Menu game"); acts.add(() -> host.gameMenu((GameInfo) it)); }
         labels.add(bar ? "Tambah ke bilah…" : "Tambah ikon…");
         acts.add(() -> winPicker(!bar));
@@ -1001,17 +1024,19 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void winDrop(Object it, boolean bar, float rx, float ry) {
-        final String key = bar ? "winTaskList" : "winDeskList";
-        List<String> l = tokList(key, bar ? DEF_BAR : DEF_DESK);
+        final String key = bar ? barKey() : deskKey();
+        List<String> l = tokList(key, bar ? defBar() : defDesk());
         String t = tokOf(it);
         int from = l.indexOf(t);
         if (from < 0) return;
         int to = from;
         if (bar) {
-            int best = Integer.MAX_VALUE, n = Math.min(l.size(), tasks.getChildCount());
+            ViewGroup bar0 = style == MAC ? dockRow : tasks;
+            int off = style == MAC ? 1 : 0;
+            int best = Integer.MAX_VALUE, n = Math.min(l.size(), Math.max(0, bar0.getChildCount() - off));
             int[] loc = new int[2];
             for (int i = 0; i < n; i++) {
-                View c = tasks.getChildAt(i);
+                View c = bar0.getChildAt(i + off);
                 c.getLocationOnScreen(loc);
                 int cx = loc[0] + c.getWidth() / 2;
                 int dd = (int) Math.abs(rx - cx);
@@ -1078,9 +1103,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int n = 0;
         int[] sys = sysOrd();
         final List<Object> witems = new ArrayList<>();
-        if (style == WIN) for (String tk : tokList("winDeskList", DEF_DESK)) { Object ro = resolveTok(tk); if (ro != null) witems.add(ro); }
-        List<GameInfo> games = style == WIN ? new ArrayList<GameInfo>() : deskGames();
-        int total = style == WIN ? witems.size() : sys.length + Math.min(60, games.size());
+        if (custom()) for (String tk : tokList(deskKey(), defDesk())) { Object ro = resolveTok(tk); if (ro != null) witems.add(ro); }
+        List<GameInfo> games = custom() ? new ArrayList<GameInfo>() : deskGames();
+        int total = custom() ? witems.size() : sys.length + Math.min(60, games.size());
         deskTotal = total;
         for (int i = 0; i < total; i++) {
             if (n % rows == 0) {
@@ -1090,7 +1115,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 else cols.addView(colL, new LinearLayout.LayoutParams(u.dp(colWdp()), -1));
             }
             View cell;
-            if (style == WIN) {
+            if (custom()) {
                 final Object wo = witems.get(i);
                 cell = wo instanceof Integer ? sysIcon((Integer) wo) : gameIcon((GameInfo) wo);
                 winTouch(cell, wo, false, () -> { host.tick(); if (wo instanceof Integer && (Integer) wo == 7) host.miru(); else activate(wo); });
@@ -1126,7 +1151,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             getLocationOnScreen(dl);
             int mx = (int) Math.max(u.dp(4), Math.min(getWidth() - u.dp(210), deskRx - dl[0]));
             int my = (int) Math.max(u.dp(4), Math.min(getHeight() - botH - u.dp(250), deskRy - dl[1]));
-            if (style == WIN) { winDeskMenu(mx, my); return true; }
+            if (custom()) { winDeskMenu(mx, my); return true; }
             ctxMenu(mx, my, new String[]{"Tambah aplikasi…", "Browser", "Berkas", "Segarkan", "Ganti latar (Studio)", "Ganti gaya desktop…"},
                     new Runnable[]{host::addApps, () -> open(8), () -> open(9), this::reload, () -> open(4), this::styleMenu});
             return true;
@@ -2942,7 +2967,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
 
     private void winDeskMenu(int x, int y) {
         ctxMenu(x, y, new String[]{"Tambah ikon…", "Atur ulang ikon", "Segarkan", "Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi"},
-                new Runnable[]{() -> winPicker(true), () -> { store.puts("winDeskList", DEF_DESK); buildDesktop(); }, this::reload, this::styleMenu, this::openSettings, this::openPersonal});
+                new Runnable[]{() -> winPicker(true), () -> { store.puts(deskKey(), defDesk()); buildDesktop(); }, this::reload, this::styleMenu, this::openSettings, this::openPersonal});
     }
 
     // ---- Jendela Pengaturan gaya Windows
@@ -3610,15 +3635,19 @@ final class DesktopV3 extends FrameLayout implements Shell {
         first.setTag("Launchpad");
         first.setOnClickListener(v -> { host.tick(); bounce(v); showApps(); });
         dockRow.addView(first, u.lpm(-2, -2, 0, 0, 6, 0));
-        List<Object> items = pinned(pins(3));
+        List<Object> items = new ArrayList<>();
+        for (String tk : tokList(barKey(), defBar())) { Object ro = resolveTok(tk); if (ro != null) items.add(ro); }
+        final int pinnedN = items.size();
+        for (Win w : wins) {
+            boolean has = false;
+            for (Object o : items) if (o instanceof Integer && (Integer) o == w.page) has = true;
+            if (!has) items.add(w.page);
+        }
         for (int i = 0; i < items.size(); i++) {
-            Object it = items.get(i);
-            if (i == 4) {
-                View sep = new View(getContext());
-                sep.setBackgroundColor(0x55FFFFFF);
-                dockRow.addView(sep, u.lpm(u.dp(1), u.dp(dockSz() - 6), 0, 2, 6, 0));
-            }
-            dockRow.addView(dockItem(it, dockSz(), running(it), 0xFFFFFFFF), u.lpm(-2, -2, 0, 0, 6, 0));
+            final Object it = items.get(i);
+            LinearLayout di = dockItem(it, dockSz(), running(it), 0xFFFFFFFF);
+            if (i < pinnedN) winTouch(di, it, true, () -> activate(it));
+            dockRow.addView(di, u.lpm(-2, -2, 0, 0, 6, 0));
         }
         View sep2 = new View(getContext());
         sep2.setBackgroundColor(0x55FFFFFF);
