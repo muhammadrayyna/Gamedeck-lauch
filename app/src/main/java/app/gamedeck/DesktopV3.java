@@ -1228,46 +1228,30 @@ final class DesktopV3 extends FrameLayout implements Shell {
     /** Mac: dua kartu kaca di kiri atas (kalender dan jam), gaya widget macOS */
     private void macWidgets(int colCount) {
         float dpw = desk.getWidth() / u.dp(1);
-        if (colCount * colWdp() + 200 > dpw) return;
-        LinearLayout row = u.hbox();
-        // kartu kalender (kecil)
-        LinearLayout cal = u.vbox();
-        cal.setGravity(Gravity.CENTER);
-        cal.setPadding(u.dp(4), u.dp(4), u.dp(4), u.dp(4));
-        cal.setBackground(u.rr(0xEEF4F6FB, 12));
-        TextClock mo = clock("MMM", 8.5f, 0xFFE5484D, true);
-        mo.setAllCaps(true);
-        cal.addView(mo);
-        TextClock dd = clock("d", 22, 0xFF11131A, true);
-        dd.setIncludeFontPadding(false);
-        cal.addView(dd);
-        cal.addView(clock("EEE", 8.5f, 0xFF5A6072, false));
-        row.addView(cal, new LinearLayout.LayoutParams(u.dp(52), u.dp(56)));
-        // kartu jam (ringkas)
+        if (colCount * colWdp() + 160 > dpw) return;
         LinearLayout ck = u.vbox();
         ck.setGravity(Gravity.CENTER_VERTICAL);
-        ck.setPadding(u.dp(10), u.dp(4), u.dp(10), u.dp(4));
+        ck.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
         GradientDrawable cg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x88436BFF, 0x882B3A8F});
-        cg.setCornerRadius(u.dp(12));
+        cg.setCornerRadius(u.dp(14));
         cg.setStroke(u.dp(1), 0x44FFFFFF);
         ck.setBackground(cg);
-        TextClock big = clock("HH:mm", 22, 0xFFFFFFFF, true);
+        TextClock big = clock("HH:mm", 26, 0xFFFFFFFF, true);
         big.setIncludeFontPadding(false);
         ck.addView(big);
         LinearLayout bt = u.hbox();
         bt.setGravity(Gravity.CENTER_VERTICAL);
-        bt.addView(clock("EEE, d MMM", 9.5f, 0xFFE3E8FF, false), u.lp(0, -2, 1f));
-        bt.addView(u.tv(batteryText(), 9.5f, 0xFFE3E8FF, false), u.lpm(-2, -2, 8, 0, 0, 0));
-        ck.addView(bt, u.lpm(-1, -2, 0, 1, 0, 0));
-        row.addView(ck, u.lpm(u.dp(118), u.dp(56), 6, 0, 0, 0));
-        row.setOnClickListener(v -> { host.tick(); host.quick(); });
+        bt.addView(clock("EEEE, d MMM", 10, 0xFFE3E8FF, false), u.lp(0, -2, 1f));
+        bt.addView(u.tv(batteryText(), 10, 0xFFE3E8FF, false), u.lpm(-2, -2, 10, 0, 0, 0));
+        ck.addView(bt, u.lpm(-1, -2, 0, 2, 0, 0));
+        ck.setOnClickListener(v -> { host.tick(); host.quick(); });
         boolean left = iconsRight();
-        LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
+        LayoutParams lp = new LayoutParams(u.dp(150), -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
         lp.setMargins(u.dp(8), u.dp(6), u.dp(8), 0);
-        row.setAlpha(0f);
-        row.setTranslationY(-u.dp(10));
-        desk.addView(row, lp);
-        row.animate().alpha(1f).translationY(0).setStartDelay(400).setDuration(450).start();
+        ck.setAlpha(0f);
+        ck.setTranslationY(-u.dp(10));
+        desk.addView(ck, lp);
+        ck.animate().alpha(1f).translationY(0).setStartDelay(400).setDuration(450).start();
     }
 
     private LinearLayout cell(Drawable ic, String label, boolean sel) {
@@ -3960,8 +3944,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
         } else {
             int n = wins.size();
             int per = n <= 3 ? n : (n + 1) / 2;
-            int cw = Math.min(u.dp(190), (getWidth() - insL - insR - u.dp(80)) / Math.max(1, per) - u.dp(12));
-            int ch = cw * 3 / 4;
+            int rowsN = (n + per - 1) / per;
+            int availH = getHeight() - insT - insB - topH - botH - u.dp(70);
+            int ch = Math.min(u.dp(142), availH / rowsN - u.dp(30));
+            ch = Math.max(u.dp(50), ch);
+            int cw = Math.min(ch * 4 / 3, (getWidth() - insL - insR - u.dp(80)) / Math.max(1, per) - u.dp(12));
             LinearLayout row = null;
             for (int i = 0; i < n; i++) {
                 if (i % per == 0) {
