@@ -337,8 +337,7 @@ final class BrowserView extends LinearLayout {
     private void applyMode() {
         if (wv == null) return;
         WebSettings s = wv.getSettings();
-        // YouTube tidak memakai UA desktop palsu (pemutar error): Desktop jadi Tablet di sana
-        int em = ytMode && mode == 0 ? 1 : mode;
+        int em = mode;
         boolean wide = em == 0;
         s.setUserAgentString(em == 0 ? desktopUa : em == 1 ? tabletUa : mobileUa);
         s.setUseWideViewPort(wide);
@@ -348,7 +347,7 @@ final class BrowserView extends LinearLayout {
 
     /** memperlebar viewport halaman supaya tampilan desktop terlihat lebih kecil dan muat di layar */
     private void fitWidth() {
-        if (wv == null || mode != 0 || ytMode) return;
+        if (wv == null || mode != 0) return;
         String u = wv.getUrl();
         if (u == null || u.startsWith("file:") || u.startsWith("data:")) return;
         wv.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}m.content='width=" + CSSW + "';})()", null);
@@ -365,11 +364,7 @@ final class BrowserView extends LinearLayout {
 
     /** menyesuaikan UA dengan situs tujuan; true bila berubah (halaman perlu dimuat ulang) */
     private boolean syncUa(String host) {
-        boolean yt = isYt(host);
-        if (yt == ytMode) return false;
-        ytMode = yt;
-        applyMode();
-        return true;
+        return false; // UA kini sama untuk semua situs; hanya ditentukan tombol mode
     }
 
     private void load(String u) {
