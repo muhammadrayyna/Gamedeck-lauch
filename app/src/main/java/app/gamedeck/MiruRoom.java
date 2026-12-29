@@ -29,24 +29,37 @@ final class MiruRoom extends FrameLayout {
     private final Store store;
     private final Runnable tick;
     private final Bot bot;
-    private final LinearLayout log;
-    private final ScrollView logScroll;
-    private final Avatar chv;
-    private final EditText input;
+    private LinearLayout log;
+    private ScrollView logScroll;
+    private Avatar chv;
+    private EditText input;
     private final android.os.Handler hd = new android.os.Handler();
-    private final HorizontalScrollView chipsH;
+    private HorizontalScrollView chipsH;
     private LinearLayout chipRow;
-    private final LinearLayout inputRow;
+    private LinearLayout inputRow;
     private int sideMax = 0;
 
-    MiruRoom(Context c, Ui ui, Store store, Bot.Host host, Runnable tick) {
+    private final boolean mac;
+    private FrameLayout avatarBox;
+    private TextView macName;
+
+    MiruRoom(Context c, Ui ui, Store store, Bot.Host host, Runnable tick) { this(c, ui, store, host, tick, false); }
+
+    /** mac=true: obrolan bergaya jendela Pesan (bilah samping karakter, gelembung biru dan abu); logika sama */
+    MiruRoom(Context c, Ui ui, Store store, Bot.Host host, Runnable tick, boolean mac) {
         super(c);
+        this.mac = mac;
         this.u = ui;
         this.store = store;
         this.tick = tick;
         this.host = host;
         this.bot = new Bot(c, store, host, after -> { dismiss(); after.run(); });
         setClickable(true);
+        if (mac) {
+            buildMac(c, ui, tick);
+            startTail();
+            return;
+        }
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0B0D18, 0xFF1A1230, 0xFF2A1638}));
 
         // latar kamar mengikuti jam HP
@@ -124,7 +137,11 @@ final class MiruRoom extends FrameLayout {
         inputRow = row;
         addView(row, rlp);
 
-        // riwayat sebelumnya, atau sapaan awal
+        startTail();
+    }
+
+    /** riwayat sebelumnya atau sapaan awal, lalu pesan tertunda (dipakai kedua tata letak) */
+    private void startTail() {
         if (HIST.isEmpty()) {
             String g = greeting();
             bubble(g, false);
@@ -150,7 +167,7 @@ final class MiruRoom extends FrameLayout {
     protected void onMeasure(int ws, int hs) {
         int w = MeasureSpec.getSize(ws);
         int h = MeasureSpec.getSize(hs);
-        if (w > 0 && h > 0) fit(w, h);
+        if (w > 0 && h > 0) { if (mac) fitMac(w, h); else fit(w, h); }
         super.onMeasure(ws, hs);
     }
 
@@ -183,12 +200,139 @@ final class MiruRoom extends FrameLayout {
         cl.width = sideMax;
     }
 
+    private void buildMac(Context c, Ui ui, final Runnable tick) {
+        setBackgroundColor(0xCC05060C);
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        final FrameLayout win = new FrameLayout(c);
+        GradientDrawable wg = ui.rr(0xF51B1D24, 16);
+        wg.setStroke(ui.dp(1), 0x33FFFFFF);
+        win.setBackground(wg);
+        win.setClipToOutline(true);
+        win.setElevation(ui.dp(24));
+        win.setClickable(true);
+        LayoutParams wlp = new LayoutParams(Math.min(dm.widthPixels - ui.dp(48), ui.dp(880)), -1, Gravity.CENTER_HORIZONTAL);
+        wlp.topMargin = ui.dp(12);
+        wlp.bottomMargin = ui.dp(12);
+        addView(win, wlp);
+        LinearLayout colv = ui.vbox();
+        win.addView(colv, new LayoutParams(-1, -1));
+
+        // bilah judul dengan tombol lalu lintas
+        FrameLayout bar = new FrameLayout(c);
+        bar.setBackgroundColor(0x33000000);
+        LinearLayout dots = ui.hbox();
+        dots.setGravity(Gravity.CENTER_VERTICAL);
+        int[] dc = {0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840};
+        for (int i = 0; i < 3; i++) {
+            View d = new View(c);
+            d.setBackground(ui.rr(dc[i], 7));
+            if (i == 0) d.setOnClickListener(v -> dismiss());
+            dots.addView(d, ui.lpm(ui.dp(13), ui.dp(13), 0, 0, 8, 0));
+        }
+        dots.setPadding(ui.dp(12), 0, 0, 0);
+        bar.addView(dots, new LayoutParams(-2, -1, Gravity.START));
+        TextView ttl = ui.tv(Persona.name(store), 13, ui.text, true);
+        bar.addView(ttl, new LayoutParams(-2, -2, Gravity.CENTER));
+        colv.addView(bar, new LinearLayout.LayoutParams(-1, ui.dp(32)));
+
+        LinearLayout body = ui.hbox();
+        colv.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        // bilah samping: karakter, nama, kedekatan
+        LinearLayout side = ui.vbox();
+        side.setGravity(Gravity.CENTER_HORIZONTAL);
+        side.setBackgroundColor(0x22000000);
+        side.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        avatarBox = new FrameLayout(c);
+        chv = AvatarFactory.make(c, store, ui.accent);
+        chv.setOnTapListener(() -> tick.run());
+        avatarBox.addView(chv.view(), new LayoutParams(ui.dp(120), ui.dp(120), Gravity.CENTER));
+        side.addView(avatarBox, new LinearLayout.LayoutParams(-1, 0, 1f));
+        macName = ui.tv(Persona.name(store), 14, ui.text, true);
+        side.addView(macName, ui.lpm(-2, -2, 0, 4, 0, 4));
+        bondPill = ui.tv(Bond.badge(store), 10, 0xFFFFFFFF, true);
+        bondPill.setPadding(ui.dp(10), ui.dp(3), ui.dp(10), ui.dp(3));
+        bondPill.setBackground(ui.rr(0xFF2F6BFF, 10));
+        bondPill.setOnClickListener(v -> send(I18n.isEn() ? "closeness" : "kedekatan"));
+        side.addView(bondPill);
+        body.addView(side, new LinearLayout.LayoutParams(ui.dp(168), -1));
+
+        // obrolan
+        LinearLayout chat = ui.vbox();
+        body.addView(chat, new LinearLayout.LayoutParams(0, -1, 1f));
+        logScroll = new ScrollView(c);
+        logScroll.setVerticalScrollBarEnabled(false);
+        log = ui.vbox();
+        log.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(6));
+        logScroll.addView(log);
+        chat.addView(logScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        chipsH = new HorizontalScrollView(c);
+        chipsH.setHorizontalScrollBarEnabled(false);
+        chipRow = ui.hbox();
+        fillChips();
+        chipsH.addView(chipRow);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.leftMargin = ui.dp(12);
+        cp.bottomMargin = ui.dp(6);
+        chat.addView(chipsH, cp);
+        LinearLayout row = ui.hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(10));
+        input = new I18nEditText(c);
+        input.setHint(I18n.t("Ketik perintah…"));
+        input.setHintTextColor(ui.muted);
+        input.setTextColor(ui.text);
+        input.setTextSize(13);
+        input.setSingleLine(true);
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        input.setPadding(ui.dp(14), ui.dp(7), ui.dp(14), ui.dp(7));
+        input.setBackground(ui.rr(0x26FFFFFF, 18));
+        input.setOnEditorActionListener((v, a, e) -> { send(input.getText().toString()); return true; });
+        row.addView(input, ui.lp(0, -2, 1f));
+        TextView go = ui.tv("\u2191", 16, 0xFFFFFFFF, true);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(ui.rr(0xFF2F6BFF, 16));
+        go.setOnClickListener(v -> send(input.getText().toString()));
+        ui.press(go);
+        row.addView(go, ui.lpm(ui.dp(32), ui.dp(32), 8, 0, 0, 0));
+        inputRow = row;
+        chat.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        sideMax = ui.dp(300);
+    }
+
+    /** ukuran karakter dan lebar gelembung mengikuti ukuran layar */
+    private void fitMac(int w, int h) {
+        if (chv == null || avatarBox == null) return;
+        int availH = h - u.dp(24) - u.dp(32) - u.dp(60);
+        int aw, ah;
+        if (chv instanceof PngAvatar) {
+            int[] sz = chv.size(Math.max(availH, u.dp(80)));
+            aw = Math.min(sz[0], u.dp(140));
+            ah = Math.round(aw * (float) sz[1] / Math.max(1, sz[0]));
+            if (ah > availH) { ah = Math.max(u.dp(80), availH); aw = Math.round(ah * (float) sz[0] / Math.max(1, sz[1])); }
+        } else {
+            aw = ah = Math.max(u.dp(80), Math.min(availH, u.dp(140)));
+        }
+        LayoutParams lp = (LayoutParams) chv.view().getLayoutParams();
+        lp.width = aw;
+        lp.height = ah;
+        int winW = Math.min(w - u.dp(48), u.dp(880));
+        int nsm = Math.max(u.dp(160), Math.round((winW - u.dp(168) - u.dp(28)) * 0.72f));
+        if (nsm != sideMax) {
+            sideMax = nsm;
+            for (int i = 0; i < log.getChildCount(); i++) {
+                View v = log.getChildAt(i);
+                if (v instanceof TextView) ((TextView) v).setMaxWidth(sideMax);
+            }
+        }
+    }
+
     private void fillChips() {
         chipRow.removeAllViews();
         for (final String s : bot.chips()) {
             TextView t = u.tv(s, 11, u.text, false);
             t.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
-            t.setBackground(u.rr(0x88000000, 14));
+            t.setBackground(u.rr(mac ? 0x26FFFFFF : 0x88000000, 14));
             t.setOnClickListener(v -> send(I18n.tr(s)));
             u.press(t);
             chipRow.addView(t, u.lpm(-2, -2, 0, 0, 6, 0));
@@ -219,12 +363,12 @@ final class MiruRoom extends FrameLayout {
     }
 
     private void bubble(String s, boolean me) {
-        TextView t = u.tv(s, 13, me ? 0xFF05060A : u.text, false);
+        TextView t = u.tv(s, 13, mac ? 0xFFFFFFFF : me ? 0xFF05060A : u.text, false);
         if (me && t instanceof I18nTextView) ((I18nTextView) t).setRaw(s);
         t.setLineSpacing(0f, 1.18f);
         t.setPadding(u.dp(12), u.dp(8), u.dp(12), u.dp(8));
         t.setMaxWidth(sideMax > 0 ? sideMax : u.dp(200));
-        t.setBackground(u.rr(me ? u.accent : 0x66000000, 14));
+        t.setBackground(mac ? u.rr(me ? 0xFF2F6BFF : 0xFF3A3C44, 16) : u.rr(me ? u.accent : 0x66000000, 14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.gravity = me ? Gravity.END : Gravity.START;
         lp.bottomMargin = u.dp(6);

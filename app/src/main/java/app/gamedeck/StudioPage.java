@@ -47,24 +47,82 @@ final class StudioPage extends LinearLayout {
     private final FrameLayout pane;
     private final LinearLayout list;
 
-    StudioPage(Context c, Ui ui, Store store, Host host) {
+    private final boolean mac;
+    private TextView macTitle;
+
+    StudioPage(Context c, Ui ui, Store store, Host host) { this(c, ui, store, host, false); }
+
+    /** mac=true: kerangka bergaya Pengaturan Sistem (bilah samping berikon warna); isi tiap kategori sama */
+    StudioPage(Context c, Ui ui, Store store, Host host, boolean mac) {
         super(c);
         this.u = ui;
         this.store = store;
         this.host = host;
+        this.mac = mac;
         setOrientation(HORIZONTAL);
         ScrollView ls = new ScrollView(c);
         ls.setVerticalScrollBarEnabled(false);
         list = ui.vbox();
-        list.setPadding(0, 0, ui.dp(8), 0);
+        if (mac) {
+            list.setPadding(ui.dp(10), ui.dp(14), ui.dp(10), ui.dp(10));
+            ls.setBackgroundColor(0x22000000);
+        } else {
+            list.setPadding(0, 0, ui.dp(8), 0);
+        }
         ls.addView(list);
-        addView(ls, ui.lp(ui.dp(118), -1, 0f));
+        addView(ls, ui.lp(ui.dp(mac ? 158 : 118), -1, 0f));
         pane = new FrameLayout(c);
         addView(pane, ui.lp(0, -1, 1f));
         render();
     }
 
+    private static final int[] MAC_TILE = {0xFF0A84FF, 0xFF8E5CF0, 0xFFFF9F0A, 0xFF30B15A};
+    private static final int[] MAC_ICO = {5, 3, 7, 2};
+
+    private void renderMac() {
+        if (CAT >= CATS.length) CAT = 0;
+        list.removeAllViews();
+        TextView hd = u.tv(I18n.t("Studio").toUpperCase(java.util.Locale.ROOT), 10, u.muted, true);
+        hd.setLetterSpacing(0.08f);
+        list.addView(hd, u.lpm(-2, -2, 6, 0, 0, 8));
+        for (int i = 0; i < CATS.length; i++) {
+            final int k = i;
+            boolean on = i == CAT;
+            LinearLayout r = u.hbox();
+            r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            r.setPadding(u.dp(6), u.dp(6), u.dp(8), u.dp(6));
+            if (on) r.setBackground(u.rr(0xFF2F6BFF, 9));
+            FrameLayout tile = new FrameLayout(getContext());
+            tile.setBackground(u.rr(MAC_TILE[i], 7));
+            tile.addView(new DesktopV3.GIcon(getContext(), MAC_ICO[i], 0xFFFFFFFF), new FrameLayout.LayoutParams(u.dp(15), u.dp(15), android.view.Gravity.CENTER));
+            r.addView(tile, new LinearLayout.LayoutParams(u.dp(26), u.dp(26)));
+            TextView t = u.tv(I18n.t(CATS[i]), 13, on ? 0xFFFFFFFF : u.text, on);
+            r.addView(t, u.lpm(-2, -2, 9, 0, 0, 0));
+            r.setOnClickListener(v -> { CAT = k; render(); });
+            u.press(r);
+            list.addView(r, u.lpm(-1, -2, 0, 0, 0, 2));
+        }
+        pane.removeAllViews();
+        LinearLayout wrap = u.vbox();
+        macTitle = u.tv(I18n.t(CATS[CAT]), 22, u.text, true);
+        wrap.addView(macTitle, u.lpm(-2, -2, 18, 14, 0, 4));
+        ScrollView sv = new ScrollView(getContext());
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout col = u.vbox();
+        col.setPadding(u.dp(14), 0, u.dp(14), u.dp(22));
+        sv.addView(col);
+        switch (CAT) {
+            case 0: wall(col); break;
+            case 1: desktopPage(col); break;
+            case 2: character(col); break;
+            default: theme(col); break;
+        }
+        wrap.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        pane.addView(wrap, new FrameLayout.LayoutParams(-1, -1));
+    }
+
     private void render() {
+        if (mac) { renderMac(); return; }
         if (CAT >= CATS.length) CAT = 0;
         list.removeAllViews();
         for (int i = 0; i < CATS.length; i++) {

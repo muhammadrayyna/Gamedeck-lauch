@@ -4906,7 +4906,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
             case 1: v = style == WIN ? library(w) : style == MAC ? macLibrary() : explorer(w); break;
             case 2: v = style == MAC ? host.statsMac() : host.page(1); break;
             case 3: v = host.page(2); break;
-            case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
+            case 4: v = new StudioPage(getContext(), u, store, studioHost(), style == MAC); break;
             case 8: v = new BrowserView(getContext(), u, store); break;
             case 6: v = style == MAC ? macSettings() : winSettings(); break;
             case 9:
@@ -5000,10 +5000,10 @@ final class DesktopV3 extends FrameLayout implements Shell {
         Runnable[] ac = new Runnable[nm.length];
         for (int i = 0; i < nm.length; i++) {
             final int k = i;
-            lb[i] = (Cool.pref() == i ? "\u2713 " : "") + "Mode adem: " + nm[i];
+            lb[i] = (Cool.pref() == i ? "\u2713 " : "") + I18n.t("Mode adem: " + nm[i]);
             ac[i] = () -> {
                 Cool.set(getContext(), store, k);
-                toast(k == 0 ? "Mode adem mati" : "Mode adem: " + nm[k] + " \u00B7 " + Cool.info());
+                toast(k == 0 ? I18n.t("Mode adem mati") : I18n.t("Mode adem: " + nm[k]) + " \u00B7 " + Cool.info());
             };
         }
         ctxMenu(x, y, lb, ac);

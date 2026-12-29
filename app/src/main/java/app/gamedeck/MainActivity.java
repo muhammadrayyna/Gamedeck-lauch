@@ -475,7 +475,7 @@ public class MainActivity extends Activity {
             public void addApps() { pickGamesDialog(); }
             public void remind(int minutes, String text) { scheduleReminder(minutes, text); }
             public void smartPanel() { SmartPanelUi.show(MainActivity.this, store); }
-        }, () -> sfx.play("tick")), new FrameLayout.LayoutParams(MP, MP));
+        }, () -> sfx.play("tick"), store.geti("osStyle", 0) == 1 && store.design() != 0 && store.geti("startMode", 0) != 1), new FrameLayout.LayoutParams(MP, MP));
     }
 
     // ---- Miru muncul sebagai bubble
