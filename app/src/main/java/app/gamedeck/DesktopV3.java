@@ -3007,8 +3007,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void winDeskMenu(int x, int y) {
-        ctxMenu(x, y, new String[]{"Tambah ikon…", "Atur ulang ikon", "Segarkan", "Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi"},
-                new Runnable[]{() -> winPicker(true), () -> { store.puts(deskKey(), defDesk()); buildDesktop(); }, this::reload, this::styleMenu, this::openSettings, this::openPersonal});
+        ctxMenu(x, y, new String[]{"Tambah ikon…", "Atur ulang ikon", "Segarkan", "Jendela mengambang: nyala/mati", "Jadikan semua jendela mengambang", "Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi"},
+                new Runnable[]{() -> winPicker(true), () -> { store.puts(deskKey(), defDesk()); buildDesktop(); }, this::reload, this::toggleFloatPref, this::floatAll, this::styleMenu, this::openSettings, this::openPersonal});
     }
 
     // ---- Jendela Pengaturan gaya Windows
@@ -3574,13 +3574,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final Runnable[][] acts = {
                 {this::reload, () -> { if (fw != null) close(fw); }},
                 {host::random},
-                {this::styleMenu, this::macClockModelDialog, this::macClockSizeDialog, () -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)},
+                {this::styleMenu, this::toggleFloatPref, this::floatAll, this::macClockModelDialog, this::macClockSizeDialog, () -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)},
                 {this::minimizeAll, this::closeAll, this::missionControl},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
                 {"Segarkan desktop", "Tutup jendela"},
                 {"Acak game"},
-                {"Ganti gaya desktop…", "Model widget jam…", "Ukuran widget jam…", "Dock: kecil", "Dock: sedang", "Dock: besar"},
+                {"Ganti gaya desktop…", "Jendela mengambang: nyala/mati", "Jadikan semua jendela mengambang", "Model widget jam…", "Ukuran widget jam…", "Dock: kecil", "Dock: sedang", "Dock: besar"},
                 {"Perkecil semua", "Tutup semua", "Mission Control"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
@@ -4626,9 +4626,9 @@ final class DesktopV3 extends FrameLayout implements Shell {
         int ah = winLayer.getHeight();
         if (aw <= 0 || ah <= 0) { winLayer.post(() -> open(page)); return; }
         boolean setWin = page == 6 && (style == WIN || style == MAC);
-        boolean lock = style == WIN;
+        boolean lock = style == WIN && !store.getb("winFloat", false);
         boolean compact = ah < u.dp(330) && !lock;
-        boolean big = style == MAC && !compact;
+        boolean big = style == MAC && !compact && !store.getb("winFloat", false);
         w.w = compact ? aw : big ? Math.min(aw - u.dp(12), u.dp(820)) : Math.min(aw, u.dp(560));
         w.h = compact ? ah : lock ? Math.min(ah - u.dp(8), u.dp(300)) : big ? ah - u.dp(6) : Math.min(ah, u.dp(300));
         int off = lock ? u.dp(14) : u.dp(14) * wins.size();
@@ -4675,7 +4675,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.grip = u.tv("\u25E2", 14, u.muted, true);
         w.grip.setGravity(Gravity.END | Gravity.BOTTOM);
         w.grip.setPadding(0, 0, u.dp(2), 0);
-        w.grip.setVisibility(w.max || style == WIN ? GONE : VISIBLE);
+        w.grip.setVisibility(w.max ? GONE : VISIBLE);
         f.addView(w.grip, new LayoutParams(u.dp(28), u.dp(28), Gravity.BOTTOM | Gravity.END));
         resizeGrip(w);
         w.frame = f;
@@ -4846,7 +4846,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
                     last[0] = now;
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    if (w.max || style == WIN) return true;
+                    if (w.max) return true;
                     int aw = winLayer.getWidth(), ah = winLayer.getHeight();
                     w.x = (int) Math.max(0, Math.min(aw - w.w, st[2] + e.getRawX() - st[0]));
                     w.y = (int) Math.max(0, Math.min(ah - u.dp(30), st[3] + e.getRawY() - st[1]));
@@ -4982,9 +4982,27 @@ final class DesktopV3 extends FrameLayout implements Shell {
         for (Win w : wins) if (!w.min) minimize(w);
     }
 
+    /** mode jendela: penuh (bawaan) atau mengambang (kecil, bisa digeser dan diubah ukurannya) */
+    private void toggleFloatPref() {
+        boolean f = !store.getb("winFloat", false);
+        store.putb("winFloat", f);
+        toast(f ? "Jendela baru terbuka mengambang" : "Jendela baru terbuka penuh");
+    }
+
+    private void floatAll() {
+        for (Win w : wins) if (w.max && w.frame != null) {
+            w.max = false;
+            w.frame.setLayoutParams(frameParams(w));
+            if (w.grip != null) w.grip.setVisibility(VISIBLE);
+            winMaxLook(w);
+            fill(w);
+        }
+        updateBar();
+    }
+
     private void toggleMax(Win w) {
         w.max = !w.max;
-        if (w.grip != null) w.grip.setVisibility(w.max || style == WIN ? GONE : VISIBLE);
+        if (w.grip != null) w.grip.setVisibility(w.max ? GONE : VISIBLE);
         w.frame.setLayoutParams(frameParams(w));
         winMaxLook(w);
         fill(w);

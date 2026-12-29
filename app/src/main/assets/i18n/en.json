@@ -2272,5 +2272,9 @@
  "Digital + detik": "Digital + seconds",
  "Dock: kecil": "Dock: small",
  "Dock: sedang": "Dock: medium",
- "Dock: besar": "Dock: large"
+ "Dock: besar": "Dock: large",
+ "Jendela mengambang: nyala/mati": "Floating windows: on/off",
+ "Jadikan semua jendela mengambang": "Make all windows floating",
+ "Jendela baru terbuka mengambang": "New windows open floating",
+ "Jendela baru terbuka penuh": "New windows open maximized"
 }
