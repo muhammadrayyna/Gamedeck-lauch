@@ -5052,8 +5052,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
         sl.setTranslationZ(u.dp(200));
         LinearLayout mid = u.vbox();
         mid.setGravity(Gravity.CENTER_HORIZONTAL);
-        mid.addView(clock("HH:mm", 64, 0x99FFFFFF, false));
+        TextClock big = clock("HH:mm", 64, 0x99FFFFFF, false);
+        big.setGravity(Gravity.CENTER);
+        big.setPadding(u.dp(12), 0, u.dp(12), 0);
+        mid.addView(big, u.lpm(-2, -2, 0, 0, 0, 0));
         TextClock dt = clock("EEEE, d MMMM", 15, 0x66FFFFFF, false);
+        dt.setGravity(Gravity.CENTER);
         mid.addView(dt, u.lpm(-2, -2, 0, 2, 0, 0));
         sl.addView(mid, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         TextView hint = u.tv(I18n.isEn() ? "Tap anywhere to wake" : "Ketuk di mana saja untuk bangun", 12, 0x44FFFFFF, false);
