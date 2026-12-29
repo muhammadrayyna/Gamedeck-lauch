@@ -1219,6 +1219,7 @@ public class MainActivity extends Activity {
                     MainActivity.this.gameMenu(g);
                 }
                 public View page(int t) { return t == 1 ? buildStats() : buildFocus(); }
+                public View statsMac() { return buildStatsMac(); }
                 public View advanced() { return buildCustom(); }
                 public void settings() { showSettings(); }
                 public View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) {
@@ -3644,6 +3645,176 @@ public class MainActivity extends Activity {
         return mode == AppOpsManager.MODE_ALLOWED;
     }
 
+    private boolean statsMac;
+
+    private LinearLayout macCard() {
+        LinearLayout c = vbox();
+        c.setPadding(dp(16), dp(14), dp(16), dp(16));
+        GradientDrawable g = rr(0x14FFFFFF, 14);
+        g.setStroke(dp(1), 0x1AFFFFFF);
+        c.setBackground(g);
+        return c;
+    }
+
+    private TextView macSmall(String s) {
+        TextView t = tv(I18n.t(s).toUpperCase(Locale.ROOT), 10, muted, true);
+        t.setLetterSpacing(0.08f);
+        return t;
+    }
+
+    private LinearLayout.LayoutParams macW(float w, int leftDp) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, w);
+        p.leftMargin = dp(leftDp);
+        return p;
+    }
+
+    /** Statistik khusus mode Mac: dasbor lebar, terpisah dari halaman mode lain (datanya sama) */
+    View buildStatsMac() {
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout col = vbox();
+        col.setPadding(dp(22), dp(18), dp(22), dp(24));
+        sv.addView(col);
+        if (!hasUsageAccess()) {
+            col.addView(tv(I18n.t("Statistik"), 24, text, true));
+            LinearLayout c = macCard();
+            c.addView(tv(I18n.t("Butuh izin akses penggunaan"), 16, text, true));
+            TextView d = tv(I18n.t("Android menyimpan lama pemakaian tiap aplikasi. Beri izin supaya AQXO bisa menghitung lama kamu bermain. Datanya hanya dibaca di HP ini."), 13, muted, false);
+            d.setPadding(0, dp(6), 0, dp(14));
+            c.addView(d);
+            TextView b = pill(I18n.t("Beri izin"), true);
+            b.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+            c.addView(b, lp(WC, WC));
+            col.addView(c, lpm(MP, WC, 0, 16, 0, 0));
+            statsCol = null;
+            return sv;
+        }
+        statsCol = col;
+        statsMac = true;
+        col.addView(tv(I18n.t("Memuat data..."), 14, muted, false), lpm(WC, WC, 0, 16, 0, 0));
+        loadStats(col);
+        return sv;
+    }
+
+    private void renderStatsMac(LinearLayout col, long[] days, String[] lab, Map<String, Long> week, long prevTotal, long[] hours) {
+        if (statsCol != col) return;
+        try {
+            renderStatsMac0(col, days, lab, week, prevTotal, hours);
+        } catch (Exception e) {
+            col.removeAllViews();
+            col.addView(tv(I18n.t("Gagal menampilkan rekap.") + " (" + e.getClass().getSimpleName() + ")", 13, muted, false), lpm(WC, WC, 0, 16, 0, 0));
+        }
+    }
+
+    private void renderStatsMac0(LinearLayout col, long[] days, String[] lab, final Map<String, Long> week, long prevTotal, long[] hours) {
+        col.removeAllViews();
+        final int blue = 0xFF3B82F6;
+        long sum = 0;
+        int active = 0, bestDay = 0;
+        for (int i = 0; i < 7; i++) {
+            sum += days[i];
+            if (days[i] > 60000) active++;
+            if (days[i] > days[bestDay]) bestDay = i;
+        }
+        int peak = 0;
+        long hsum = 0;
+        for (int i = 0; i < 24; i++) {
+            hsum += hours[i];
+            if (hours[i] > hours[peak]) peak = i;
+        }
+        List<GameInfo> list = new ArrayList<>();
+        for (GameInfo g : data.games) if ((week.containsKey(g.pkg) ? week.get(g.pkg) : 0) > 0) list.add(g);
+        Collections.sort(list, (a, b) -> Long.compare(week.containsKey(b.pkg) ? week.get(b.pkg) : 0, week.containsKey(a.pkg) ? week.get(a.pkg) : 0));
+
+        col.addView(tv(I18n.t("Statistik"), 24, text, true));
+        col.addView(tv(I18n.t("7 hari terakhir"), 12, muted, false), lpm(WC, WC, 0, 2, 0, 0));
+
+        // baris 1: total dan grafik harian
+        LinearLayout r1 = hbox();
+        LinearLayout tot = macCard();
+        tot.addView(macSmall("Total minggu ini"));
+        tot.addView(tv(sum > 0 ? Fmt.dur(sum) : "0 m", 38, text, true), lpm(WC, WC, 0, 6, 0, 0));
+        String cmp;
+        int cc = muted;
+        if (prevTotal <= 0 && sum > 0) cmp = I18n.t("Minggu pertamamu, selamat datang!");
+        else if (prevTotal <= 0) cmp = I18n.t("Belum ada data minggu ini.");
+        else {
+            long pct = Math.round(Math.abs(sum - prevTotal) * 100.0 / prevTotal);
+            cmp = (sum >= prevTotal ? "\u25B2 " : "\u25BC ") + pct + "% " + I18n.t("dibanding 7 hari sebelumnya");
+            cc = sum >= prevTotal ? 0xFF34C759 : 0xFFFF9F0A;
+        }
+        TextView cm = tv(cmp, 12, cc, true);
+        tot.addView(cm, lpm(WC, WC, 0, 8, 0, 0));
+        r1.addView(tot, macW(1f, 0));
+        LinearLayout ch = macCard();
+        ch.addView(macSmall("7 hari terakhir"));
+        BarChartView bc = new BarChartView(this);
+        bc.setData(days, lab, blue, muted);
+        ch.addView(bc, lpm(MP, dp(120), 0, 8, 0, 0));
+        r1.addView(ch, macW(1.6f, 12));
+        col.addView(r1, lpm(MP, WC, 0, 16, 0, 0));
+
+        // baris 2: tiga angka ringkas
+        LinearLayout r2 = hbox();
+        String[][] tiles = {
+                {"Hari aktif", active + "/7"},
+                {"Hari tersibuk", sum > 0 ? lab[bestDay] + " " + Fmt.shortDur(days[bestDay]) : "-"},
+                {"Jam favorit", hsum > 0 ? hourRange(peak) : "-"}};
+        for (int i = 0; i < 3; i++) {
+            LinearLayout t = macCard();
+            t.addView(macSmall(tiles[i][0]));
+            t.addView(tv(tiles[i][1], 18, text, true), lpm(WC, WC, 0, 4, 0, 0));
+            r2.addView(t, macW(1f, i == 0 ? 0 : 12));
+        }
+        col.addView(r2, lpm(MP, WC, 0, 12, 0, 0));
+
+        // baris 3: jam bermain dan peringkat
+        LinearLayout r3 = hbox();
+        LinearLayout hc = macCard();
+        hc.addView(macSmall("Jam bermain"));
+        HourChartView hv = new HourChartView(this);
+        hv.setData(hours, blue, muted);
+        hc.addView(hv, lpm(MP, dp(110), 0, 8, 0, 0));
+        r3.addView(hc, macW(1f, 0));
+        LinearLayout rank = macCard();
+        rank.addView(macSmall("Peringkat 7 hari"));
+        if (list.isEmpty()) {
+            TextView e = tv(I18n.t("Belum ada data. Mainkan game dari Rak, lalu kembali ke sini."), 13, muted, false);
+            e.setPadding(0, dp(10), 0, 0);
+            rank.addView(e);
+        } else {
+            long top = Math.max(1, week.get(list.get(0).pkg));
+            for (int i = 0; i < Math.min(5, list.size()); i++) {
+                GameInfo g = list.get(i);
+                long w = week.get(g.pkg);
+                LinearLayout r = hbox();
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.addView(tv(String.valueOf(i + 1), 13, muted, true), lpm(dp(16), WC, 0, 0, 6, 0));
+                r.addView(iconView(g, dp(34)), lpm(dp(34), dp(34), 0, 0, 10, 0));
+                LinearLayout mid = vbox();
+                LinearLayout nr = hbox();
+                nr.addView(tv(g.label, 13, text, true), lp(0, WC, 1f));
+                nr.addView(tv(Fmt.dur(w), 12, muted, false));
+                mid.addView(nr);
+                float p = (float) w / (float) top;
+                LinearLayout bar = hbox();
+                View fill = new View(this);
+                fill.setBackground(rr(blue, 3));
+                bar.addView(fill, lp(0, dp(4), p));
+                bar.addView(new View(this), lp(0, dp(4), 1f - p));
+                mid.addView(bar, lpm(MP, dp(4), 0, 5, 0, 0));
+                r.addView(mid, lp(0, WC, 1f));
+                rank.addView(r, lpm(MP, WC, 0, 10, 0, 0));
+            }
+        }
+        r3.addView(rank, macW(1.4f, 12));
+        col.addView(r3, lpm(MP, WC, 0, 12, 0, 0));
+
+        TextView note = tv(I18n.t("Waktu dihitung oleh Android dari lamanya aplikasi tampil di layar. Angka harian bisa meleset beberapa menit."), 11, muted, false);
+        note.setPadding(0, dp(12), 0, 0);
+        col.addView(note);
+    }
+
     private View buildStats() {
         ScrollView sv = new ScrollView(this);
         LinearLayout col = vbox();
@@ -3666,12 +3837,14 @@ public class MainActivity extends Activity {
         }
 
         statsCol = col;
+        statsMac = false;
         col.addView(tv("Memuat data...", 14, muted, false), lpm(WC, WC, 0, 16, 0, 0));
         loadStats(col);
         return sv;
     }
 
     private void loadStats(final LinearLayout col) {
+        final boolean mac = statsMac;
         new Thread(() -> {
             try {
                 UsageStatsManager um = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
@@ -3730,7 +3903,7 @@ public class MainActivity extends Activity {
                     for (Long st : open.values()) addHours(hours, st, now);
                 } catch (Exception ignored) {
                 }
-                runOnUiThread(() -> renderStats(col, days, lab, week, prevTotal, hours));
+                runOnUiThread(() -> { if (mac) renderStatsMac(col, days, lab, week, prevTotal, hours); else renderStats(col, days, lab, week, prevTotal, hours); });
             } catch (Exception e) {
                 runOnUiThread(() -> toast("Gagal membaca statistik."));
             }

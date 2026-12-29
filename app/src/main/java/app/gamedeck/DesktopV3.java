@@ -4904,7 +4904,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         View v;
         switch (w.page) {
             case 1: v = style == WIN ? library(w) : style == MAC ? macLibrary() : explorer(w); break;
-            case 2: v = host.page(1); break;
+            case 2: v = style == MAC ? host.statsMac() : host.page(1); break;
             case 3: v = host.page(2); break;
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
             case 8: v = new BrowserView(getContext(), u, store); break;

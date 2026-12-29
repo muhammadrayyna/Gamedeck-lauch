@@ -18,6 +18,7 @@ final class DeskHost {
         void launch(GameInfo g);
         void gameMenu(GameInfo g);
         View page(int oldTab);   // 1 statistik, 2 fokus
+        View statsMac();         // statistik khusus mode Mac
         View advanced();         // pengaturan lama (tema, LED, font, jam, intro)
         void settings();
         default View settingsPane(int cat, android.view.ViewGroup gate, Runnable dismiss) { return null; }
