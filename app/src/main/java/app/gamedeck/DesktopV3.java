@@ -3559,8 +3559,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         TextView logo = u.tv("◆", 13, u.accent, true);
         logo.setIncludeFontPadding(false);
         logo.setGravity(Gravity.CENTER);
-        logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang AQXO", "Pengaturan…", "Mode Konsol", "Tidur", "Mulai ulang", "Ganti gaya desktop…", "Matikan AQXO…"},
-                new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), this::openSettings, host::console, this::macSleep, this::boot, this::styleMenu, this::macShutdown}));
+        logo.setOnClickListener(v -> { host.tick(); macPowerPanel(); });
         topBarV.addView(logo, u.lpm(-2, -1, 0, 0, 10, 0));
         final Win fw = focused != null && !focused.min ? focused : null;
         TextView appName = u.tv(fw != null ? TITLES[fw.page] : "AQXO", 12, 0xFFFFFFFF, true);
@@ -4996,6 +4995,54 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     /** Mac: Tidur — layar hitam dengan jam; ketuk di mana saja untuk bangun */
+    private View macRow(int icon, int col, String label, final Runnable r) {
+        LinearLayout h = u.hbox();
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(u.dp(8), u.dp(6), u.dp(12), u.dp(6));
+        h.addView(new GIcon(getContext(), icon, col), u.lpm(u.dp(20), u.dp(20), 0, 0, 12, 0));
+        h.addView(u.tv(label, 13, u.text, false));
+        h.setOnClickListener(v -> { host.tick(); closeOverlay(); r.run(); });
+        u.press(h);
+        return h;
+    }
+
+    private View macSep() {
+        View v = new View(getContext());
+        v.setBackgroundColor(0x22FFFFFF);
+        v.setLayoutParams(u.lpm(-1, 1, 8, 4, 8, 4));
+        return v;
+    }
+
+    /** Mac: panel daya dari logo di kiri atas, dengan ikon (seperti menu Start Windows) */
+    private void macPowerPanel() {
+        openOverlay(0x22000000);
+        LinearLayout panel = u.vbox();
+        panel.setPadding(u.dp(6), u.dp(6), u.dp(6), u.dp(6));
+        GradientDrawable pg = u.rr(0xF2101218, 14);
+        pg.setStroke(u.dp(1), 0x33FFFFFF);
+        panel.setBackground(pg);
+        panel.setElevation(u.dp(14));
+        panel.addView(macRow(13, 0xFF8BE28B, "Tentang AQXO", () -> toast("AQXO by RYN23 \u00A9 2026")));
+        panel.addView(macRow(25, u.accent, "Pengaturan", this::openSettings));
+        panel.addView(macRow(4, 0xFF8C9CFF, "Mode Konsol", host::console));
+        panel.addView(macSep());
+        panel.addView(macRow(22, 0xFFC9CEDC, "Tidur", this::macSleep));
+        panel.addView(macRow(1, 0xFF59B7FF, "Mulai ulang", this::boot));
+        panel.addView(macRow(2, 0xFFFFA14E, "Ganti gaya desktop", this::styleMenu));
+        panel.addView(macSep());
+        panel.addView(macRow(0, 0xFFFF6B6B, "Matikan AQXO", this::macShutdown));
+        LayoutParams lp = new LayoutParams(u.dp(210), -2);
+        lp.leftMargin = insL + u.dp(8);
+        lp.topMargin = insT + topH + u.dp(4);
+        overlay.addView(panel, lp);
+        panel.setPivotX(0);
+        panel.setPivotY(0);
+        panel.setAlpha(0f);
+        panel.setScaleX(0.94f);
+        panel.setScaleY(0.94f);
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start();
+    }
+
     private void macSleep() {
         closeOverlay();
         final FrameLayout sl = new FrameLayout(getContext());
