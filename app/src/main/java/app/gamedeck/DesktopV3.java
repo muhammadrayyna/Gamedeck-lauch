@@ -4913,12 +4913,14 @@ final class DesktopV3 extends FrameLayout implements Shell {
                 if (style == WIN) v = new WinExplorer(getContext(), u);
                 else v = new FilesView(getContext(), u, store, host::pickFolder, style == MAC);
                 break;
-            default:
-                v = new AlbumPage(getContext(), u, new AlbumPage.Host() {
+            default: {
+                AlbumPage.Host ah = new AlbumPage.Host() {
                     public boolean granted() { return host.mediaGranted(); }
                     public void ask() { host.askMedia(); }
-                });
+                };
+                v = style == MAC ? new MacAlbumPage(getContext(), u, ah) : new AlbumPage(getContext(), u, ah);
                 break;
+            }
         }
         w.body.addView(v, new LayoutParams(-1, -1));
     }
