@@ -2276,5 +2276,12 @@
  "Jendela mengambang: nyala/mati": "Floating windows: on/off",
  "Jadikan semua jendela mengambang": "Make all windows floating",
  "Jendela baru terbuka mengambang": "New windows open floating",
- "Jendela baru terbuka penuh": "New windows open maximized"
+ "Jendela baru terbuka penuh": "New windows open maximized",
+ "Jendela mengambang ›": "Floating windows ›",
+ "Gaya dan pengaturan ›": "Style and settings ›",
+ "Widget jam ›": "Clock widget ›",
+ "Ukuran dock ›": "Dock size ›",
+ "Jendela baru: penuh": "New windows: maximized",
+ "Jendela baru: mengambang": "New windows: floating",
+ "Jadikan semua mengambang": "Make all floating"
 }

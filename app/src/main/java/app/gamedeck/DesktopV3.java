@@ -3007,8 +3007,12 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void winDeskMenu(int x, int y) {
-        ctxMenu(x, y, new String[]{"Tambah ikon…", "Atur ulang ikon", "Segarkan", "Jendela mengambang: nyala/mati", "Jadikan semua jendela mengambang", "Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi"},
-                new Runnable[]{() -> winPicker(true), () -> { store.puts(deskKey(), defDesk()); buildDesktop(); }, this::reload, this::toggleFloatPref, this::floatAll, this::styleMenu, this::openSettings, this::openPersonal});
+        final int fx = x, fy = y;
+        ctxMenu(x, y, new String[]{"Tambah ikon…", "Atur ulang ikon", "Segarkan", "Jendela mengambang ›", "Gaya dan pengaturan ›"},
+                new Runnable[]{() -> winPicker(true), () -> { store.puts(deskKey(), defDesk()); buildDesktop(); }, this::reload,
+                        () -> floatMenu(fx, fy),
+                        () -> ctxMenu(fx, fy, new String[]{"Ganti gaya desktop…", "Pengaturan tampilan", "Personalisasi"},
+                                new Runnable[]{this::styleMenu, this::openSettings, this::openPersonal})});
     }
 
     // ---- Jendela Pengaturan gaya Windows
@@ -3574,13 +3578,16 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final Runnable[][] acts = {
                 {this::reload, () -> { if (fw != null) close(fw); }},
                 {host::random},
-                {this::styleMenu, this::toggleFloatPref, this::floatAll, this::macClockModelDialog, this::macClockSizeDialog, () -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)},
+                {this::styleMenu,
+                        () -> floatMenu(u.dp(300), topH + insT + u.dp(4)),
+                        () -> ctxMenu(u.dp(300), topH + insT + u.dp(4), new String[]{"Model widget jam…", "Ukuran widget jam…"}, new Runnable[]{this::macClockModelDialog, this::macClockSizeDialog}),
+                        () -> ctxMenu(u.dp(300), topH + insT + u.dp(4), new String[]{"Dock: kecil", "Dock: sedang", "Dock: besar"}, new Runnable[]{() -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)})},
                 {this::minimizeAll, this::closeAll, this::missionControl},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
                 {"Segarkan desktop", "Tutup jendela"},
                 {"Acak game"},
-                {"Ganti gaya desktop…", "Jendela mengambang: nyala/mati", "Jadikan semua jendela mengambang", "Model widget jam…", "Ukuran widget jam…", "Dock: kecil", "Dock: sedang", "Dock: besar"},
+                {"Ganti gaya desktop…", "Jendela mengambang ›", "Widget jam ›", "Ukuran dock ›"},
                 {"Perkecil semua", "Tutup semua", "Mission Control"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
@@ -4983,6 +4990,11 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     /** mode jendela: penuh (bawaan) atau mengambang (kecil, bisa digeser dan diubah ukurannya) */
+    private void floatMenu(int x, int y) {
+        ctxMenu(x, y, new String[]{store.getb("winFloat", false) ? "Jendela baru: penuh" : "Jendela baru: mengambang", "Jadikan semua mengambang"},
+                new Runnable[]{this::toggleFloatPref, this::floatAll});
+    }
+
     private void toggleFloatPref() {
         boolean f = !store.getb("winFloat", false);
         store.putb("winFloat", f);
