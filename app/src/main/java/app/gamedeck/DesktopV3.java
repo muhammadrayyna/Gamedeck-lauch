@@ -1226,32 +1226,89 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     /** Mac: dua kartu kaca di kiri atas (kalender dan jam), gaya widget macOS */
+    private static final String[] MAC_CLK = {"Kartu", "Digital + tanggal", "Analog", "Digital + detik", "Minimal", "Pil"};
+
     private void macWidgets(int colCount) {
         float dpw = desk.getWidth() / u.dp(1);
         if (colCount * colWdp() + 160 > dpw) return;
+        int model = Math.max(0, Math.min(5, store.geti("macClkModel", 0)));
+        int sz = store.geti("macClkSize", 1);
+        float k = sz == 0 ? 0.8f : sz == 2 ? 1.35f : 1f;
+        float den = getResources().getDisplayMetrics().density;
         LinearLayout ck = u.vbox();
         ck.setGravity(Gravity.CENTER_VERTICAL);
-        ck.setPadding(u.dp(12), u.dp(6), u.dp(12), u.dp(6));
         GradientDrawable cg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x88436BFF, 0x882B3A8F});
-        cg.setCornerRadius(u.dp(14));
         cg.setStroke(u.dp(1), 0x44FFFFFF);
+        int wdp = -2;
+        switch (model) {
+            case 0: {
+                cg.setCornerRadius(u.dp(14));
+                ck.setPadding(u.dp(12 * k), u.dp(6 * k), u.dp(12 * k), u.dp(6 * k));
+                TextClock big = clock("HH:mm", 26 * k, 0xFFFFFFFF, true);
+                big.setIncludeFontPadding(false);
+                ck.addView(big);
+                LinearLayout bt = u.hbox();
+                bt.setGravity(Gravity.CENTER_VERTICAL);
+                bt.addView(clock("EEEE, d MMM", 10 * k, 0xFFE3E8FF, false), u.lp(0, -2, 1f));
+                bt.addView(u.tv(batteryText(), 10 * k, 0xFFE3E8FF, false), u.lpm(-2, -2, 10, 0, 0, 0));
+                ck.addView(bt, u.lpm(-1, -2, 0, 2, 0, 0));
+                wdp = u.dp(150 * k);
+                break;
+            }
+            case 5: {
+                cg.setCornerRadius(u.dp(40));
+                ck.setPadding(u.dp(14 * k), u.dp(5 * k), u.dp(14 * k), u.dp(5 * k));
+                LinearLayout r = u.hbox();
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.addView(clock("HH:mm", 16 * k, 0xFFFFFFFF, true));
+                r.addView(clock("EEE, d MMM", 11 * k, 0xFFE3E8FF, false), u.lpm(-2, -2, 8, 0, 0, 0));
+                ck.addView(r);
+                break;
+            }
+            default: {
+                cg = new GradientDrawable();
+                cg.setColor(0x33000000);
+                cg.setCornerRadius(u.dp(16));
+                ck.setPadding(u.dp(10 * k), u.dp(6 * k), u.dp(10 * k), u.dp(6 * k));
+                ClockView cv = new ClockView(getContext());
+                cv.setup(model == 1 ? 1 : model == 2 ? 2 : model == 3 ? 3 : 4, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFC9CEDC, k, android.graphics.Typeface.DEFAULT_BOLD, den, false);
+                cv.setLeft(true);
+                ck.addView(cv);
+                break;
+            }
+        }
         ck.setBackground(cg);
-        TextClock big = clock("HH:mm", 26, 0xFFFFFFFF, true);
-        big.setIncludeFontPadding(false);
-        ck.addView(big);
-        LinearLayout bt = u.hbox();
-        bt.setGravity(Gravity.CENTER_VERTICAL);
-        bt.addView(clock("EEEE, d MMM", 10, 0xFFE3E8FF, false), u.lp(0, -2, 1f));
-        bt.addView(u.tv(batteryText(), 10, 0xFFE3E8FF, false), u.lpm(-2, -2, 10, 0, 0, 0));
-        ck.addView(bt, u.lpm(-1, -2, 0, 2, 0, 0));
         ck.setOnClickListener(v -> { host.tick(); host.quick(); });
+        ck.setOnLongClickListener(v -> {
+            int[] a = new int[2];
+            v.getLocationOnScreen(a);
+            int[] b = new int[2];
+            getLocationOnScreen(b);
+            ctxMenu(a[0] - b[0], a[1] - b[1] + v.getHeight() + u.dp(4), new String[]{"Model widget jam…", "Ukuran widget jam…"}, new Runnable[]{this::macClockModelDialog, this::macClockSizeDialog});
+            return true;
+        });
         boolean left = iconsRight();
-        LayoutParams lp = new LayoutParams(u.dp(150), -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
+        LayoutParams lp = new LayoutParams(wdp, -2, Gravity.TOP | (left ? Gravity.START : Gravity.END));
         lp.setMargins(u.dp(8), u.dp(6), u.dp(8), 0);
         ck.setAlpha(0f);
         ck.setTranslationY(-u.dp(10));
         desk.addView(ck, lp);
         ck.animate().alpha(1f).translationY(0).setStartDelay(400).setDuration(450).start();
+    }
+
+    private void macClockModelDialog() {
+        String[] nm = new String[MAC_CLK.length];
+        for (int i = 0; i < nm.length; i++) nm[i] = I18n.t(MAC_CLK[i]);
+        new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog).setTitle(I18n.t("Model widget jam"))
+                .setSingleChoiceItems(nm, store.geti("macClkModel", 0), (d, i) -> { store.puti("macClkModel", i); d.dismiss(); buildDesktop(); })
+                .setNegativeButton(I18n.t("Batal"), null).show();
+    }
+
+    private void macClockSizeDialog() {
+        String[] nm = {I18n.t("Kecil"), I18n.t("Sedang"), I18n.t("Besar")};
+        new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog).setTitle(I18n.t("Ukuran widget jam"))
+                .setSingleChoiceItems(nm, store.geti("macClkSize", 1), (d, i) -> { store.puti("macClkSize", i); d.dismiss(); buildDesktop(); })
+                .setNegativeButton(I18n.t("Batal"), null).show();
     }
 
     private LinearLayout cell(Drawable ic, String label, boolean sel) {
@@ -3517,13 +3574,13 @@ final class DesktopV3 extends FrameLayout implements Shell {
         final Runnable[][] acts = {
                 {this::reload, () -> { if (fw != null) close(fw); }},
                 {host::random},
-                {this::styleMenu, () -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)},
+                {this::styleMenu, this::macClockModelDialog, this::macClockSizeDialog, () -> setDockSize(0), () -> setDockSize(1), () -> setDockSize(2)},
                 {this::minimizeAll, this::closeAll, this::missionControl},
                 {() -> toast("Tekan lama desktop untuk menu. Ketuk ikon untuk membuka.")}};
         final String[][] labs = {
                 {"Segarkan desktop", "Tutup jendela"},
                 {"Acak game"},
-                {"Ganti gaya desktop…", "Dock: kecil", "Dock: sedang", "Dock: besar"},
+                {"Ganti gaya desktop…", "Model widget jam…", "Ukuran widget jam…", "Dock: kecil", "Dock: sedang", "Dock: besar"},
                 {"Perkecil semua", "Tutup semua", "Mission Control"},
                 {"Petunjuk"}};
         for (int i = 0; i < names.length; i++) {
@@ -4837,7 +4894,7 @@ final class DesktopV3 extends FrameLayout implements Shell {
         w.body.removeAllViews();
         View v;
         switch (w.page) {
-            case 1: v = style == WIN ? library(w) : explorer(w); break;
+            case 1: v = style == WIN ? library(w) : style == MAC ? macLibrary() : explorer(w); break;
             case 2: v = host.page(1); break;
             case 3: v = host.page(2); break;
             case 4: v = new StudioPage(getContext(), u, store, studioHost()); break;
@@ -5282,6 +5339,172 @@ final class DesktopV3 extends FrameLayout implements Shell {
         r.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
         u.press(r);
         return r;
+    }
+
+    // ---- Mac: Pustaka bergaya galeri (lanjutkan bermain, baru dimainkan, kisi sampul)
+    private int macLibTab = 0;
+    private String macLibQ = "";
+
+    private String bi(String id, String en) { return I18n.isEn() ? en : id; }
+
+    private String agoText(long t) {
+        if (t <= 0) return bi("Belum pernah dimainkan", "Never played");
+        long m = Math.max(1, (System.currentTimeMillis() - t) / 60000);
+        if (m < 60) return bi(m + " menit lalu", m + " min ago");
+        long h = m / 60;
+        if (h < 24) return bi(h + " jam lalu", h + " h ago");
+        long d = h / 24;
+        return bi(d + " hari lalu", d + " d ago");
+    }
+
+    private View macLibrary() {
+        final FrameLayout root = new FrameLayout(getContext());
+        final LinearLayout col = u.vbox();
+        col.setPadding(u.dp(14), u.dp(8), u.dp(14), u.dp(10));
+        final ScrollView sv = new ScrollView(getContext());
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(col);
+        root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        final Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            col.removeAllViews();
+            // bilah atas: segmen + pencarian
+            LinearLayout top = u.hbox();
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout seg = u.hbox();
+            seg.setBackground(u.rr(0x26FFFFFF, 14));
+            seg.setPadding(u.dp(3), u.dp(3), u.dp(3), u.dp(3));
+            final String[] tn = {bi("Game", "Games"), bi("Favorit", "Favorites"), bi("Semua aplikasi", "All apps")};
+            for (int i = 0; i < 3; i++) {
+                final int k = i;
+                TextView t = u.tv(tn[i], 12, i == macLibTab ? 0xFF11131A : 0xFFE8EAF2, i == macLibTab);
+                t.setPadding(u.dp(12), u.dp(5), u.dp(12), u.dp(5));
+                if (i == macLibTab) t.setBackground(u.rr(0xFFF2F4FA, 11));
+                t.setOnClickListener(v -> { host.tick(); macLibTab = k; draw[0].run(); });
+                seg.addView(t);
+            }
+            top.addView(seg);
+            top.addView(new View(getContext()), u.lp(0, 1, 1f));
+            final EditText et = searchBox("⌕  " + bi("Cari", "Search"), 0x26FFFFFF, u.text, 14);
+            et.setText(macLibQ);
+            et.setSelection(macLibQ.length());
+            top.addView(et, u.lpm(u.dp(190), u.dp(32), 8, 0, 0, 0));
+            onType(et, () -> {
+                macLibQ = et.getText().toString().trim();
+                macLibList(col, 1);
+            });
+            col.addView(top, u.lpm(-1, -2, 0, 0, 0, 10));
+            macLibList(col, 0);
+        };
+        draw[0].run();
+        return root;
+    }
+
+    /** isi bawah bilah atas; from=1 hanya mengganti bagian daftar (saat mengetik) */
+    private void macLibList(LinearLayout col, int from) {
+        while (col.getChildCount() > 1) col.removeViewAt(1);
+        List<GameInfo> src = new ArrayList<>();
+        if (macLibTab == 1) { for (GameInfo g : deskGames()) if (host.favs() != null && host.favs().contains(g.pkg)) src.add(g); }
+        else if (macLibTab == 2) src.addAll(allApps());
+        else src.addAll(deskGames());
+        final String q = macLibQ.toLowerCase();
+        if (!q.isEmpty()) { List<GameInfo> f = new ArrayList<>(); for (GameInfo g : src) if (g.label.toLowerCase().contains(q)) f.add(g); src = f; }
+        if (src.isEmpty()) {
+            col.addView(u.tv(bi("Tidak ada yang ditemukan.", "Nothing found."), 12, u.muted, false), u.lpm(-2, -2, 4, 14, 0, 0));
+            return;
+        }
+        if (q.isEmpty() && macLibTab == 0) {
+            List<GameInfo> rec = new ArrayList<>();
+            for (GameInfo g : src) if (store.lastPlayed(g.pkg) > 0) rec.add(g);
+            Collections.sort(rec, (a, b) -> Long.compare(store.lastPlayed(b.pkg), store.lastPlayed(a.pkg)));
+            if (!rec.isEmpty()) {
+                col.addView(macHero(rec.get(0)), u.lpm(-1, u.dp(112), 0, 0, 0, 12));
+                if (rec.size() > 1) {
+                    col.addView(macSection(bi("Baru dimainkan", "Recently played")), u.lpm(-2, -2, 2, 0, 0, 6));
+                    android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(getContext());
+                    hs.setHorizontalScrollBarEnabled(false);
+                    LinearLayout hr = u.hbox();
+                    for (int i = 1; i < Math.min(rec.size(), 9); i++) hr.addView(macLibCard(rec.get(i), 64, true), u.lpm(u.dp(92), -2, 0, 0, 8, 0));
+                    hs.addView(hr);
+                    col.addView(hs, u.lpm(-1, -2, 0, 0, 0, 12));
+                }
+            }
+        }
+        col.addView(macSection(bi(macLibTab == 1 ? "Favorit" : macLibTab == 2 ? "Semua aplikasi" : "Semua game", macLibTab == 1 ? "Favorites" : macLibTab == 2 ? "All apps" : "All games") + "  ·  " + src.size()), u.lpm(-2, -2, 2, 0, 0, 6));
+        int cols = Math.max(4, Math.min(8, (int) ((getWidth() - u.dp(40)) / u.dp(98))));
+        LinearLayout row = null;
+        int n = 0;
+        for (GameInfo g : src) {
+            if (n % cols == 0) { row = u.hbox(); col.addView(row, u.lpm(-1, -2, 0, 0, 0, 8)); }
+            row.addView(macLibCard(g, 56, false), new LinearLayout.LayoutParams(0, -2, 1f));
+            n++;
+        }
+        while (n % cols != 0 && row != null) { row.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1f)); n++; }
+    }
+
+    private TextView macSection(String t) { return u.tv(t, 12, 0xFFC9CEDC, true); }
+
+    private View macLibCard(final GameInfo g, int icon, boolean glass) {
+        LinearLayout c = u.vbox();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(u.dp(4), u.dp(8), u.dp(4), u.dp(6));
+        c.setBackground(u.rr(glass ? 0x22FFFFFF : 0x14FFFFFF, 14));
+        ImageView iv = new ImageView(getContext());
+        iv.setImageDrawable(host.cover(g));
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(u.rr(0xFF0B0C12, 14));
+        roundClip(iv, 14);
+        iv.setElevation(u.dp(3));
+        c.addView(iv, new LinearLayout.LayoutParams(u.dp(icon), u.dp(icon)));
+        TextView t = u.tv(g.label, 10.5f, 0xFFFFFFFF, false);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, u.lpm(-1, -2, 0, 5, 0, 0));
+        if (host.favs() != null && host.favs().contains(g.pkg)) {
+            TextView st = u.tv("★", 9, 0xFFFFC94D, true);
+            c.addView(st, u.lpm(-2, -2, 0, 0, 0, 0));
+        }
+        c.setOnClickListener(v -> { host.tick(); host.launch(g); });
+        c.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
+        u.press(c);
+        return c;
+    }
+
+    private View macHero(final GameInfo g) {
+        FrameLayout f = new FrameLayout(getContext());
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xCC3B5BFF, 0xCC8A3BFF});
+        bg.setCornerRadius(u.dp(18));
+        bg.setStroke(u.dp(1), 0x55FFFFFF);
+        f.setBackground(bg);
+        LinearLayout row = u.hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(u.dp(14), u.dp(10), u.dp(14), u.dp(10));
+        ImageView iv = new ImageView(getContext());
+        iv.setImageDrawable(host.cover(g));
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(u.rr(0xFF0B0C12, 18));
+        roundClip(iv, 18);
+        iv.setElevation(u.dp(6));
+        row.addView(iv, new LinearLayout.LayoutParams(u.dp(84), u.dp(84)));
+        LinearLayout info = u.vbox();
+        info.addView(u.tv(bi("LANJUTKAN BERMAIN", "CONTINUE PLAYING"), 9.5f, 0xCCFFFFFF, true));
+        TextView nm = u.tv(g.label, 20, 0xFFFFFFFF, true);
+        nm.setSingleLine(true);
+        nm.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(nm, u.lpm(-2, -2, 0, 2, 0, 0));
+        info.addView(u.tv(agoText(store.lastPlayed(g.pkg)) + "  ·  " + store.launchCount(g.pkg) + bi("x dimainkan", "x played"), 11, 0xDDFFFFFF, false), u.lpm(-2, -2, 0, 2, 0, 8));
+        TextView play = u.tv("▶  " + bi("Main", "Play"), 12.5f, 0xFF11131A, true);
+        play.setPadding(u.dp(18), u.dp(6), u.dp(18), u.dp(6));
+        play.setBackground(u.rr(0xFFFFFFFF, 14));
+        play.setOnClickListener(v -> { host.tick(); host.launch(g); });
+        u.press(play);
+        info.addView(play, new LinearLayout.LayoutParams(-2, -2));
+        row.addView(info, u.lpm(0, -2, 14, 0, 0, 0));
+        ((LinearLayout.LayoutParams) info.getLayoutParams()).weight = 1f;
+        f.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        f.setOnLongClickListener(v -> { host.gameMenu(g); return true; });
+        return f;
     }
 
     private View library(final Win w) {

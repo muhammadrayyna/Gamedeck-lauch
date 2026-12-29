@@ -2264,5 +2264,13 @@
  "Sembunyikan": "Hide",
  "diperkecil": "minimized",
  "Belum ada jendela terbuka. Buka aplikasi dari dock.": "No open windows. Open an app from the dock.",
- "Mission Control": "Mission Control"
+ "Mission Control": "Mission Control",
+ "Model widget jam…": "Clock widget model…",
+ "Ukuran widget jam…": "Clock widget size…",
+ "Model widget jam": "Clock widget model",
+ "Ukuran widget jam": "Clock widget size",
+ "Digital + detik": "Digital + seconds",
+ "Dock: kecil": "Dock: small",
+ "Dock: sedang": "Dock: medium",
+ "Dock: besar": "Dock: large"
 }
