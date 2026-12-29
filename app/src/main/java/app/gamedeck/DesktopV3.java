@@ -3559,8 +3559,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
         TextView logo = u.tv("◆", 13, u.accent, true);
         logo.setIncludeFontPadding(false);
         logo.setGravity(Gravity.CENTER);
-        logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang AQXO", "Pengaturan…", "Mulai ulang"},
-                new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), this::openSettings, this::boot}));
+        logo.setOnClickListener(v -> menuAt(v, new String[]{"Tentang AQXO", "Pengaturan…", "Mode Konsol", "Tidur", "Mulai ulang", "Ganti gaya desktop…", "Matikan AQXO…"},
+                new Runnable[]{() -> toast("AQXO by RYN23 \u00A9 2026"), this::openSettings, host::console, this::macSleep, this::boot, this::styleMenu, this::macShutdown}));
         topBarV.addView(logo, u.lpm(-2, -1, 0, 0, 10, 0));
         final Win fw = focused != null && !focused.min ? focused : null;
         TextView appName = u.tv(fw != null ? TITLES[fw.page] : "AQXO", 12, 0xFFFFFFFF, true);
@@ -4993,6 +4993,33 @@ final class DesktopV3 extends FrameLayout implements Shell {
     private void floatMenu(int x, int y) {
         ctxMenu(x, y, new String[]{store.getb("winFloat", false) ? "Jendela baru: penuh" : "Jendela baru: mengambang", "Jadikan semua mengambang"},
                 new Runnable[]{this::toggleFloatPref, this::floatAll});
+    }
+
+    /** Mac: Tidur — layar hitam dengan jam; ketuk di mana saja untuk bangun */
+    private void macSleep() {
+        closeOverlay();
+        final FrameLayout sl = new FrameLayout(getContext());
+        sl.setBackgroundColor(0xFF000000);
+        sl.setClickable(true);
+        TextClock tc = clock("HH:mm", 40, 0x55FFFFFF, true);
+        sl.addView(tc, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        TextView hint = u.tv(I18n.isEn() ? "Tap to wake" : "Ketuk untuk membangunkan", 11, 0x33FFFFFF, false);
+        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        hp.bottomMargin = u.dp(24);
+        sl.addView(hint, hp);
+        sl.setAlpha(0f);
+        addView(sl, new LayoutParams(-1, -1));
+        sl.animate().alpha(1f).setDuration(350).start();
+        sl.setOnClickListener(v -> v.animate().alpha(0f).setDuration(250).withEndAction(() -> removeView(sl)).start());
+    }
+
+    private void macShutdown() {
+        new android.app.AlertDialog.Builder(getContext(), R.style.GameDialog)
+                .setTitle(I18n.t("Matikan AQXO?"))
+                .setPositiveButton(I18n.t("Matikan"), (d, w) -> {
+                    if (getContext() instanceof android.app.Activity) ((android.app.Activity) getContext()).finishAffinity();
+                })
+                .setNegativeButton(I18n.t("Batal"), null).show();
     }
 
     private void toggleFloatPref() {

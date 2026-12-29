@@ -2206,7 +2206,7 @@
  "Profil": "Profile",
  "Selesai": "End",
  "Aktifkan": "Turn on",
- "Matikan": "Turn off",
+ "Matikan": "Shut down",
  "manual": "manual",
  "otomatis": "automatic",
  "Profil Malam aktif.": "Night profile is on.",
@@ -2283,5 +2283,8 @@
  "Ukuran dock ›": "Dock size ›",
  "Jendela baru: penuh": "New windows: maximized",
  "Jendela baru: mengambang": "New windows: floating",
- "Jadikan semua mengambang": "Make all floating"
+ "Jadikan semua mengambang": "Make all floating",
+ "Tidur": "Sleep",
+ "Matikan AQXO…": "Shut down AQXO…",
+ "Matikan AQXO?": "Shut down AQXO?"
 }
