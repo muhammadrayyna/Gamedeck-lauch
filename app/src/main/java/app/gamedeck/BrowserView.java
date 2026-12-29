@@ -14,7 +14,9 @@ import android.widget.TextView;
 
 /** browser mini di dalam AQXO: WebView dengan tampilan desktop (bisa dialihkan ke seluler) */
 final class BrowserView extends LinearLayout {
-    private static final String UA_DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    private String desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    /** YouTube dibuka dengan UA asli WebView (versi cocok dengan mesinnya), karena UA desktop palsu membuat pemutar error */
+    private boolean ytMode;
     private static final String HOME_BASE = "file:///android_asset/browser/home.html";
     private static String LAST = null;
 
@@ -48,7 +50,7 @@ final class BrowserView extends LinearLayout {
         bar.addView(rel, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
         TextView home = chip(u, "\u2302", () -> { if (wv != null) wv.loadUrl(home()); });
         bar.addView(home, u.lpm(u.dp(30), u.dp(28), 0, 0, 4, 0));
-        TextView yt = chip(u, "\u25B6 YouTube", () -> { if (wv != null) wv.loadUrl("https://www.youtube.com/"); });
+        TextView yt = chip(u, "\u25B6 YouTube", () -> load("https://www.youtube.com/"));
         yt.setTextSize(11);
         yt.setBackground(u.rr(0x55E53935, 14));
         yt.setPadding(u.dp(10), 0, u.dp(10), 0);
@@ -91,12 +93,23 @@ final class BrowserView extends LinearLayout {
             WebSettings s = wv.getSettings();
             s.setJavaScriptEnabled(true);
             s.setDomStorageEnabled(true);
+            s.setDatabaseEnabled(true);
+            s.setMediaPlaybackRequiresUserGesture(false);
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            cm.setAcceptThirdPartyCookies(wv, true);
+            wv.setBackgroundColor(0xFF0A0D16);
             s.setBuiltInZoomControls(true);
             s.setDisplayZoomControls(false);
             s.setSupportZoom(true);
             s.setLoadWithOverviewMode(true);
             s.setUseWideViewPort(true);
             mobileUa = s.getUserAgentString();
+            try {
+                java.util.regex.Matcher mm = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(mobileUa);
+                if (mm.find()) desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + mm.group(1) + ".0.0.0 Safari/537.36";
+            } catch (Exception ignored) { }
             wv.setWebViewClient(new WebViewClient() {
                 @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest rq) {
                     String h = rq.getUrl().getHost();
@@ -106,6 +119,11 @@ final class BrowserView extends LinearLayout {
                         return true;
                     }
                     return false;
+                }
+                @Override public void onPageStarted(WebView v, String u2, android.graphics.Bitmap fav) {
+                    try {
+                        if (u2 != null && syncUa(android.net.Uri.parse(u2).getHost())) { v.stopLoading(); v.loadUrl(u2); }
+                    } catch (Exception ignored) { }
                 }
                 @Override public void onPageCommitVisible(WebView v, String u2) { fitWidth(); }
                 @Override public void onPageFinished(WebView v, String u2) {
@@ -162,7 +180,7 @@ final class BrowserView extends LinearLayout {
             });
             applyMode();
             addView(wv, new LayoutParams(-1, 0, 1f));
-            wv.loadUrl(LAST == null || LAST.startsWith(HOME_BASE) ? home() : LAST);
+            load(LAST == null || LAST.startsWith(HOME_BASE) ? home() : LAST);
         } catch (Exception e) {
             addView(u.tv("WebView tidak tersedia di perangkat ini.", 13, u.muted, false));
         }
@@ -317,15 +335,16 @@ final class BrowserView extends LinearLayout {
     private void applyMode() {
         if (wv == null) return;
         WebSettings s = wv.getSettings();
-        s.setUserAgentString(desktop ? UA_DESKTOP : mobileUa);
-        s.setUseWideViewPort(desktop);
-        s.setLoadWithOverviewMode(desktop);
+        boolean wide = desktop && !ytMode;
+        s.setUserAgentString(wide ? desktopUa : mobileUa);
+        s.setUseWideViewPort(wide);
+        s.setLoadWithOverviewMode(wide);
         modeBtn.setText(desktop ? "Desktop" : "Seluler");
     }
 
     /** memperlebar viewport halaman supaya tampilan desktop terlihat lebih kecil dan muat di layar */
     private void fitWidth() {
-        if (wv == null || !desktop) return;
+        if (wv == null || !desktop || ytMode) return;
         String u = wv.getUrl();
         if (u == null || u.startsWith("file:") || u.startsWith("data:")) return;
         wv.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}m.content='width=" + CSSW + "';})()", null);
@@ -334,6 +353,25 @@ final class BrowserView extends LinearLayout {
     private void zoom(float f) {
         CSSW = Math.max(700, Math.min(2400, Math.round(CSSW * f)));
         fitWidth();
+    }
+
+    private static boolean isYt(String h) {
+        return h != null && (h.equals("youtu.be") || h.equals("youtube.com") || h.endsWith(".youtube.com"));
+    }
+
+    /** menyesuaikan UA dengan situs tujuan; true bila berubah (halaman perlu dimuat ulang) */
+    private boolean syncUa(String host) {
+        boolean yt = isYt(host);
+        if (yt == ytMode) return false;
+        ytMode = yt;
+        applyMode();
+        return true;
+    }
+
+    private void load(String u) {
+        if (wv == null) return;
+        try { syncUa(android.net.Uri.parse(u).getHost()); } catch (Exception ignored) { }
+        wv.loadUrl(u);
     }
 
     private void setDesktop(boolean d) {
@@ -349,7 +387,7 @@ final class BrowserView extends LinearLayout {
         if (q.startsWith("http://") || q.startsWith("https://")) u = q;
         else if (!q.contains(" ") && q.contains(".")) u = "https://" + q;
         else u = "https://www.google.com/search?q=" + android.net.Uri.encode(q);
-        wv.loadUrl(u);
+        load(u);
         wv.requestFocus();
     }
 

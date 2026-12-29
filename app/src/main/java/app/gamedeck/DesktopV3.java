@@ -4898,6 +4898,8 @@ final class DesktopV3 extends FrameLayout implements Shell {
     }
 
     private void fill(Win w) {
+        // Browser tidak dibuat ulang saat jendela diubah ukurannya, supaya halaman dan video tidak termuat ulang
+        if (w.page == 8 && w.body.getChildCount() > 0) return;
         w.body.removeAllViews();
         View v;
         switch (w.page) {
